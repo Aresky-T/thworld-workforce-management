@@ -1,0 +1,61 @@
+version: "3.8"
+
+services:
+  redis-server:
+    image: redis:8.2.1
+    container_name: thworld-redis-server
+    environment:
+      - TZ=Asia/Ho_Chi_Minh
+      - REDIS_PASSWORD=admin
+      - REDIS_READONLY_PASSWORD=readonly123
+    volumes:
+      - thworld-redis-server-data:/data
+      - thworld-redis-server-logs:/var/log/redis
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        # Set timezone
+        ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
+
+        # Create redis.conf in /tmp
+        cat <<EOF > /tmp/redis.conf
+        bind 0.0.0.0
+        port 6379
+        protected-mode yes
+        requirepass $$REDIS_PASSWORD
+        dir /data
+        dbfilename dump.rdb
+        appendonly no
+        loglevel notice
+        logfile /var/log/redis/redis.log
+
+        # ACL rules
+        user default off
+        user admin on >$$REDIS_PASSWORD ~* +@all
+        user readonly on >$$REDIS_READONLY_PASSWORD ~* +@read -@write -@admin
+
+        # Other config
+        always-show-logo yes
+        EOF
+
+        # Copy and set permissions
+        cp /tmp/redis.conf /data/redis.conf
+        chmod 664 /data/redis.conf
+
+        # Start Redis server with the config file
+        exec redis-server /data/redis.conf
+
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "$$REDIS_PASSWORD", "ping"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+    network_mode: "host"
+
+volumes:
+  thworld-redis-server-data:
+    driver: local
+  thworld-redis-server-logs:
+    driver: local

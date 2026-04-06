@@ -1,0 +1,148 @@
+plugins {
+	id 'java'
+	id 'org.springframework.boot' version '4.0.5'
+	id 'io.spring.dependency-management' version '1.1.7'
+	id "com.google.protobuf" version "0.9.4"
+}
+
+group = 'com.thworld'
+version = '0.0.1-SNAPSHOT'
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(21)
+	}
+	withSourcesJar()
+}
+
+configurations {
+	compileOnly {
+		extendsFrom annotationProcessor
+	}
+}
+
+repositories {
+	mavenCentral()
+}
+
+ext {
+	set('springCloudVersion', "2025.1.1")
+	set('grpcVersion', "1.63.0")
+	set('reactorGrpcVersion', "1.2.4")
+	set('protobufVersion', "3.25.3")
+	set('gsonVersion', "2.10.1")
+	set('jwtVersion', "0.11.5")
+	set('openapiVersion', "3.0.1")
+}
+
+dependencies {
+	implementation 'org.springframework.boot:spring-boot-starter-actuator'
+	implementation 'org.springframework.boot:spring-boot-starter-data-r2dbc'
+	// implementation 'org.springframework.boot:spring-boot-starter-security'
+	implementation 'org.springframework.boot:spring-boot-starter-webflux'
+	implementation 'org.springframework.cloud:spring-cloud-starter-netflix-eureka-client'
+
+	// For JWT
+	implementation "io.jsonwebtoken:jjwt-api:${jwtVersion}"
+	implementation "io.jsonwebtoken:jjwt-impl:${jwtVersion}"
+	implementation "io.jsonwebtoken:jjwt-jackson:${jwtVersion}"
+
+	// for caching
+	implementation 'org.springframework.boot:spring-boot-starter-data-redis-reactive'
+	implementation 'org.springframework.boot:spring-boot-starter-cache'
+	implementation 'org.apache.commons:commons-pool2'
+
+	// Jackson hỗ trợ Java 8 Date/Time API
+	implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.16.1'
+
+	// For Swagger UI
+	implementation "org.springdoc:springdoc-openapi-starter-webflux-ui:${openapiVersion}"
+	implementation "org.springdoc:springdoc-openapi-starter-webflux-api:${openapiVersion}"
+
+	// For json
+	implementation "com.google.code.gson:gson:${gsonVersion}"
+
+	// For thymeleaf
+	implementation 'org.springframework.boot:spring-boot-starter-thymeleaf'
+	implementation 'org.jsoup:jsoup:1.16.1'
+
+	// Core protobuf & gRPC
+	implementation "com.google.protobuf:protobuf-java:${protobufVersion}"
+	implementation "io.grpc:grpc-protobuf:${grpcVersion}"
+	implementation "io.grpc:grpc-stub:${grpcVersion}"
+	implementation "io.grpc:grpc-netty:${grpcVersion}"
+	implementation 'io.projectreactor:reactor-core:3.7.6'
+	implementation 'net.devh:grpc-server-spring-boot-starter:3.1.0.RELEASE'
+	implementation 'com.salesforce.servicelibs:reactor-grpc-stub:1.2.4'
+
+	implementation 'org.modelmapper:modelmapper:3.2.0'
+	compileOnly 'org.projectlombok:lombok'
+	developmentOnly 'org.springframework.boot:spring-boot-devtools'
+	runtimeOnly 'org.postgresql:postgresql'
+	runtimeOnly 'org.postgresql:r2dbc-postgresql'
+	annotationProcessor 'org.projectlombok:lombok'
+
+	testImplementation 'org.springframework.boot:spring-boot-starter-actuator-test'
+	testImplementation 'org.springframework.boot:spring-boot-starter-data-r2dbc-test'
+	// testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
+	testImplementation 'org.springframework.boot:spring-boot-starter-webflux-test'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+dependencyManagement {
+	imports {
+		mavenBom "org.springframework.cloud:spring-cloud-dependencies:${springCloudVersion}"
+	}
+}
+
+protobuf {
+	protoc {
+		artifact = "com.google.protobuf:protoc:${protobufVersion}"
+	}
+	plugins {
+		grpc {
+			artifact = "io.grpc:protoc-gen-grpc-java:${grpcVersion}"
+		}
+		reactorGrpc {
+			artifact = "com.salesforce.servicelibs:reactor-grpc:${reactorGrpcVersion}"
+		}
+	}
+	generateProtoTasks {
+		all().each { task ->
+			task.plugins {
+				grpc {}
+				reactorGrpc {}
+			}
+		}
+	}
+}
+
+// thêm các folder generated vào sourceSets (phòng trường hợp IDE không tự detect)
+sourceSets {
+	main {
+		java {
+			srcDir 'build/generated/source/proto/main/java'
+			srcDir 'build/generated/source/proto/main/grpc'
+		}
+	}
+}
+
+// Xử lý duplicate files trong quá trình processResources
+tasks.processResources {
+	duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+tasks.withType(Copy).configureEach {
+	duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+// Xử lý duplicate trong sourcesJar
+tasks.sourcesJar {
+	duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+tasks.named('test') {
+	useJUnitPlatform()
+}
+
+

@@ -1,0 +1,8 @@
+syntax = "proto3";
+
+option java_multiple_files = false;
+option java_package = "com.thworld.common_service.proto";
+
+message UUID {
+  string value = 1;
+}

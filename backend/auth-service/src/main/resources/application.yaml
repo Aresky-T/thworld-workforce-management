@@ -1,0 +1,74 @@
+server:
+  port: ${SERVER_PORT:8083}
+spring:
+  application:
+    name: auth-service
+  profiles:
+    active: dev
+#  liquibase:
+#    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:bk_travel_auth}
+#    user: ${DB_USER:root}
+#    password: ${DB_PASSWORD:root}
+#    change-log: classpath:db/changelog/changelog-master.xml
+#  mail:
+#    host: smtp.gmail.com
+#    port: 587
+#    username: gr1projectmailhust@gmail.com
+#    password: klmb nnzx zymc hykh
+#    properties:
+#      mail:
+#        debug: true
+#        transport:
+#          protocol: smtp
+#        smtp:
+#          auth: true
+#          starttls:
+#            enable: true
+# ---------------
+# Service Registry config
+# ---------------
+eureka:
+  instance:
+    prefer-ip-address: true
+    appname: auth-service
+  client:
+    service-url:
+      defaultZone: http://${SERVICE_REGISTRY_HOST:localhost}:${SERVICE_REGISTRY_PORT:8761}/eureka
+# ---------------
+# JWT config
+# ---------------
+auth:
+  jwt:
+    header: Authorization
+    prefix: Bearer
+    secret: ${JWT_SECRET:thworld-jwt-secret-test-123456789-abcdefghijklmnopqrstuvw-abc123xyz456-aresky}
+    expiration: ${JWT_EXPIRATION:3600000}
+# ---------------
+# Kafka config
+# ---------------
+#kafka:
+#  bootstrap-servers: ${KAFKA_BROKER_HOST:localhost}:${KAFKA_BROKER_PORT:9092}
+#  consumer:
+#    auto-offset-reset: latest
+#    group-id: auth-service-group
+#    client-id: auth-service-consumer
+# ---------------
+# gRPC config
+# ---------------
+grpc:
+  server:
+    port: ${GRPC_SERVER_PORT:50083}
+# ---------------
+# Custom config
+# ---------------
+thworld:
+  config:
+    database:
+      server:
+        url: r2dbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/thworld-auth-db
+        username: ${DB_NAME:postgres}
+        password: ${DB_PASS:11052000}
+    grpc:
+      account-service:
+        host: ${ACCOUNT_SERVICE_HOST:localhost}
+        port: ${ACCOUNT_SERVICE_PORT:58082}

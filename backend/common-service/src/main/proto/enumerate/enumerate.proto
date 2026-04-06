@@ -1,0 +1,11 @@
+syntax = "proto3";
+
+package enumerate;
+
+option java_multiple_files = true;
+option java_package = "com.thworld.common_service.proto.enumerate";
+
+enum ActiveStatus {
+  ACTIVE = 0;
+  DEACTIVE = 1;
+}

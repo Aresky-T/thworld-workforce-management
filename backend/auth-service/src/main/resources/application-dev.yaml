@@ -1,0 +1,28 @@
+spring:
+  data:
+    redis:
+      host: ${REDIS_SERVER_HOST:localhost}
+      port: ${REDIS_SERVER_PORT:6379}
+      username: ${REDIS_USERNAME:admin}
+      password: ${REDIS_PASSWORD:admin}
+      timeout: 5000ms
+      connect-timeout: 5000ms
+      client-type: lettuce
+      lettuce:
+        pool:
+          enabled: true
+          max-active: 8
+          max-idle: 8
+          min-idle: 2
+          max-wait: 2000ms
+          time-between-eviction-runs: 30s
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "*"
+        exclude:
+          - env
+          - beans
+          - mappings
+          - logfile

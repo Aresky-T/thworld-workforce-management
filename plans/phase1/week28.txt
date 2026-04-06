@@ -1,0 +1,144 @@
+Nội dung 1: Tìm hiểu tổng quan về bài toán (Tuần 28)
+
+● Nghiên cứu cơ sở lý thuyết bài toán lập lịch nhân lực (Employee Scheduling Problem)
+● Mô hình hóa bài toán: Xác định chi tiết đầu vào, đầu ra, và các ràng buộc cứng/mềm
+● Phân tích nghiệp vụ Hệ thống
+● Xác định yêu cầu hệ thống (System Requirements)
+● Xác định các tác nhân trong hệ thống (System Actors)
+
+1. Nghiên cứu cơ sở lý thuyết bài toán lập lịch nhân lực
+- Tìm hiểu bài toán Lập lịch nhân sự
+- Nghiên cứu các thuật toán có thể áp dụng:
+    +) Heuristic Algorithms
+    +) Constraint Programming
+    +) Genetic Algorithms
+
+2. Mô hình hóa bài toán lập lịch nhân sự: Xác định chi tiết đầu vào, đầu ra, và các ràng buộc cứng/mềm
+a) Thông tin đầu vào (Inputs):
+- Danh sách nhân sự
+- Danh sách các ca làm việc
+- Lưu lượng khách hàng (dự kiến)
+- Yếu tố thời tiết (dự kiến)
+- Danh sách đơn nghỉ phép được duyệt
+- Số giờ làm tối thiểu/tối đa trong tuần/tháng theo hợp đồng/theo luật lao động
+
+b) Ràng buộc cứng (Hard constraints)
+- Không trùng lặp: Một nhân viên không thể làm 2 ca trùng lặp hoặc giao nhau về mặt thời gian
+- Đủ nhân sự: Đảm bảo phân bổ đủ số lượng nhân viên tối thiểu và đúng kỹ năng cho mỗi ca làm việc
+- Giới hạn số giờ làm: Đảm bảo không vi phạm số giờ làm tối thiểu/tối đa trong tuần/tháng theo hợp đồng/theo luật lao động
+- Không phạm ngày nghỉ: Không phân công nhân viên vào ngày nghỉ đã được duyệt
+
+c) Ràng buộc mềm (Soft constraints)
+- Ưu tiên ca làm việc (Tăng mức độ hài lòng của nhân viên): Ưu tiên phân công ca làm việc cho nhân viên có :
+    +) Kinh nghiệm hoặc kỹ năng tốt, phù hợp
+    +) Nguyện vọng đăng ký ca làm việc đó
+- Cân bằng giờ làm: Cân bằng số lượng ca làm việc, khối lượng công việc giữa các nhân viên
+- Tối ưu định biên động theo lưu lượng khách (ngày bình thường, cuối tuần hoặc ngày lễ, ngày có thời tiết đẹp/xấu)
+    +) Tăng cường nhân sự: Ưu tiên tăng cường nhân sự (vượt mức tối thiểu) vào những ca/ngày dự kiến có lưu lượng khách cao
+    +) Cắt giảm/Điều chuyển linh hoạt: Đề xuất giảm nhân sự khi dự báo lưu lượng khách thấp
+
+d) Thông tin đầu ra (Outputs):
+- Lịch làm việc chi tiết (ngày - ca - danh sách nhân viên)
+- Báo cáo ràng buộc (vi phạm hard/soft constraints)
+- Điểm chất lượng của lịch (điểm hard constraints + tổng điểm của các soft constraints)
+- Báo cáo thống kê lịch làm việc của từng nhân viên (số ca/ngày làm, số ca/ngày nghỉ)
+- Gợi ý điều chỉnh dựa trên vi phạm hard/soft constraints
+
+3. Phân tích nghiệp vụ Hệ thống
+a) Quản lý Định biên & Khu vực (Area & Staffing Management)
+- Phân chia khu vui chơi thành các phân khu (Zones): Khu vui chơi cảm giác mạnh, Khu vui chơi khác, Quầy vé, Khu ăn uống, Khu vực vệ sinh, v.v.
+- Thiết lập định biên nhân sự tối thiểu (SOP) cho từng Zone theo từng ca làm việc.
+- Xác định hệ số điều chỉnh định biên dựa trên dự báo lưu lượng khách (ví dụ: tăng x% nhân sự khi khách > 1000 người).
+
+b) Quy trình Lập lịch và Phê duyệt (Scheduling & Approval Workflow)
+- Luồng đăng ký: 
+    +) Nhân viên đăng ký nguyện vọng ca làm và báo nghỉ trước khi lập lịch.
+    +) Nhân viên gửi yêu cầu đổi ca với nhân viên khác
+- Luồng phê duyệt: 
+    +) Quản lý phê duyệt/từ chối đơn nghỉ phép trong danh sách yêu cầu hiện có
+    +) Quản lý phê duyệt/từ chối đơn đổi ca giữa các nhân viên trong danh sách yêu cầu hiện có
+    +) Nhân viên phê duyệt/từ chối đơn đổi ca từ yêu cầu đổi ca của nhân viên khác
+- Luồng lập lịch: Hệ thống tạo bản thảo (Draft) -> Quản lý Điều chỉnh & Kiểm tra -> Công bố (Publish) -> Thông báo đến nhân viên.
+- Quản lý vắng mặt: Quy trình gửi đơn nghỉ phép, đổi ca giữa các nhân viên và phê duyệt của quản lý.
+
+c) Tương tác và Cảnh báo (Communication & Alerts)
+- Hệ thống thông báo đẩy cho nhân viên, quản lý khi có yêu cầu nghỉ phép/đổi ca
+- Hệ thống thông báo đẩy cho nhân viên khi có kết quả duyệt/từ chối yêu cầu nghỉ phép/đổi ca của nhân viên
+- Hệ thống thông báo đẩy cho nhân viên về lịch làm việc mới hoặc thay đổi lịch.
+
+4. Xác định yêu cầu hệ thống (System Requirements)
+a) Yêu cầu chức năng (Functional Requirements - FR)
+- FR1: Quản lý Danh mục & Cấu trúc (Master Data) (chỉ Admin):
+    +) Danh mục phân khu (Zones)
+    +) Danh mục kỹ năng
+    +) Danh mục chức vụ (Nhân viên, Quản lý, Giám sát ...)
+    +) Danh mục địa điểm (Quận, Xã, Tỉnh/Thành phố)
+    +) Danh mục Cơ sở vui chơi
+    +) Danh mục ca làm việc (Shifts)
+    +) Danh mục Đơn từ (Workflows) (Tên đơn từ, ngày tạo, v.v.)
+    +) Định biên nhân sự tối thiểu (Theo khu vực, theo ca làm việc)
+    +) Định biên lưu lượng khách hàng (Theo khu vực, theo thời tiết, theo ngày trong tuần, theo ngày lễ, v.v.)
+
+- FR2: Quản trị hệ thống (Chỉ Admin)
+    +) Quản lý API (endpoint, method, mô tả, trạng thái hoạt động)
+        -> Thêm mới, xem, sửa, xóa
+    +) Quản lý nhóm quyền NSD (Tên nhóm quyền, mô tả, danh sách quyền, danh sách NSD thuộc nhóm quyền)
+        -> Thêm mới, xem, sửa, xóa, phân quyền cho nhóm, gán NSD vào nhóm
+    +) Quản lý NSD (Tên đăng nhập, tên hiển thị, trạng thái hoạt động, nhóm quyền (vai trò), đơn vị (cơ sở vui chơi))
+        -> Thêm mới, xem, sửa
+
+- FR3: Chức năng cho nhân viên
+    +) Xem lịch làm việc mới
+    +) Xem lịch sử làm việc (hiện tại, quá khứ)
+    +) Tạo/thu hồi/xóa/xem lịch sử yêu cầu nghỉ phép
+    +) Tạo/thu hồi/xóa/xem lịch sử yêu cầu đổi ca
+
+- FR4: Chức năng cho quản lý - Quản lý Nhân sự & Khả dụng (HR & Availability):
+    +) Quản lý hồ sơ (Mã nhân viên, Họ tên, ngày sinh, số điện thoại, email cá nhân, địa chỉ thường trú, ngày bắt đầu làm việc, loại hình (full-time/part-time), thâm niên, kỹ năng, chức vụ, v.v.)
+        -> Thêm mới, xem, sửa, xóa
+    +) Danh sách nguyện vọng ca làm và yêu cầu báo bận (Loại đơn từ, người yêu cầu, thời gian, lý do, trạng thái duyệt, v.v.).
+        -> Xem, duyệt, từ chối duyệt
+    +) Danh sách điều chuyển nhân sự (Người yêu cầu (quản lý), người được chuyển (nhân viên), thời gian điều chuyển, lý do, trạng thái duyệt, v.v.).
+        -> Thêm mới, lưu nháp, xem, sửa, xóa
+        -> Duyệt, từ chối duyệt, thu hồi
+
+- FR5: Lập lịch (Scheduling) (cho Quản lý):
+    +) Quản lý làm việc dựa trên thuật toán tối ưu, kiểm tra xung đột và các ràng buộc cứng/mềm.
+        -> Tạo lịch, lưu nháp, xem, sửa, xóa, áp dụng lịch (công bố)
+    +) Gợi ý điều chỉnh lịch dựa trên vi phạm hard/soft constraints.
+
+- FR6: Báo cáo & Thống kê (Reporting): (cho Quản lý)
+    +) Xuất báo cáo vi phạm ràng buộc, thống kê quỹ giờ làm, đánh giá hiệu suất sử dụng nhân lực.
+
+b) Yêu cầu phi chức năng (Non-Functional Requirements - NFR)
+- NFR1: Tính Sẵn sàng & Hiệu năng (Performance):
+    +) Hỗ trợ hàng ngàn truy cập đồng thời
+    +) Thời gian phản hồi cập nhật trạng thái < 1s
+    +) Tính toán lịch tối ưu trong vài phút
+- NFR2: Tính Mở rộng (Scalability):
+    +) Kiến trúc Microservices cho phép mở rộng độc lập các dịch vụ (Auth, Scheduling, Notification).
+- NFR3: Tính Bảo mật (Security):
+    +) Phân quyền dựa trên vai trò (RBAC)
+    +) Mã hóa dữ liệu nhạy cảm
+    +) Bảo mật API
+- NFR4: Tính Tương thích (Compatibility):
+    +) Giao diện đáp ứng (Responsive) trên Web và trình duyệt di động cho nhân viên.
+- NFR5: Tính Tin cậy (Reliability):
+    +) Đảm bảo tính toàn vẹn dữ liệu (Transactions)
+    +) Cơ chế lưu trữ đệm (Caching) tránh mất mát dữ liệu khi mất kết nối tạm thời.
+
+5. Xác định các tác nhân trong hệ thống (System Actors)
+a) Tác nhân người dùng (Human Actors)
+- Nhân viên (Employee/Staff): Sử dụng ứng dụng để xem lịch, điểm danh (Check-in/out), đăng ký ca làm, báo bận và gửi yêu cầu nghỉ phép/đổi ca.
+- Quản lý Cơ sở/Phân khu/Trưởng ca (Zone Manager/Shift Lead): 
+    +) Giám sát nhân sự tại Zone thời gian thực
+    +) Phê duyệt yêu cầu từ nhân viên và điều phối nhân sự cục bộ
+    +) Lập lịch
+- Quản lý Toàn hệ thống/Admin (System Admin/General Manager): 
+    +) Thiết lập dữ liệu nền (Zone, ca làm, định biên) 
+    +) Quản lý hệ thống.
+
+b) Tác nhân hệ thống (System Actors - External Services)
+- Dịch vụ Thời tiết (Weather API): Cung cấp dữ liệu dự báo thời tiết để tính toán định biên động.
+- Hệ thống Lưu lượng khách (Ticketing/Traffic System): Cung cấp dữ liệu về số lượng khách dự kiến và thực tế.
+- Hệ thống Thông báo (Notification Service): Gửi thông báo đẩy (Push) đến thiết bị của nhân viên và quản lý.

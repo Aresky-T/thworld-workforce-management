@@ -1,0 +1,63 @@
+server:
+  port: ${SERVER_PORT:8082}
+spring:
+  application:
+    name: common-service
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/thworld-common-db
+    username: ${DB_NAME:postgres}
+    password: ${DB_PASS:11052000}
+  jpa:
+    hibernate:
+      naming:
+        implicit-strategy: org.hibernate.boot.model.naming.ImplicitNamingStrategyLegacyJpaImpl
+        physical-strategy: org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl
+    properties:
+      "[hibernate.dialect]": org.hibernate.dialect.PostgreSQLDialect
+      "[hibernate.format_sql]": true
+# ---------------
+# gRPC config
+# ---------------
+grpc:
+  server:
+    port: 58082
+# ---------------
+# Actuator config
+# ---------------
+info:
+  app:
+    name: Tour Service
+    description: Service for handling tour requests
+    version: 1.0.0
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "*"
+        exclude: shutdown
+# ---------------
+# Logging config
+# ---------------
+logging:
+  level:
+    "[org.springframework.core.env]": DEBUG
+    "[org.hibernate.SQL]": DEBUG
+    "[org.hibernate.type.descriptor.sql.BasicBinder]": TRACE
+# ---------------
+# Eureka config
+# ---------------
+eureka:
+  instance:
+    appname: common-service
+  client:
+    service-url:
+      defaultZone: http://${SERVICE_REGISTRY_HOST:localhost}:${SERVICE_REGISTRY_PORT:8761}/eureka
+jwt:
+  secret: thworld-jwt-secret-test-123456789-abcdefghijklmnopqrstuvw-abc123xyz456-aresky
+# ---------------
+# Super user config
+# ---------------
+superadmin:
+  username: superadmin
+  password: Thworld123!@#
+  email: tn6354103@gmail.com
