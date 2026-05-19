@@ -1,11 +1,9 @@
 syntax = "proto3";
 
 import "google/protobuf/timestamp.proto";
-import "enumerate/enumerate.proto";
-import "uuid.proto";
 
 option java_multiple_files = true;
-option java_package = "com.thworld.common_service.proto.optional";
+option java_package = "com.thworld.grpc.optional";
 
 // Optional wrapper messages for nullable fields
 // These wrappers allow null-safe handling in Java code
@@ -13,14 +11,23 @@ message OptionalString {
   string value = 1;
 }
 
-message OptionalUUID {
-  string value = 1; // UUID as string format
+message OptionalBigDecimal {
+  string value = 1; // BigDecimal as string format
+}
+
+message OptionalInteger {
+  int32 value = 1;
 }
 
 message OptionalTimestamp {
   google.protobuf.Timestamp value = 1;
 }
 
-message OptionalActiveStatus {
-  enumerate.ActiveStatus value = 1;
+message OptionalLocalDate {
+  string value = 1;
+  string pattern = 2;
+}
+
+message OptionalLocalTime {
+  string value = 1; // Format: HH:mm:ss
 }

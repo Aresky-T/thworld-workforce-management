@@ -1,14 +1,10 @@
 package com.thworld.auth_service.config;
 
-import com.thworld.auth_service.jwt.JwtUtils;
+import com.thworld.auth_service.util.JwtUtils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Primary;
-import org.springframework.core.env.Environment;
-
-import java.util.Optional;
 
 @Configuration
 @RequiredArgsConstructor
@@ -36,8 +32,6 @@ public class JwtConfig {
 
     /** Default secret key for signing JWT tokens (should be changed in production). */
     public static final String DEFAULT_SECRET = "defaultSecretKeyForDevelopmentPurposesOnlyChangeInProduction";
-
-    private final Environment env;
 
     @Value("${auth.jwt.secret}")
     private String secret;

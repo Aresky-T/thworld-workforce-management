@@ -1,0 +1,23 @@
+syntax = "proto3";
+
+package entity.v1;
+
+import "google/protobuf/timestamp.proto";
+import "entity/v1/group.proto";
+import "enumerate/api-access-level.proto";
+import "enumerate/api-method.proto";
+import "uuid.proto";
+import "optional.proto";
+
+option java_multiple_files = true;
+option java_package = "com.thworld.grpc.entity.v1";
+
+// Proto message for ApiConnection entity
+message ApiConnection {
+  UUID id = 1;
+  string endpoint = 2;
+  ApiAccessLevel access_level = 3;
+  OptionalApiMethod method = 4;
+  OptionalString description = 5;
+  repeated Group groups = 6;
+}

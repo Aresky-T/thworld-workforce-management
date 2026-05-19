@@ -1,0 +1,15 @@
+syntax = "proto3";
+
+option java_multiple_files = true;
+option java_package = "com.thworld.grpc.enumerate";
+
+enum ApiAccessLevel {
+  API_ACCESS_LEVEL_UNSPECIFIED = 0;
+  PUBLIC = 1;
+  AUTHENTICATED = 2;
+  BASED_ROLE = 3;
+}
+
+message OptionalApiAccessLevel {
+  ApiAccessLevel value = 1;
+}

@@ -1,10 +1,22 @@
 spring:
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:thworld-auth-db}
+    username: ${DB_USER:postgres}
+    password: ${DB_PASS:11052000}
+  jpa:
+    hibernate:
+      naming:
+        implicit-strategy: org.hibernate.boot.model.naming.ImplicitNamingStrategyLegacyJpaImpl
+        physical-strategy: org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl
+    properties:
+      "[hibernate.dialect]": org.hibernate.dialect.PostgreSQLDialect
+      "[hibernate.format_sql]": true
   data:
     redis:
       host: ${REDIS_SERVER_HOST:localhost}
       port: ${REDIS_SERVER_PORT:6379}
-      username: ${REDIS_USERNAME:admin}
-      password: ${REDIS_PASSWORD:admin}
+      username: ${REDIS_SERVER_USER:admin}
+      password: ${REDIS_SERVER_PASS:admin}
       timeout: 5000ms
       connect-timeout: 5000ms
       client-type: lettuce
@@ -16,6 +28,11 @@ spring:
           min-idle: 2
           max-wait: 2000ms
           time-between-eviction-runs: 30s
+# logging:
+#   level:
+#     "[org.springframework.core.env]": DEBUG
+#     "[org.hibernate.SQL]": DEBUG
+#     "[org.hibernate.type.descriptor.sql.BasicBinder]": TRACE
 management:
   endpoints:
     web:
@@ -26,3 +43,7 @@ management:
           - beans
           - mappings
           - logfile
+superadmin:
+  username: superadmin
+  password: Thworld123!@#
+  email: tn6354103@gmail.com

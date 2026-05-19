@@ -1,22 +1,20 @@
 package com.thworld.auth_service.service.auth;
 
-import com.thworld.auth_service.dto.LoginForm;
-import com.thworld.auth_service.dto.LoginResponse;
-import com.thworld.auth_service.dto.SignupForm;
-import reactor.core.publisher.Mono;
+import com.thworld.auth_service.dto.auth.LoginForm;
+import com.thworld.auth_service.dto.auth.LoginResponse;
 
 public interface AuthService {
     // Mono<String> handleSignup(SignupForm form);
 
-    Mono<LoginResponse> handleSignin(LoginForm form);
+    LoginResponse handleSignin(LoginForm form);
 
-    Mono<Void> handleSignout(String sessionToken);
+    void handleSignout(String sessionToken);
 
-    Mono<String> refreshAccessToken(String sessionToken);
+    String refreshAccessToken(String sessionToken);
 
-    Mono<Boolean> validateAccessToken(String token);
+    Boolean validateAccessToken(String token);
 
     // Mono<String> handleForgotPassword(String email);
 
-    Mono<Void> resetAllUserSessions();
+    void resetAllUserSessions();
 }

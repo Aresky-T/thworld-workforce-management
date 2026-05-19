@@ -7,11 +7,6 @@ import org.springframework.stereotype.Component;
 @Component
 @ConfigurationProperties("thworld.config.grpc")
 public class GrpcConfig {
-    private final Server accountService = new Server();
-
-    public Server getAccountService() {
-        return accountService;
-    }
 
     @NoArgsConstructor
     public static class Server {

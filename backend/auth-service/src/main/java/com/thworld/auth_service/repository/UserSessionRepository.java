@@ -2,20 +2,23 @@ package com.thworld.auth_service.repository;
 
 import com.thworld.auth_service.entity.UserSession;
 import com.thworld.auth_service.enumerate.ActiveStatus;
-import org.springframework.data.r2dbc.repository.R2dbcRepository;
-import reactor.core.publisher.Flux;
-import reactor.core.publisher.Mono;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
-public interface UserSessionRepository extends R2dbcRepository<UserSession, UUID> {
-    Flux<UserSession> findAllByUserId(UUID userId);
-    Mono<UserSession> findBySessionToken(String sessionToken);
-    Mono<UserSession> findBySessionTokenAndActiveStatus(String sessionToken, ActiveStatus activeStatus);
-    Mono<UserSession> findByUserIdAndSessionToken(UUID userId, String sessionToken);
-    Mono<Boolean> existsBySessionToken(String sessionToken);
-    Mono<Boolean> existsByUserIdAndSessionToken(UUID userId, String sessionToken);
-    Mono<Boolean> existsByUserIdAndActiveStatus(UUID userId, ActiveStatus activeStatus);
-    Mono<Boolean> existsByUserIdIsAndActiveStatusIsAndExpireAtIsGreaterThanEqual(UUID userId, ActiveStatus activeStatus, LocalDateTime expireAt);
+@Repository
+public interface UserSessionRepository extends JpaRepository<UserSession, UUID> {
+    List<UserSession> findAllByUserId(UUID userId);
+    List<UserSession> findAllByActiveStatus(ActiveStatus activeStatus);
+    UserSession findBySessionToken(String sessionToken);
+    UserSession findBySessionTokenAndActiveStatus(String sessionToken, ActiveStatus activeStatus);
+    UserSession findByUserIdAndSessionToken(UUID userId, String sessionToken);
+    Boolean existsBySessionToken(String sessionToken);
+    Boolean existsByUserIdAndSessionToken(UUID userId, String sessionToken);
+    Boolean existsByUserIdAndActiveStatus(UUID userId, ActiveStatus activeStatus);
+
+    Boolean existsByUserIdIsAndActiveStatusIsAndExpireAtIsGreaterThanEqual(UUID userId, ActiveStatus activeStatus, LocalDateTime expireAt);
 }

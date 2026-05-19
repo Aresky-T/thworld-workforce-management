@@ -1,0 +1,434 @@
+package com.thworld.auth_service.grpc;
+
+import com.thworld.auth_service.entity.ApiConnection;
+import com.thworld.auth_service.enumerate.ApiAccessLevel;
+import com.thworld.auth_service.enumerate.ApiMethod;
+import com.thworld.auth_service.grpc.services.ApiConnectionGrpcProvider;
+import com.thworld.auth_service.repository.ApiConnectionRepository;
+import com.thworld.grpc.service.v1.apiconnection.ApiConnectionListResponse;
+import com.thworld.grpc.service.v1.apiconnection.ApiConnectionServiceGrpc;
+import com.thworld.grpc.service.v1.apiconnection.GetAllApiConnectionsRequest;
+import io.grpc.inprocess.InProcessChannelBuilder;
+import io.grpc.inprocess.InProcessServerBuilder;
+import io.grpc.testing.GrpcCleanupRule;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+public class ApiConnectionServiceTest {
+
+    @Mock
+    private ApiConnectionRepository apiConnectionRepository;
+
+    private ApiConnectionGrpcProvider apiConnectionService;
+
+    @org.junit.Rule
+    public final GrpcCleanupRule grpcCleanup = new GrpcCleanupRule();
+
+    private ApiConnectionServiceGrpc.ApiConnectionServiceBlockingStub blockingStub;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        apiConnectionService = new ApiConnectionGrpcProvider(apiConnectionRepository);
+
+        String serverName = InProcessServerBuilder.generateName();
+        grpcCleanup.register(InProcessServerBuilder
+                .forName(serverName)
+                .directExecutor()
+                .addService(apiConnectionService)
+                .build()
+                .start());
+
+        blockingStub = ApiConnectionServiceGrpc.newBlockingStub(
+                InProcessChannelBuilder
+                        .forName(serverName)
+                        .directExecutor()
+                        .build());
+    }
+
+    @Test
+    void testGetAllApiConnections_Success() {
+        // Arrange
+        List<ApiConnection> apiConnections = Arrays.asList(
+                buildTestApiConnection(UUID.randomUUID(), "/api/users", ApiAccessLevel.PUBLIC, ApiMethod.GET, "Get all users"),
+                buildTestApiConnection(UUID.randomUUID(), "/api/orders", ApiAccessLevel.AUTHENTICATED, ApiMethod.POST, "Create new order"),
+                buildTestApiConnection(UUID.randomUUID(), "/api/admin", ApiAccessLevel.BASED_ROLE, ApiMethod.DELETE, "Delete resource")
+        );
+
+        when(apiConnectionRepository.findAll()).thenReturn(apiConnections);
+
+        GetAllApiConnectionsRequest request = GetAllApiConnectionsRequest.newBuilder().build();
+
+        // Act
+        ApiConnectionListResponse response = blockingStub.getAllApiConnections(request);
+
+        // Assert
+        assertNotNull(response);
+        assertTrue(response.getSuccess());
+        assertEquals("ApiConnections found successfully", response.getMessage());
+        assertEquals(3, response.getApiConnectionCount());
+
+        // Verify first connection
+        com.thworld.grpc.entity.v1.ApiConnection firstConn = response.getApiConnection(0);
+        assertEquals("/api/users", firstConn.getEndpoint());
+        assertEquals(com.thworld.grpc.enumerate.ApiAccessLevel.PUBLIC, firstConn.getAccessLevel());
+        assertTrue(firstConn.hasMethod());
+        assertEquals(com.thworld.grpc.enumerate.ApiMethod.GET, firstConn.getMethod().getValue());
+        assertEquals("Get all users", firstConn.getDescription().getValue());
+
+        // Verify second connection
+        com.thworld.grpc.entity.v1.ApiConnection secondConn = response.getApiConnection(1);
+        assertEquals("/api/orders", secondConn.getEndpoint());
+        assertEquals(com.thworld.grpc.enumerate.ApiAccessLevel.AUTHENTICATED, secondConn.getAccessLevel());
+        assertEquals(com.thworld.grpc.enumerate.ApiMethod.POST, secondConn.getMethod().getValue());
+
+        // Verify third connection
+        com.thworld.grpc.entity.v1.ApiConnection thirdConn = response.getApiConnection(2);
+        assertEquals("/api/admin", thirdConn.getEndpoint());
+        assertEquals(com.thworld.grpc.enumerate.ApiAccessLevel.BASED_ROLE, thirdConn.getAccessLevel());
+        assertEquals(com.thworld.grpc.enumerate.ApiMethod.DELETE, thirdConn.getMethod().getValue());
+
+        verify(apiConnectionRepository, times(1)).findAll();
+    }
+
+    @Test
+    void testGetAllApiConnections_EmptyList() {
+        // Arrange
+        when(apiConnectionRepository.findAll()).thenReturn(Collections.emptyList());
+
+        GetAllApiConnectionsRequest request = GetAllApiConnectionsRequest.newBuilder().build();
+
+        // Act
+        ApiConnectionListResponse response = blockingStub.getAllApiConnections(request);
+
+        // Assert
+        assertNotNull(response);
+        assertTrue(response.getSuccess());
+        assertEquals("ApiConnections found successfully", response.getMessage());
+        assertEquals(0, response.getApiConnectionCount());
+
+        verify(apiConnectionRepository, times(1)).findAll();
+    }
+
+    @Test
+    void testGetAllApiConnections_WithPublicAccessLevel() {
+        // Arrange
+        ApiConnection apiConnection = buildTestApiConnection(
+                UUID.randomUUID(),
+                "/api/public/health",
+                ApiAccessLevel.PUBLIC,
+                ApiMethod.GET,
+                "Health check endpoint"
+        );
+
+        when(apiConnectionRepository.findAll()).thenReturn(List.of(apiConnection));
+
+        GetAllApiConnectionsRequest request = GetAllApiConnectionsRequest.newBuilder().build();
+
+        // Act
+        ApiConnectionListResponse response = blockingStub.getAllApiConnections(request);
+
+        // Assert
+        assertNotNull(response);
+        assertTrue(response.getSuccess());
+        assertEquals(1, response.getApiConnectionCount());
+
+        com.thworld.grpc.entity.v1.ApiConnection conn = response.getApiConnection(0);
+        assertEquals("/api/public/health", conn.getEndpoint());
+        assertEquals(com.thworld.grpc.enumerate.ApiAccessLevel.PUBLIC, conn.getAccessLevel());
+        assertEquals("Health check endpoint", conn.getDescription().getValue());
+
+        verify(apiConnectionRepository, times(1)).findAll();
+    }
+
+    @Test
+    void testGetAllApiConnections_WithAuthenticatedAccessLevel() {
+        // Arrange
+        ApiConnection apiConnection = buildTestApiConnection(
+                UUID.randomUUID(),
+                "/api/auth/login",
+                ApiAccessLevel.AUTHENTICATED,
+                ApiMethod.POST,
+                "Login endpoint"
+        );
+
+        when(apiConnectionRepository.findAll()).thenReturn(List.of(apiConnection));
+
+        GetAllApiConnectionsRequest request = GetAllApiConnectionsRequest.newBuilder().build();
+
+        // Act
+        ApiConnectionListResponse response = blockingStub.getAllApiConnections(request);
+
+        // Assert
+        assertNotNull(response);
+        assertTrue(response.getSuccess());
+        assertEquals(1, response.getApiConnectionCount());
+
+        com.thworld.grpc.entity.v1.ApiConnection conn = response.getApiConnection(0);
+        assertEquals("/api/auth/login", conn.getEndpoint());
+        assertEquals(com.thworld.grpc.enumerate.ApiAccessLevel.AUTHENTICATED, conn.getAccessLevel());
+        assertEquals(com.thworld.grpc.enumerate.ApiMethod.POST, conn.getMethod().getValue());
+
+        verify(apiConnectionRepository, times(1)).findAll();
+    }
+
+    @Test
+    void testGetAllApiConnections_WithBasedRoleAccessLevel() {
+        // Arrange
+        ApiConnection apiConnection = buildTestApiConnection(
+                UUID.randomUUID(),
+                "/api/admin/users",
+                ApiAccessLevel.BASED_ROLE,
+                ApiMethod.PUT,
+                "Update user by admin"
+        );
+
+        when(apiConnectionRepository.findAll()).thenReturn(List.of(apiConnection));
+
+        GetAllApiConnectionsRequest request = GetAllApiConnectionsRequest.newBuilder().build();
+
+        // Act
+        ApiConnectionListResponse response = blockingStub.getAllApiConnections(request);
+
+        // Assert
+        assertNotNull(response);
+        assertTrue(response.getSuccess());
+        assertEquals(1, response.getApiConnectionCount());
+
+        com.thworld.grpc.entity.v1.ApiConnection conn = response.getApiConnection(0);
+        assertEquals("/api/admin/users", conn.getEndpoint());
+        assertEquals(com.thworld.grpc.enumerate.ApiAccessLevel.BASED_ROLE, conn.getAccessLevel());
+        assertEquals(com.thworld.grpc.enumerate.ApiMethod.PUT, conn.getMethod().getValue());
+
+        verify(apiConnectionRepository, times(1)).findAll();
+    }
+
+    @Test
+    void testGetAllApiConnections_WithNullMethod() {
+        // Arrange
+        ApiConnection apiConnection = ApiConnection.builder()
+                .id(UUID.randomUUID())
+                .endpoint("/api/legacy")
+                .accessLevel(ApiAccessLevel.PUBLIC)
+                .method(null)
+                .description("Legacy endpoint without method")
+                .build();
+
+        when(apiConnectionRepository.findAll()).thenReturn(List.of(apiConnection));
+
+        GetAllApiConnectionsRequest request = GetAllApiConnectionsRequest.newBuilder().build();
+
+        // Act
+        ApiConnectionListResponse response = blockingStub.getAllApiConnections(request);
+
+        // Assert
+        assertNotNull(response);
+        assertTrue(response.getSuccess());
+        assertEquals(1, response.getApiConnectionCount());
+
+        com.thworld.grpc.entity.v1.ApiConnection conn = response.getApiConnection(0);
+        assertEquals("/api/legacy", conn.getEndpoint());
+        // When method is null, OptionalApiMethod should have empty/default value
+        assertEquals(com.thworld.grpc.enumerate.ApiMethod.GET, conn.getMethod().getValue()); // Default is first enum value
+
+        verify(apiConnectionRepository, times(1)).findAll();
+    }
+
+    @Test
+    void testGetAllApiConnections_WithNullDescription() {
+        // Arrange
+        ApiConnection apiConnection = ApiConnection.builder()
+                .id(UUID.randomUUID())
+                .endpoint("/api/no-description")
+                .accessLevel(ApiAccessLevel.AUTHENTICATED)
+                .method(ApiMethod.PATCH)
+                .description(null)
+                .build();
+
+        when(apiConnectionRepository.findAll()).thenReturn(List.of(apiConnection));
+
+        GetAllApiConnectionsRequest request = GetAllApiConnectionsRequest.newBuilder().build();
+
+        // Act
+        ApiConnectionListResponse response = blockingStub.getAllApiConnections(request);
+
+        // Assert
+        assertNotNull(response);
+        assertTrue(response.getSuccess());
+        assertEquals(1, response.getApiConnectionCount());
+
+        com.thworld.grpc.entity.v1.ApiConnection conn = response.getApiConnection(0);
+        assertEquals("/api/no-description", conn.getEndpoint());
+        assertEquals(com.thworld.grpc.enumerate.ApiAccessLevel.AUTHENTICATED, conn.getAccessLevel());
+        assertEquals(com.thworld.grpc.enumerate.ApiMethod.PATCH, conn.getMethod().getValue());
+        // Description should be empty OptionalString
+        assertTrue(conn.getDescription().getValue().isEmpty());
+
+        verify(apiConnectionRepository, times(1)).findAll();
+    }
+
+    @Test
+    void testGetAllApiConnections_WithAllHttpMethods() {
+        // Arrange
+        List<ApiConnection> apiConnections = Arrays.asList(
+                buildTestApiConnection(UUID.randomUUID(), "/api/get", ApiAccessLevel.PUBLIC, ApiMethod.GET, "GET endpoint"),
+                buildTestApiConnection(UUID.randomUUID(), "/api/post", ApiAccessLevel.AUTHENTICATED, ApiMethod.POST, "POST endpoint"),
+                buildTestApiConnection(UUID.randomUUID(), "/api/put", ApiAccessLevel.BASED_ROLE, ApiMethod.PUT, "PUT endpoint"),
+                buildTestApiConnection(UUID.randomUUID(), "/api/patch", ApiAccessLevel.PUBLIC, ApiMethod.PATCH, "PATCH endpoint"),
+                buildTestApiConnection(UUID.randomUUID(), "/api/delete", ApiAccessLevel.AUTHENTICATED, ApiMethod.DELETE, "DELETE endpoint"),
+                buildTestApiConnection(UUID.randomUUID(), "/api/options", ApiAccessLevel.BASED_ROLE, ApiMethod.OPTIONS, "OPTIONS endpoint")
+        );
+
+        when(apiConnectionRepository.findAll()).thenReturn(apiConnections);
+
+        GetAllApiConnectionsRequest request = GetAllApiConnectionsRequest.newBuilder().build();
+
+        // Act
+        ApiConnectionListResponse response = blockingStub.getAllApiConnections(request);
+
+        // Assert
+        assertNotNull(response);
+        assertTrue(response.getSuccess());
+        assertEquals(6, response.getApiConnectionCount());
+
+        // Verify all HTTP methods are correctly mapped
+        assertEquals(com.thworld.grpc.enumerate.ApiMethod.GET, response.getApiConnection(0).getMethod().getValue());
+        assertEquals(com.thworld.grpc.enumerate.ApiMethod.POST, response.getApiConnection(1).getMethod().getValue());
+        assertEquals(com.thworld.grpc.enumerate.ApiMethod.PUT, response.getApiConnection(2).getMethod().getValue());
+        assertEquals(com.thworld.grpc.enumerate.ApiMethod.PATCH, response.getApiConnection(3).getMethod().getValue());
+        assertEquals(com.thworld.grpc.enumerate.ApiMethod.DELETE, response.getApiConnection(4).getMethod().getValue());
+        assertEquals(com.thworld.grpc.enumerate.ApiMethod.OPTIONS, response.getApiConnection(5).getMethod().getValue());
+
+        verify(apiConnectionRepository, times(1)).findAll();
+    }
+
+    @Test
+    void testGetAllApiConnections_RepositoryThrowsException() {
+        // Arrange
+        when(apiConnectionRepository.findAll()).thenThrow(new RuntimeException("Database connection failed"));
+
+        GetAllApiConnectionsRequest request = GetAllApiConnectionsRequest.newBuilder().build();
+
+        // Act
+        ApiConnectionListResponse response = blockingStub.getAllApiConnections(request);
+
+        // Assert
+        assertNotNull(response);
+        assertFalse(response.getSuccess());
+        assertTrue(response.getMessage().contains("Database connection failed"));
+        assertEquals(0, response.getApiConnectionCount());
+
+        verify(apiConnectionRepository, times(1)).findAll();
+    }
+
+    @Test
+    void testGetAllApiConnections_RepositoryThrowsRuntimeException() {
+        // Arrange
+        when(apiConnectionRepository.findAll()).thenThrow(new RuntimeException("Unexpected error occurred"));
+
+        GetAllApiConnectionsRequest request = GetAllApiConnectionsRequest.newBuilder().build();
+
+        // Act
+        ApiConnectionListResponse response = blockingStub.getAllApiConnections(request);
+
+        // Assert
+        assertNotNull(response);
+        assertFalse(response.getSuccess());
+        assertTrue(response.getMessage().contains("[getAllApiConnections] error"));
+        assertTrue(response.getMessage().contains("Unexpected error occurred"));
+
+        verify(apiConnectionRepository, times(1)).findAll();
+    }
+
+    @Test
+    void testGetAllApiConnections_LargeDataset() {
+        // Arrange
+        int numberOfConnections = 100;
+        List<ApiConnection> apiConnections = new java.util.ArrayList<>();
+        for (int i = 0; i < numberOfConnections; i++) {
+            apiConnections.add(buildTestApiConnection(
+                    UUID.randomUUID(),
+                    "/api/endpoint/" + i,
+                    ApiAccessLevel.values()[i % 3],
+                    ApiMethod.values()[i % 6],
+                    "Endpoint " + i
+            ));
+        }
+
+        when(apiConnectionRepository.findAll()).thenReturn(apiConnections);
+
+        GetAllApiConnectionsRequest request = GetAllApiConnectionsRequest.newBuilder().build();
+
+        // Act
+        ApiConnectionListResponse response = blockingStub.getAllApiConnections(request);
+
+        // Assert
+        assertNotNull(response);
+        assertTrue(response.getSuccess());
+        assertEquals(numberOfConnections, response.getApiConnectionCount());
+
+        // Verify a few random entries
+        assertEquals("/api/endpoint/0", response.getApiConnection(0).getEndpoint());
+        assertEquals("/api/endpoint/50", response.getApiConnection(50).getEndpoint());
+        assertEquals("/api/endpoint/99", response.getApiConnection(99).getEndpoint());
+
+        verify(apiConnectionRepository, times(1)).findAll();
+    }
+
+    @Test
+    void testGetAllApiConnections_VerifyAllFieldsMapped() {
+        // Arrange
+        UUID id = UUID.randomUUID();
+        ApiConnection apiConnection = ApiConnection.builder()
+                .id(id)
+                .endpoint("/api/complete")
+                .accessLevel(ApiAccessLevel.BASED_ROLE)
+                .method(ApiMethod.DELETE)
+                .description("Complete endpoint")
+                .build();
+
+        when(apiConnectionRepository.findAll()).thenReturn(List.of(apiConnection));
+
+        GetAllApiConnectionsRequest request = GetAllApiConnectionsRequest.newBuilder().build();
+
+        // Act
+        ApiConnectionListResponse response = blockingStub.getAllApiConnections(request);
+
+        // Assert
+        assertNotNull(response);
+        assertTrue(response.getSuccess());
+        assertEquals(1, response.getApiConnectionCount());
+
+        com.thworld.grpc.entity.v1.ApiConnection conn = response.getApiConnection(0);
+        assertEquals(id.toString(), conn.getId().getValue());
+        assertEquals("/api/complete", conn.getEndpoint());
+        assertEquals(com.thworld.grpc.enumerate.ApiAccessLevel.BASED_ROLE, conn.getAccessLevel());
+        assertEquals(com.thworld.grpc.enumerate.ApiMethod.DELETE, conn.getMethod().getValue());
+        assertEquals("Complete endpoint", conn.getDescription().getValue());
+
+        verify(apiConnectionRepository, times(1)).findAll();
+    }
+
+    // Helper method to build a test ApiConnection entity
+    private ApiConnection buildTestApiConnection(UUID id, String endpoint, ApiAccessLevel accessLevel, ApiMethod method, String description) {
+        return ApiConnection.builder()
+                .id(id)
+                .endpoint(endpoint)
+                .accessLevel(accessLevel)
+                .method(method)
+                .description(description)
+                .build();
+    }
+}

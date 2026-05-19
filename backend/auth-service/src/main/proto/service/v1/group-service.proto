@@ -1,0 +1,32 @@
+syntax = "proto3";
+
+package service.v1.group;
+
+import "uuid.proto";
+import "entity/v1/group.proto";
+
+option java_multiple_files = true;
+option java_package = "com.thworld.grpc.service.v1.group";
+
+message GetGroupByIdRequest {
+  UUID id = 1;
+}
+
+message GetGroupByCodeRequest {
+  string code = 1;
+}
+
+message GroupResponse {
+  entity.v1.Group group = 1;
+  bool success = 2;
+  string message = 3;
+}
+
+// Service for managing group-related operations
+service GroupService {
+  // RPC to find a group by their id
+  rpc GetGroupById(GetGroupByIdRequest) returns (GroupResponse);
+
+  // RPC to find a group by their code
+  rpc GetGroupByCode(GetGroupByCodeRequest) returns (GroupResponse);
+}

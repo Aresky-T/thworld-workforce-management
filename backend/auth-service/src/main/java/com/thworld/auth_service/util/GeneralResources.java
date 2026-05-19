@@ -1,20 +1,44 @@
 package com.thworld.auth_service.util;
 
-import reactor.core.publisher.Mono;
+import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
 
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 public class GeneralResources {
+    public static final String BEARER_PREFIX = "Bearer ";
+    private static final Logger log = LoggerFactory.getLogger(GeneralResources.class);
 
     public static String generateRefreshToken() {
         String rawToken = RandomUtils.randomSecure32BytesString();
         return getSHA256Hash(rawToken);
     }
 
+    public static List<java.util.UUID> convertToUuidList(List<String> ids) {
+        if (ids == null || ids.isEmpty()) return Collections.emptyList();
+        return ids.stream()
+                .map(GeneralResources::convertStringToUUID)
+                .filter(Objects::nonNull)
+                .toList();
+    }
+
+    public static java.util.UUID convertStringToUUID(String id) {
+        try {
+            return java.util.UUID.fromString(id);
+        } catch (IllegalArgumentException e) {
+            log.error("Invalid UUID value: {}", id);
+            return null;
+        }
+    }
 
     public static String getSHA256Hash(String input) {
         try {
@@ -40,8 +64,17 @@ public class GeneralResources {
         }
     }
 
-    public static Mono<String> getTokenFromAuthorizationHeader(String authHeader) {
-        return Mono.just(authHeader.replace("Bearer ", ""));
+    public static String getTokenFromRequest(HttpServletRequest request) {
+        String authHeader = request.getHeader(HttpHeaders.AUTHORIZATION);
+        if (authHeader != null && authHeader.startsWith(BEARER_PREFIX)) {
+            return authHeader.replace(BEARER_PREFIX, "");
+        }
+        log.debug("No valid Authorization header found for request to: {}", request.getRequestURI());
+        return null;
+    }
+
+    public static String getTokenFromAuthorizationHeader(String authHeader) {
+        return authHeader == null ? null : authHeader.replace(BEARER_PREFIX, "");
     }
 
     public static void setValueToMap(Map<String, Object> map, String key, Object value) {

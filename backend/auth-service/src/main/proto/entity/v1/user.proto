@@ -1,0 +1,33 @@
+syntax = "proto3";
+
+package entity.v1;
+
+import "entity/v1/group.proto";
+import "enumerate/active-status.proto";
+import "uuid.proto";
+import "optional.proto";
+
+option java_multiple_files = true;
+option java_package = "com.thworld.grpc.entity.v1";
+
+// Proto message for User entity
+message User {
+  string id = 1;
+  string username = 2;
+  string password = 3;
+  OptionalString full_name = 4;
+  OptionalString email = 5;
+  OptionalString phone = 6;
+  OptionalString avatar_url = 7;
+  OptionalActiveStatus status = 8;
+  OptionalUUID branch_id = 9;
+  OptionalTimestamp created_at = 10;
+  OptionalString created_by = 11;
+  OptionalTimestamp modified_at = 12;
+  OptionalString modified_by = 13;
+  repeated Group groups = 14;
+}
+
+message OptionalUser {
+  User value = 1;
+}

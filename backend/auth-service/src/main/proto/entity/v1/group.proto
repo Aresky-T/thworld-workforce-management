@@ -1,0 +1,29 @@
+syntax = "proto3";
+
+package entity.v1;
+
+import "enumerate/active-status.proto";
+import "uuid.proto";
+import "optional.proto";
+
+option java_multiple_files = true;
+option java_package = "com.thworld.grpc.entity.v1";
+
+// Proto message for Group entity
+message Group {
+  UUID id = 1;
+  string code = 2;
+  string name = 3;
+  bool full_access_api = 4;
+  bool full_access_view = 5;
+  ActiveStatus active_status = 6;
+  OptionalString description = 7;
+  OptionalTimestamp created_at = 8;
+  OptionalString created_by = 9;
+  OptionalTimestamp modified_at = 10;
+  OptionalString modified_by = 11;
+}
+
+message OptionalGroup {
+  Group value = 1;
+}

@@ -1,37 +1,34 @@
 package com.thworld.auth_service.service.cache;
 
-import com.thworld.auth_service.dto.UserSessionCache;
+import com.thworld.auth_service.dto.auth.UserSessionCache;
+import com.thworld.auth_service.entity.User;
 import com.thworld.auth_service.entity.UserSession;
-import com.thworld.common_service.proto.user.v1.User;
-import reactor.core.publisher.Mono;
 
 import java.time.Duration;
 import java.util.Map;
 
 public interface UserCachingService {
-    Mono<UserSessionCache> getUserSessionCache(String sessionToken);
+    UserSessionCache getUserSessionCache(String sessionToken);
 
-    Mono<Boolean> cacheUserSession(UserSession session, User user);
+    Boolean cacheUserSession(UserSession session, User user);
 
-    Mono<Boolean> cacheUserDataByAccessToken(String accessToken, User user);
+    Boolean cacheUserDataByAccessToken(String accessToken, User user);
 
-    Mono<Boolean> cacheUserDataByAccessToken(String accessToken, User user, Duration ttl);
+    Boolean cacheUserDataByAccessToken(String accessToken, User user, Duration ttl);
 
-    Mono<Map<String, Object>> getUserDataByAccessToken(String accessToken);
+    Map<String, Object> getUserDataByAccessToken(String accessToken);
 
-    Mono<Boolean> deleteUserDataByAccessToken(String accessToken);
+    Boolean deleteUserDataByAccessToken(String accessToken);
 
-    Mono<Boolean> cacheAccessTokenToWhitelist(UserSession userSession, String accessToken);
+    Boolean cacheAccessTokenToWhitelist(UserSession userSession, String accessToken);
 
-    Mono<Boolean> cacheAccessTokenToWhitelist(String username, String accessToken);
+    Boolean cacheAccessTokenToBlacklist(String accessToken);
 
-    Mono<Boolean> cacheAccessTokenToBlacklist(String accessToken);
+    Boolean isAccessTokenBlacklisted(String accessToken);
 
-    Mono<Boolean> isAccessTokenBlacklisted(String accessToken);
+    Boolean removeAccessTokenWhiteList(UserSession session);
 
-    Mono<Boolean> removeAccessTokenWhiteList(UserSession session);
+    Boolean clearUserSessionCache(User user);
 
-    Mono<Boolean> clearUserSessionCache(User user);
-
-    Mono<Boolean> clearAllUserSessions();
+    Boolean clearAllUserSessions();
 }

@@ -1,13 +1,13 @@
 package com.thworld.auth_service.entity;
 
+import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import org.springframework.data.annotation.Id;
-import org.springframework.data.relational.core.mapping.Column;
-import org.springframework.data.relational.core.mapping.Table;
 
+import java.io.Serial;
+import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -15,28 +15,34 @@ import java.util.UUID;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@Table("session_access_token")
-public class SessionAccessToken {
+@Entity
+@Table(name = "session_access_token")
+public class SessionAccessToken implements Serializable {
+    @Serial
+    private static final long serialVersionUID = 1L;
 
     @Id
-    @Column("id")
+    @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(name = "id", nullable = false)
     private UUID id;
 
-    @Column("session_id")
-    private UUID sessionId;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "session_id", nullable = false)
+    private UserSession session;
 
-    @Column("token_id")
+    @Column(name = "token_id", nullable = false, length = 100)
     private String tokenId;
 
-    @Column("is_revoked")
-    private Boolean isRevoked;
+    @Builder.Default
+    @Column(name = "is_revoked", nullable = false)
+    private Boolean isRevoked = false;
 
-    @Column("expires_at")
+    @Column(name = "expires_at", nullable = false)
     private LocalDateTime expiresAt;
 
-    @Column("revoked_at")
+    @Column(name = "revoked_at")
     private LocalDateTime revokedAt;
 
-    @Column("created_at")
+    @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 }

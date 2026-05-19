@@ -1,0 +1,22 @@
+syntax = "proto3";
+
+package service.v1.apiconnection;
+
+import "entity/v1/api-connection.proto";
+
+option java_multiple_files = true;
+option java_package = "com.thworld.grpc.service.v1.apiconnection";
+
+message GetAllApiConnectionsRequest {
+  // empty request
+}
+
+message ApiConnectionListResponse {
+  repeated entity.v1.ApiConnection api_connection = 1;
+  bool success = 2;
+  string message = 3;
+}
+
+service ApiConnectionService {
+  rpc GetAllApiConnections(GetAllApiConnectionsRequest) returns (ApiConnectionListResponse);
+}

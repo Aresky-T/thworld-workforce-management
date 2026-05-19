@@ -24,6 +24,11 @@ spring:
 #          auth: true
 #          starttls:
 #            enable: true
+info:
+  app:
+    name: Auth Service
+    description: Service for handling auth requests
+    version: 1.0.0
 # ---------------
 # Service Registry config
 # ---------------
@@ -63,11 +68,6 @@ grpc:
 # ---------------
 thworld:
   config:
-    database:
-      server:
-        url: r2dbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/thworld-auth-db
-        username: ${DB_NAME:postgres}
-        password: ${DB_PASS:11052000}
     grpc:
       account-service:
         host: ${ACCOUNT_SERVICE_HOST:localhost}

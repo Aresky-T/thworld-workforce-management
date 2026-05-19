@@ -1,118 +1,88 @@
 package com.thworld.auth_service.service.auth;
 
 import com.thworld.auth_service.constants.ExceptionNotification;
-import com.thworld.auth_service.dto.LoginForm;
-import com.thworld.auth_service.dto.LoginResponse;
+import com.thworld.auth_service.dto.auth.LoginForm;
+import com.thworld.auth_service.dto.auth.LoginResponse;
+import com.thworld.auth_service.entity.User;
 import com.thworld.auth_service.entity.UserSession;
 import com.thworld.auth_service.enumerate.ActiveStatus;
 import com.thworld.auth_service.exception.AuthException;
-import com.thworld.auth_service.jwt.JwtUtils;
+import com.thworld.auth_service.util.JwtUtils;
 import com.thworld.auth_service.service.cache.UserCachingService;
 import com.thworld.auth_service.service.session.UserSessionService;
-import com.thworld.auth_service.service.thymeleaf.ThymeleafService;
-import com.thworld.auth_service.service.user.UserGrpcService;
-import com.thworld.common_service.proto.user.v1.User;
+import com.thworld.auth_service.service.user.UserService;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.java.Log;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.data.r2dbc.core.R2dbcEntityTemplate;
-import org.springframework.data.relational.core.query.Criteria;
-import org.springframework.data.relational.core.query.Query;
-import org.springframework.data.relational.core.query.Update;
 //import org.springframework.mail.javamail.MimeMessageHelper;
-import org.springframework.r2dbc.core.DatabaseClient;
+// import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.reactive.TransactionalOperator;
 import reactor.core.publisher.Mono;
-import reactor.util.function.Tuple2;
-import reactor.util.retry.Retry;
 
-import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.UUID;
 import java.util.concurrent.TimeoutException;
 
 @Service
 @RequiredArgsConstructor
 public class AuthServiceImp implements AuthService {
     private static final Logger log = LoggerFactory.getLogger(AuthServiceImp.class);
-    private static final Duration GRPC_TIMEOUT = Duration.ofSeconds(5);
-    private static final Duration TOTAL_TIMEOUT = Duration.ofSeconds(10);
 
-    private final UserGrpcService userGrpcService;
-    private final ThymeleafService thymeleafService;
-    private final DatabaseClient databaseClient;
-    private final UserCachingService authCachingService;
+    private final UserService userService;
+    // private final ThymeleafService thymeleafService;
+    private final UserCachingService userCachingService;
     private final UserSessionService userSessionService;
-    private final TransactionalOperator transactionalOperator;
-    private final R2dbcEntityTemplate r2dbcEntityTemplate;
+    // private final RedisTemplate<Object, Object> redisTemplate;
     private final PasswordEncoder passwordEncoder;
     private JwtUtils jwtUtils;
 
-//    @Value("${spring.mail.username:}")
-//    private String email;
-
     @Override
-    public Mono<LoginResponse> handleSignin(LoginForm form) {
-        return validateLoginForm(form)
-                .flatMap(this::authenticateUserWithTimeout)
-                .flatMap(user -> this.createUserSession(user)
-                        .flatMap(session -> createAccessTokenAndCaching(session, user)))
-                .doOnSuccess(response -> {
-                    log.info("User {} signed in successfully", form.getUsername());
-                    // loginAttemptService.loginSucceed(username).subscribe();
-                })
-                .doOnError(err -> {
-                    log.error("Sign in failed for user {}: {}", form.getUsername(), err.getMessage());
-                    // Xử lý tăng số lần đăng nhập + 1 => block acc tới lúc nào đó nếu quá số lần cố gắng đăng nhập
-                })
-                .timeout(TOTAL_TIMEOUT)
-//                .retryWhen(Retry.backoff(1, Duration.ofMillis(100))
-//                        .filter(throwable -> !(throwable instanceof AuthException)))
-                .onErrorResume(this::handleSigninError)
-                .as(transactionalOperator::transactional);
+    @Transactional
+    public LoginResponse handleSignin(LoginForm form) {
+        try {
+            validateLoginForm(form);
+            User user = authenticateUser(form);
+            UserSession session = createUserSession(user);
+            LoginResponse response = createAccessTokenAndCaching(session, user);
+            log.info("User {} signed in successfully", form.getUsername());
+            return response;
+        } catch (AuthException e) {
+            log.error("Sign in failed for user {}: {}", form.getUsername(), e.getMessage());
+            throw e;
+        } catch (Exception e) {
+            log.error("Sign in failed for user {}: {}", form.getUsername(), e.getMessage());
+            throw new AuthException(ExceptionNotification.SIGNIN_FAILED);
+        }
     }
 
     @Override
-    public Mono<Boolean> validateAccessToken(String token) {
-        return validateAccessTokenAndReturnSession(token)
-                .switchIfEmpty(Mono.error(new AuthException("Không tồn tại phiên đăng nhập cho token này!")))
-                .flatMap(this::validateUserSessionAndReturn)
-                .hasElement();
-    }
-
-    /*@Transactional
-    @Override
-    public Mono<String> handleSignup(SignupForm form) {
-        return accountGrpcService.createAccount(form.getUsername(), form.getEmail(), form.getPassword())
-                .filter(Boolean.TRUE::equals)
-                .switchIfEmpty(Mono.error(new AuthException(ExceptionNotification.ACCOUNT_ALREADY_EXISTS)))
-                .thenReturn("success");
-    }*/
-
-    @Override
-    public Mono<Void> handleSignout(String sessionToken) {
-        return userSessionService.findSessionBySessionToken(sessionToken)
-                .switchIfEmpty(Mono.error(new AuthException("Không tồn tại phiên đăng nhập nào!")))
-                .flatMap(session ->
-                        userSessionService.revokeSession(session)
-                                .then(authCachingService.removeAccessTokenWhiteList(session)))
-                .then();
+    public Boolean validateAccessToken(String token) {
+        UserSession session = validateAccessTokenAndReturnSession(token);
+        validateUserSession(session);
+        return true;
     }
 
     @Override
-    public Mono<String> refreshAccessToken(String sessionToken) {
-        return userSessionService.findSessionBySessionToken(sessionToken)
-                .switchIfEmpty(Mono.error(new AuthException("Không tồn tại phiên đăng nhập nào!")))
-                .flatMap(this::validateUserSessionAndReturn)
-                .flatMap(userSession -> userSessionService.refreshAccessToken(userSession)
-                        .flatMap(accessToken -> authCachingService.cacheAccessTokenToWhitelist(userSession, accessToken)
-                                .thenReturn(accessToken))
-                );
+    public void handleSignout(String sessionToken) {
+        UserSession session = userSessionService.findSessionBySessionToken(sessionToken);
+        if (session == null) {
+            throw new AuthException("Không tồn tại phiên đăng nhập nào!");
+        }
+        userSessionService.revokeSession(session);
+        userCachingService.removeAccessTokenWhiteList(session);
+    }
+
+    @Override
+    public String refreshAccessToken(String sessionToken) {
+        UserSession userSession = userSessionService.findSessionBySessionToken(sessionToken);
+        if (userSession == null) {
+            throw new AuthException("Không tồn tại phiên đăng nhập nào!");
+        }
+        validateUserSession(userSession);
+        String accessToken = userSessionService.refreshAccessToken(userSession);
+        userCachingService.cacheAccessTokenToWhitelist(userSession, accessToken);
+        return accessToken;
     }
 
     /*@Override
@@ -142,68 +112,72 @@ public class AuthServiceImp implements AuthService {
     }*/
 
     @Override
-    public Mono<Void> resetAllUserSessions() {
-        Query query = Query.query(Criteria.where("activeStatus").is(ActiveStatus.ACTIVE));
-        Update update = Update.update("activeStatus", ActiveStatus.DEACTIVE);
-        return r2dbcEntityTemplate.update(query, update, UserSession.class)
-                .doOnSuccess(rowsAffected -> log.info("UserSessions rows affected: {}", rowsAffected))
-                .flatMap(rowsAffected -> authCachingService.clearAllUserSessions().then())
-                .doOnError(throwable -> log.error("Updated user sessions failed: {}", throwable.getMessage()));
+    @Transactional
+    public void resetAllUserSessions() {
+        try {
+            int rowsAffected = userSessionService.revokeAllActiveSessions();
+            log.info("UserSessions rows affected: {}", rowsAffected);
+            userCachingService.clearAllUserSessions();
+        } catch (Exception e) {
+            log.error("Updated user sessions failed: {}", e.getMessage());
+            throw e;
+        }
     }
 
-    private Mono<LoginResponse> createAccessTokenAndCaching(UserSession userSession, User user) {
-        return Mono.justOrEmpty(userSession)
-                .switchIfEmpty(Mono.error(new AuthException("[buildLoginResponse] userSession is null!")))
-                .zipWith(userSessionService.generateAccessToken(userSession, user))
-                .map(this::buildLoginResponse)
-                .flatMap(loginResponse -> authCachingService
-                        //.cacheAccessTokenToWhitelist(userSession, loginResponse.getAccessToken())
-                        .cacheUserSession(userSession, user)
-                        .thenReturn(loginResponse));
+    private LoginResponse createAccessTokenAndCaching(UserSession userSession, User user) {
+        if (userSession == null) {
+            throw new AuthException("[buildLoginResponse] userSession is null!");
+        }
+        String accessToken = userSessionService.generateAccessToken(userSession, user);
+        userCachingService.cacheUserSession(userSession, user);
+        return buildLoginResponse(userSession, accessToken);
     }
 
-    private Mono<LoginResponse> createAccessTokenAndCaching(UserSession userSession) {
-        return Mono.justOrEmpty(userSession)
-                .switchIfEmpty(Mono.error(new AuthException("[buildLoginResponse] userSession is null!")))
-                .zipWith(userSessionService.generateAccessToken(userSession))
-                .map(this::buildLoginResponse)
-                .flatMap(loginResponse -> authCachingService
-                        .cacheAccessTokenToWhitelist(userSession, loginResponse.getAccessToken())
-                        .thenReturn(loginResponse));
+    @SuppressWarnings({"unused"})
+    private LoginResponse createAccessTokenAndCaching(UserSession userSession) {
+        if (userSession == null) {
+            throw new AuthException("[buildLoginResponse] userSession is null!");
+        }
+        String accessToken = userSessionService.generateAccessToken(userSession);
+        userCachingService.cacheAccessTokenToWhitelist(userSession, accessToken);
+        return buildLoginResponse(userSession, accessToken);
     }
 
-    private LoginResponse buildLoginResponse(Tuple2<UserSession, String> tuple2) {
+    private LoginResponse buildLoginResponse(UserSession session, String accessToken) {
         return LoginResponse.builder()
-                .refreshToken(tuple2.getT1().getSessionToken())
-                .expiresAt(tuple2.getT1().getExpireAt())
-                .accessToken(tuple2.getT2())
+                .refreshToken(session.getSessionToken())
+                .expiresAt(session.getExpireAt())
+                .accessToken(accessToken)
                 .build();
     }
 
-    private Mono<UserSession> validateUserSessionAndReturn(UserSession userSession) {
-        return Mono.justOrEmpty(userSession)
-                .flatMap(session -> {
-                    boolean isDeactive = ActiveStatus.DEACTIVE.equals(session.getActiveStatus());
-                    boolean isExpired = session.getExpireAt().isBefore(LocalDateTime.now());
-                    if (isDeactive || isExpired) {
-                        return Mono.error(new AuthException("Phiên đăng nhập đã hết hiệu lực!"));
-                    }
-
-                    return Mono.just(userSession);
-                });
+    private void validateUserSession(UserSession userSession) {
+        boolean isDeactive = ActiveStatus.DEACTIVE.equals(userSession.getActiveStatus());
+        boolean isExpired = userSession.getExpireAt().isBefore(LocalDateTime.now());
+        if (isDeactive || isExpired) {
+            throw new AuthException("Phiên đăng nhập đã hết hiệu lực!");
+        }
     }
 
-    private Mono<UserSession> validateAccessTokenAndReturnSession(String accessToken) {
-        return Mono.just(jwtUtils.isValidToken(accessToken))
-                .flatMap(isValid -> {
-                    if (!isValid) return Mono.error(new AuthException(ExceptionNotification.INVALID_TOKEN));
+    private UserSession validateAccessTokenAndReturnSession(String accessToken) {
+        if (!jwtUtils.isValidToken(accessToken)) {
+            throw new AuthException(ExceptionNotification.INVALID_TOKEN);
+        }
 
-                    return Mono.justOrEmpty(jwtUtils.getClaimsFromToken(accessToken).getId())
-                            .switchIfEmpty(Mono.error(new AuthException(ExceptionNotification.NON_ID_ACCESS_TOKEN)))
-                            .flatMap(userSessionService::findSessionByAccessTokenId);
-                });
+        String tokenId = jwtUtils.getClaimsFromToken(accessToken).getId();
+        if (tokenId == null) {
+            throw new AuthException(ExceptionNotification.NON_ID_ACCESS_TOKEN);
+        }
+
+        UserSession session = userSessionService.findSessionByAccessTokenId(tokenId);
+        if (session == null) {
+            throw new AuthException(ExceptionNotification.INVALID_SESSION_ID);
+        }
+
+        return session;
     }
 
+    @SuppressWarnings({"unused"})
     private Mono<LoginResponse> handleSigninError(Throwable throwable) {
         if (throwable instanceof AuthException) {
             return Mono.error(throwable);
@@ -216,56 +190,44 @@ public class AuthServiceImp implements AuthService {
         return Mono.error(new AuthException(ExceptionNotification.SIGNIN_FAILED));
     }
 
-    private Mono<UserSession> createUserSession(User user) {
-        return userSessionService.createSession(
-                UUID.fromString(user.getId()),
-                user.getUsername(),
-                user.getEmail().getValue(),
-                user.getRoles(0)
-        );
+    private UserSession createUserSession(User user) {
+        return userSessionService.createSession(user);
     }
 
-    private Mono<LoginForm> validateLoginForm(LoginForm form) {
-        return Mono.defer(() -> {
-            if (form.getUsername() == null || form.getUsername().isBlank()) {
-                return Mono.error(new AuthException(ExceptionNotification.USERNAME_REQUIRED));
-            }
-
-            if (form.getPassword() == null || form.getPassword().length() < 8) {
-                return Mono.error(new AuthException(ExceptionNotification.PASSWORD_TOO_SHORT));
-            }
-
-            return Mono.just(form);
-        });
+    private void validateLoginForm(LoginForm form) {
+        if (form.getUsername() == null || form.getUsername().isBlank()) {
+            throw new AuthException(ExceptionNotification.USERNAME_REQUIRED);
+        }
+        if (form.getPassword() == null || form.getPassword().length() < 8) {
+            throw new AuthException(ExceptionNotification.PASSWORD_TOO_SHORT);
+        }
     }
 
-    private Mono<User> authenticateUserWithTimeout(LoginForm form) {
-        return userGrpcService.getUserByUsername(form.getUsername())
-                .timeout(GRPC_TIMEOUT)
-                //.onErrorResume(error -> Mono.error(new AuthException(error.getMessage())))
-                .switchIfEmpty(Mono.error(new AuthException(ExceptionNotification.INVALID_CREDENTIALS)))
-                .flatMap(user -> {
-                    if (!passwordEncoder.matches(form.getPassword(), user.getPassword())) {
-                        return Mono.error(AuthException.INVALID_PASSWORD);
-                    }
+    private User authenticateUser(LoginForm form) {
+        User user = userService.getUserByUsername(form.getUsername());
+        if (user == null) {
+            throw new AuthException(ExceptionNotification.INVALID_CREDENTIALS);
+        }
 
-                    if (!com.thworld.common_service.proto.enumerate.ActiveStatus.ACTIVE.equals(user.getStatus().getValue())) {
-                        return revokeUserSessionAndClearCache(user)
-                                .then(Mono.error(AuthException.ACCOUNT_IS_BLOCKED));
-                    }
+        if (!passwordEncoder.matches(form.getPassword(), user.getPassword())) {
+            throw AuthException.INVALID_PASSWORD;
+        }
 
-                    if (user.getRolesList().isEmpty()) {
-                        return Mono.error(new AuthException("Vai trò không hợp lệ!"));
-                    }
+        if (!ActiveStatus.ACTIVE.equals(user.getStatus())) {
+            revokeUserSessionAndClearCache(user);
+            throw AuthException.ACCOUNT_IS_BLOCKED;
+        }
 
-                    return Mono.just(user);
-                });
+        if (user.getGroups().isEmpty()) {
+            throw new AuthException("Vai trò không hợp lệ!");
+        }
+
+        return user;
     }
 
-    private Mono<Void> revokeUserSessionAndClearCache(User user) {
-        return userSessionService.revokeAllSessionsByUser(UUID.fromString(user.getId()))
-                .then(authCachingService.clearUserSessionCache(user))
-                .then();
+    private void revokeUserSessionAndClearCache(User user) {
+        userSessionService.revokeAllSessionsByUser(user.getId());
+        userCachingService.clearUserSessionCache(user);
     }
 
     /*private Mono<Void> sendMailWithHtmlTemplate(String recipient, String subject, String body) {

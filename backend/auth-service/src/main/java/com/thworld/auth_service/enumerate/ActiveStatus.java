@@ -1,6 +1,6 @@
 package com.thworld.auth_service.enumerate;
 
-public enum ActiveStatus {
+public enum ActiveStatus implements EnumClass<String> {
     ACTIVE("A"),
     DEACTIVE("D");
 
@@ -10,6 +10,7 @@ public enum ActiveStatus {
         this.id = id;
     }
 
+    @Override
     public String getId() {
         return id;
     }
