@@ -1,3 +1,28 @@
+server:
+  port: 8080
 spring:
+  profiles:
+    active: dev
   application:
     name: gateway-service
+  main:
+    web-application-type: reactive
+  cloud:
+    gateway:
+      discovery:
+        locator:
+          enabled: true
+eureka:
+  server:
+    host: ${DISCOVERY_SERVER_HOST:localhost}
+  instance:
+    hostname: localhost
+  client:
+    service-url:
+      defaultZone: http://${eureka.server.host}:8761/eureka
+auth:
+  jwt:
+    header: Authorization
+    prefix: Bearer
+    secret: ${JWT_SECRET:thworld-jwt-secret-test-123456789-abcdefghijklmnopqrstuvw-abc123xyz456-aresky}
+    expiration: ${JWT_EXPIRATION:3600000}

@@ -1,0 +1,19 @@
+#spring:
+#  data:
+#    redis:
+#      database: ${REDIS_DATABASE:0}
+#      username: ${REDIS_USERNAME}
+#      password: ${REDIS_PASSWORD}
+#      timeout: ${REDIS_TIMEOUT:10000ms}
+#      connect-timeout: ${REDIS_CONNECT_TIMEOUT:10000ms}
+#      client-type: lettuce
+#      lettuce:
+#        pool:
+#          enabled: true
+#          max-active: ${LETTUCE_POOL_MAX_ACTIVE:50}
+#          max-idle: ${LETTUCE_POOL_MAX_IDLE:20}
+#          min-idle: ${LETTUCE_POOL_MIN_IDLE:10}
+#          max-wait: ${LETTUCE_POOL_MAX_WAIT:3000ms}
+#          time-between-eviction-runs: ${LETTUCE_POOL_TIME_BETWEEN_EVICTION_RUNS:6000ms}
+#      cluster:
+#        nodes: ${REDIS_CLUSTER_NODES}
