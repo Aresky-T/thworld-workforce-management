@@ -1,0 +1,12 @@
+package com.thworld.common_service.service.apiconnection;
+
+
+import com.thworld.grpc.entity.v1.ApiConnection;
+
+import java.util.List;
+
+public interface ApiConnectionGrpcService {
+
+    List<ApiConnection> getAll();
+
+}

@@ -1,32 +1,28 @@
 package com.thworld.common_service.config;
 
-import jwt.com.aresky.jwt.JwtProperties;
-import jwt.com.aresky.jwt.JwtUtils;
+import com.thworld.common_service.utils.JwtUtils;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Primary;
 import org.springframework.core.env.Environment;
 
 @Configuration
 @RequiredArgsConstructor
 public class JwtConfig {
+    public static final Long DEFAULT_EXPIRATION = 86400000L; // 24 hours in milliseconds
+    public static final String DEFAULT_SECRET = "defaultSecretKeyForDevelopmentPurposesOnlyChangeInProduction";
+
     private final Environment env;
 
-    @Bean
-    @Primary
-    public JwtProperties jwtProperties() {
-        JwtProperties jwtProperties = new JwtProperties();
-        jwtProperties.setExpiration(24 * 3_600L);
-        jwtProperties.setSecret(env.getProperty("jwt.secret"));
-        return jwtProperties;
-    }
+    @Value("${auth.jwt.secret}")
+    private String secret;
+
+    @Value("${auth.jwt.expiration}")
+    private Long expiration;
 
     @Bean
-    public JwtUtils jwtUtils(JwtProperties jwtProperties) {
-        return JwtUtils.builder()
-                .withSecret(jwtProperties.getSecret())
-                .withExpiration(jwtProperties.getExpiration())
-                .build();
+    public JwtUtils jwtUtils() {
+        return JwtUtils.builder().withExpiration(expiration).withSecret(secret).build();
     }
 }

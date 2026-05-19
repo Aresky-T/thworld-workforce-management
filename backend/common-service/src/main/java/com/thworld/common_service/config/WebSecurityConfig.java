@@ -32,7 +32,6 @@ public class WebSecurityConfig {
             "/v3/api-docs",
             "/v3/api-docs/**",
             "/favicon.ico",
-            "/api/v1/auth/**"
     };
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
@@ -48,7 +47,6 @@ public class WebSecurityConfig {
                 .logout(LogoutConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(AUTH_WHITELIST).permitAll()
-                        .requestMatchers("/admin/security/**").hasRole("SUPER_ADMIN")
                         .anyRequest().access(dynamicAuthorizationManager))
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .build();

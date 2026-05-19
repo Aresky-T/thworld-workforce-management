@@ -1,11 +1,11 @@
 package com.thworld.common_service.controller;
 
-import com.thworld.common_service.dto.request.sysvar.SysvarCreateForm;
-import com.thworld.common_service.dto.request.sysvar.SysvarFilter;
-import com.thworld.common_service.dto.request.sysvar.SysvarUpdateForm;
-import com.thworld.common_service.dto.response.ApiResponse;
-import com.thworld.common_service.dto.response.sysvar.SysvarDetails;
-import com.thworld.common_service.dto.response.sysvar.SysvarResponse;
+import com.thworld.common_service.dto.sysvar.SysvarCreateForm;
+import com.thworld.common_service.dto.sysvar.SysvarFilter;
+import com.thworld.common_service.dto.sysvar.SysvarUpdateForm;
+import com.thworld.common_service.dto.ApiResponse;
+import com.thworld.common_service.dto.sysvar.SysvarDetails;
+import com.thworld.common_service.dto.sysvar.SysvarResponse;
 import com.thworld.common_service.service.sysvar.SysvarService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;

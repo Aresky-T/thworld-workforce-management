@@ -1,0 +1,36 @@
+syntax = "proto3";
+
+package service.v1.branch;
+
+import "uuid.proto";
+import "entity/v1/branch.proto";
+
+option java_multiple_files = true;
+option java_package = "com.thworld.grpc.service.v1.branch";
+
+message BranchResponse {
+  entity.v1.Branch branch = 1;
+  bool success = 2;
+  string message = 3;
+}
+
+message GetBranchByIdRequest {
+  UUID id = 1;
+  bool with_staffs = 2;
+  bool with_shifts = 3;
+  bool with_zones = 4;
+  bool with_location = 5;
+}
+
+message GetBranchByCodeRequest {
+  string code = 1;
+  bool with_staffs = 2;
+  bool with_shifts = 3;
+  bool with_zones = 4;
+  bool with_location = 5;
+}
+
+service BranchService {
+  rpc GetBranchById(GetBranchByIdRequest) returns (BranchResponse);
+  rpc GetBranchByCode(GetBranchByCodeRequest) returns (BranchResponse);
+}

@@ -11,8 +11,11 @@ import org.springframework.stereotype.Component;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -36,7 +39,11 @@ public class DynamicAuthorizationManager implements AuthorizationManager<Request
 
         // 2. Nếu user group đã xác thực có toàn quyền truy cập tất cả các api trong hệ thống
         // thì không cần kiểm tra group có thuộc danh sách quyền được phép truy cập api hiện tại nữa
-        Collection<? extends GrantedAuthority> userAuthorities = currentAuth.getAuthorities();
+        Collection<CustomGrantedAuthority> userAuthorities = currentAuth
+                .getAuthorities()
+                .stream()
+                .filter(a -> a instanceof CustomGrantedAuthority)
+                .map(CustomGrantedAuthority.class::cast).toList();
 
         if (userAuthorities.isEmpty()) {
             return new AuthorizationDecision(false);
@@ -45,21 +52,35 @@ public class DynamicAuthorizationManager implements AuthorizationManager<Request
         List<String> roles = userAuthorities.stream()
                 .map(GrantedAuthority::getAuthority)
                 .filter(Objects::nonNull)
-                .map(auth -> auth.replace("ROLE_", ""))
+                //.map(auth -> auth.replace("ROLE_", ""))
                 .toList();
 
-        boolean hasFullAccessApi = roles.stream().allMatch(dynamicSecurityService::isFullAccessApiGroup);
+        SecurityUser securityUser = (SecurityUser) currentAuth.getPrincipal();
+        if (securityUser == null) {
+            return new AuthorizationDecision(false);
+        }
+
+        Map<String, CustomGrantedAuthority> grantedAuthorityMap = securityUser.getAuthorities().stream()
+                .collect(Collectors.toMap(CustomGrantedAuthority::getAuthority, Function.identity()));
+
+        boolean hasFullAccessApi = roles.stream().allMatch(role -> {
+            if (!grantedAuthorityMap.containsKey(role)) {
+                return false;
+            }
+            CustomGrantedAuthority grantedAuthority = grantedAuthorityMap.get(role);
+            return grantedAuthority.getFullAccessApi();
+        });
         if (hasFullAccessApi) {
             // Mặc định  là người dùng đã xác thực (bất kỳ người dùng nào đã xác thực đều có thể truy cập nếu không yêu cầu vai trò cụ thể)
             return new AuthorizationDecision(true);
         }
 
         // 3. Lấy danh sách quyền được phép truy cập ứng với từng api
-        List<String> requiredRoles = dynamicSecurityService.getAllowedRoles(context.getRequest());
+        List<String> apiAllowedRoles = dynamicSecurityService.getAllowedRoles(context.getRequest());
 
         // 4. Kiểm tra quyền của người dùng có khớp với bất kỳ quyền nào được yêu cầu không
         // Quyền của người dùng được lấy từ JWT token
-        boolean hasAccess = roles.stream().anyMatch(requiredRoles::contains);
+        boolean hasAccess = roles.stream().anyMatch(apiAllowedRoles::contains);
 
         return new AuthorizationDecision(hasAccess);
     }

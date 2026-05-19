@@ -16,4 +16,7 @@ public interface LocationRepository extends JpaRepository<Location, UUID>, JpaSp
 
     List<Location> findByLevel(LocationLevel level);
 
+    boolean existsByNameNormalizedAndLevel(String name, LocationLevel level);
+
+    boolean existsByNameNormalizedAndLevelAndParentId(String nameNormalized, LocationLevel level, UUID parentId);
 }

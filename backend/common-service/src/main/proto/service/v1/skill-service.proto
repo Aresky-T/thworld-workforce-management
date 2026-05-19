@@ -1,0 +1,44 @@
+syntax = "proto3";
+
+package service.v1.skill;
+
+import "uuid.proto";
+import "entity/v1/skill.proto";
+
+option java_multiple_files = true;
+option java_package = "com.thworld.grpc.service.v1.skill";
+
+message GetSkillByIdRequest {
+  UUID id = 1;
+}
+
+message GetSkillByCodeRequest {
+  string code = 1;
+}
+
+message GetSkillsByIdsRequest {
+  repeated UUID ids = 1;
+}
+
+message GetSkillsByCodesRequest {
+  repeated string codes = 2;
+}
+
+message SkillResponse {
+  entity.v1.Skill skill = 1;
+  bool success = 2;
+  string message = 3;
+}
+
+message SkillListResponse {
+  repeated entity.v1.Skill skills = 1;
+  bool success = 2;
+  string message = 3;
+}
+
+service SkillService {
+  rpc GetSkillById(GetSkillByIdRequest) returns (SkillResponse);
+  rpc GetSkillByCode(GetSkillByCodeRequest) returns (SkillResponse);
+  rpc GetSkillsByIds(GetSkillsByIdsRequest) returns (SkillListResponse);
+  rpc GetSkillsByCodes(GetSkillsByCodesRequest) returns (SkillListResponse);
+}

@@ -1,7 +1,10 @@
 package com.thworld.common_service.enumerate;
 
 public enum BranchLevel implements EnumClass<String> {
-    ;
+    HEADQUARTER("HQT"), // Trụ sở chính
+    REGIONAL("REG"), // Khu vực
+    BRANCH("BRA"), // Chi nhánh
+    DEPARTMENT("DEP"); // Phòng ban
 
     private final String id;
 

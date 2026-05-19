@@ -1,0 +1,28 @@
+syntax = "proto3";
+
+package entity.v1;
+
+import "google/protobuf/timestamp.proto";
+import "uuid.proto";
+import "optional.proto";
+import "entity/v1/position-skill.proto";
+
+option java_multiple_files = true;
+option java_package = "com.thworld.grpc.entity.v1";
+
+// Proto message for Position entity
+message Position {
+  UUID id = 1;
+  string code = 2;
+  string name = 3;
+  OptionalString description = 4;
+  OptionalTimestamp created_at = 5;
+  OptionalString created_by = 6;
+  OptionalTimestamp modified_at = 7;
+  OptionalString modified_by = 8;
+  repeated entity.v1.PositionSkill skills = 9;
+}
+
+message OptionalPosition {
+  Position position = 1;
+}

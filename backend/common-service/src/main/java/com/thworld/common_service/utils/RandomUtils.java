@@ -1,0 +1,34 @@
+package com.thworld.common_service.utils;
+
+import java.security.SecureRandom;
+import java.util.Base64;
+import java.util.Random;
+
+public class RandomUtils {
+    public static long random(int a, int b) {
+        if (a > b) {
+            return Math.round(Math.random() * (a - b) + b);
+        }
+
+        return Math.round(Math.random() * (b - a) + a);
+    }
+
+    public static String randomString(int count) {
+        String chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+        StringBuilder builder = new StringBuilder(count);
+        Random random = new Random();
+        for (int i = 0; i < count; i++) {
+            char c = chars.charAt(random.nextInt(chars.length()));
+            builder.append(c);
+        }
+
+        return builder.toString();
+    }
+
+    public static String randomSecure32BytesString() {
+        SecureRandom random = new SecureRandom();
+        byte[] bytes = new byte[32];
+        random.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+}

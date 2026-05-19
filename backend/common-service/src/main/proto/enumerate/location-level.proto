@@ -1,0 +1,19 @@
+syntax = "proto3";
+
+option java_multiple_files = true;
+option java_package = "com.thworld.grpc.enumerate";
+
+enum LocationLevel {
+  LOCATION_LEVEL_UNSPECIFIED = 0;
+  COUNTRY = 1;
+  PROVINCE = 2;
+  CITY = 3;
+  DISTRICT = 4;
+  WARD = 5;
+  STREET = 6;
+  BUILDING = 7;
+}
+
+message OptionalLocationLevel {
+  LocationLevel value = 1;
+}

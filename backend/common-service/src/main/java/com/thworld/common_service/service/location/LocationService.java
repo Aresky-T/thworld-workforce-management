@@ -1,10 +1,10 @@
 package com.thworld.common_service.service.location;
 
-import com.thworld.common_service.dto.request.location.LocationCreateForm;
-import com.thworld.common_service.dto.request.location.LocationFilter;
-import com.thworld.common_service.dto.request.location.LocationUpdateForm;
-import com.thworld.common_service.dto.response.location.LocationDetails;
-import com.thworld.common_service.dto.response.location.LocationResponse;
+import com.thworld.common_service.dto.location.LocationCreateForm;
+import com.thworld.common_service.dto.location.LocationFilter;
+import com.thworld.common_service.dto.location.LocationUpdateForm;
+import com.thworld.common_service.dto.location.LocationDetails;
+import com.thworld.common_service.dto.location.LocationResponse;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 

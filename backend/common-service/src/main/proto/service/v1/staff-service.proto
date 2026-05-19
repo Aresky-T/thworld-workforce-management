@@ -1,0 +1,56 @@
+syntax = "proto3";
+
+package service.v1.staff;
+
+import "entity/v1/staff.proto";
+import "uuid.proto";
+
+option java_multiple_files = true;
+option java_package = "com.thworld.grpc.service.v1.staff";
+
+message GetStaffByIdRequest {
+  UUID id = 1;
+  bool with_position = 2;
+  bool with_contract = 3;
+  bool with_skills = 4;
+}
+
+message GetStaffByCodeRequest {
+  string code = 1;
+  bool with_position = 2;
+  bool with_contract = 3;
+  bool with_skills = 4;
+}
+
+message GetStaffsByBranchIdRequest {
+  UUID branch_id = 1;
+  bool with_position = 2;
+  bool with_contract = 3;
+  bool with_skills = 4;
+}
+
+message GetStaffByAccountIdRequest {
+  UUID account_id = 1;
+  bool with_position = 2;
+  bool with_contract = 3;
+  bool with_skills = 4;
+}
+
+message StaffResponse {
+  entity.v1.Staff staff = 1;
+  bool success = 4;
+  string message = 5;
+}
+
+message StaffListResponse {
+  repeated entity.v1.Staff staffs = 1;
+  bool success = 4;
+  string message = 5;
+}
+
+service StaffService {
+  rpc GetStaffById(GetStaffByIdRequest) returns (StaffResponse);
+  rpc GetStaffByCode(GetStaffByCodeRequest) returns (StaffResponse);
+  rpc GetStaffByAccountId(GetStaffByAccountIdRequest) returns (StaffResponse);
+  rpc GetStaffsByBranchId(GetStaffsByBranchIdRequest) returns (StaffListResponse);
+}

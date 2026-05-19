@@ -1,0 +1,26 @@
+package com.thworld.common_service.service.user;
+
+import com.thworld.grpc.entity.v1.User;
+
+import java.util.Optional;
+import java.util.UUID;
+
+public interface UserGrpcService {
+
+    Optional<User> getUserById(UUID id);
+    Optional<User> getUserById(UUID id, boolean withRoleGroups);
+
+    Optional<User> getUserByUsername(String username);
+    Optional<User> getUserByUsername(String username, boolean withRoleGroups);
+
+    Optional<User> getUserByEmail(String email);
+    Optional<User> getUserByEmail(String email, boolean withRoleGroups);
+
+    Optional<User> createUserByStaff(com.thworld.common_service.entity.Staff staff);
+
+    boolean existsById(UUID id);
+
+    boolean existsByUsername(String username);
+
+    boolean existsByEmail(String email);
+}

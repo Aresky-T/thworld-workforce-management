@@ -31,6 +31,10 @@ public class DateUtils {
         return date == null ? null : date.format(LOCAL_DATE_FORMATTER);
     }
 
+    public static String formatDate(LocalDate date, DateTimeFormatter formatter){
+        return date == null ? null : formatter.format(date);
+    }
+
     public static String format(ZonedDateTime date, DateTimeFormatter formatter){
         return date == null ? null : formatter.format(date);
     }

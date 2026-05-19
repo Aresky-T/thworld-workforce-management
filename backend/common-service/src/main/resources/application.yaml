@@ -4,8 +4,8 @@ spring:
   application:
     name: common-service
   datasource:
-    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/thworld-common-db
-    username: ${DB_NAME:postgres}
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:thworld-common-db}
+    username: ${DB_USER:postgres}
     password: ${DB_PASS:11052000}
   jpa:
     hibernate:
@@ -15,19 +15,22 @@ spring:
     properties:
       "[hibernate.dialect]": org.hibernate.dialect.PostgreSQLDialect
       "[hibernate.format_sql]": true
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
 # ---------------
 # gRPC config
 # ---------------
 grpc:
   server:
-    port: 58082
+    port: 50082
 # ---------------
 # Actuator config
 # ---------------
 info:
   app:
-    name: Tour Service
-    description: Service for handling tour requests
+    name: Common Service
+    description: Service for handling common requests
     version: 1.0.0
 management:
   endpoints:
@@ -38,26 +41,33 @@ management:
 # ---------------
 # Logging config
 # ---------------
-logging:
-  level:
-    "[org.springframework.core.env]": DEBUG
-    "[org.hibernate.SQL]": DEBUG
-    "[org.hibernate.type.descriptor.sql.BasicBinder]": TRACE
+#logging:
+#  level:
+#    "[org.springframework.core.env]": DEBUG
+#    "[org.hibernate.SQL]": DEBUG
+#    "[org.hibernate.type.descriptor.sql.BasicBinder]": TRACE
 # ---------------
 # Eureka config
 # ---------------
 eureka:
   instance:
+    prefer-ip-address: true
     appname: common-service
   client:
     service-url:
       defaultZone: http://${SERVICE_REGISTRY_HOST:localhost}:${SERVICE_REGISTRY_PORT:8761}/eureka
-jwt:
-  secret: thworld-jwt-secret-test-123456789-abcdefghijklmnopqrstuvw-abc123xyz456-aresky
+auth:
+  jwt:
+    header: Authorization
+    prefix: Bearer
+    secret: ${JWT_SECRET:thworld-jwt-secret-test-123456789-abcdefghijklmnopqrstuvw-abc123xyz456-aresky}
+    expiration: ${JWT_EXPIRATION:3600000}
 # ---------------
-# Super user config
+# Custom config
 # ---------------
-superadmin:
-  username: superadmin
-  password: Thworld123!@#
-  email: tn6354103@gmail.com
+thworld:
+  config:
+    grpc:
+      auth-service:
+        host: ${GRPC_AUTH_SERVICE_HOST:localhost}
+        port: ${GRPC_AUTH_SERVICE_PORT:50083}

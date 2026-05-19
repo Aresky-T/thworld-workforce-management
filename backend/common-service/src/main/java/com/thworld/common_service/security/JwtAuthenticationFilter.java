@@ -1,14 +1,13 @@
 package com.thworld.common_service.security;
 
+import com.thworld.common_service.dto.ApiResponse;
+import com.thworld.common_service.utils.JwtUtils;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import jwt.com.aresky.jwt.JwtUtils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -17,7 +16,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -29,6 +28,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private static final String BEARER_PREFIX = "Bearer ";
+    private static final String ROLE_PREFIX = "ROLE_";
 
     private final JwtUtils jwtUtils;
     private final UserDetailsService userDetailsService;
@@ -38,18 +38,21 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         String token = getTokenFromRequest(request);
 
-        if (token != null && jwtUtils.isValidToken(token)) {
+        if (token != null) {
+            if (!jwtUtils.isValidToken(token)) {
+                writeErrorResponse(response, HttpServletResponse.SC_UNAUTHORIZED, "Invalid authorization token");
+                return;
+            }
+
             String username = jwtUtils.getSubjectFromToken(token);
 
             if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
                 UserDetails userDetails = userDetailsService.loadUserByUsername(username);
                 if (userDetails.isEnabled()) {
-                    List<?> roles = jwtUtils.getClaimsFromToken(token).get("roles", List.class);
-                    List<SimpleGrantedAuthority> authorities = roles.stream()
-                            .map(String::valueOf)
-                            .map(SimpleGrantedAuthority::new)
-                            .toList();
-
+                    String role = jwtUtils.getClaimsFromToken(token).get("role", String.class);
+                    List<CustomGrantedAuthority> authorities = Collections.singletonList(
+                            new CustomGrantedAuthority(ROLE_PREFIX.concat(role))
+                    );
                     UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
                             userDetails, null, authorities);
 
@@ -62,7 +65,17 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         filterChain.doFilter(request, response);
     }
 
-    public String getTokenFromRequest(HttpServletRequest request) {
+    private void writeErrorResponse(HttpServletResponse response, int status, String message) throws IOException {
+        response.setStatus(status);
+        response.setContentType("application/json");
+        response.setCharacterEncoding("UTF-8");
+        response.getWriter().write(
+                ApiResponse.failure("UNAUTHORIZED", message).toString()
+        );
+        response.getWriter().flush();
+    }
+
+    private String getTokenFromRequest(HttpServletRequest request) {
         String authorization = request.getHeader("Authorization");
         if (authorization != null && authorization.startsWith(BEARER_PREFIX)) {
             return authorization.substring(BEARER_PREFIX.length());

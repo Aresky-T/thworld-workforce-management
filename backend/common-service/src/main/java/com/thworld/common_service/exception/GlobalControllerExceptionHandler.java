@@ -1,6 +1,7 @@
 package com.thworld.common_service.exception;
 
-import com.thworld.common_service.dto.response.ApiResponse;
+import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
+import com.thworld.common_service.dto.ApiResponse;
 import jakarta.validation.ValidationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -9,6 +10,7 @@ import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.BadSqlGrammarException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -91,5 +93,19 @@ public class GlobalControllerExceptionHandler {
         log.error("Unexpected exception: {}", ex.getMessage(), ex);
         return ResponseEntity.internalServerError().body(
                 ApiResponse.failure("INTERNAL_ERROR", "An unexpected error occurred"));
+    }
+
+    @ExceptionHandler(UnrecognizedPropertyException.class)
+    public ResponseEntity<ApiResponse<Void>> handlingUnrecognizedPropertyException(UnrecognizedPropertyException ex) {
+        log.error("UnrecognizedPropertyException: {}", ex.getMessage());
+        return ResponseEntity.badRequest().body(ApiResponse.failure(
+                "UNRECOGNIZED_PROPERTY",
+                "Unknown field: '" + ex.getPropertyName() + "' is not allowed"));
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ApiResponse<Void>> handlingHttpRequestMethodNotSupportedException(HttpRequestMethodNotSupportedException ex) {
+        log.error("HttpRequestMethodNotSupportedException: {}", ex.getMessage());
+        return ResponseEntity.internalServerError().body(ApiResponse.failure("HTTP_METHOD_NOT_SUPPORTED", ex.getMessage()));
     }
 }

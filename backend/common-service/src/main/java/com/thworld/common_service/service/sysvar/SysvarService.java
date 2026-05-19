@@ -1,10 +1,10 @@
 package com.thworld.common_service.service.sysvar;
 
-import com.thworld.common_service.dto.request.sysvar.SysvarCreateForm;
-import com.thworld.common_service.dto.request.sysvar.SysvarFilter;
-import com.thworld.common_service.dto.request.sysvar.SysvarUpdateForm;
-import com.thworld.common_service.dto.response.sysvar.SysvarDetails;
-import com.thworld.common_service.dto.response.sysvar.SysvarResponse;
+import com.thworld.common_service.dto.sysvar.SysvarCreateForm;
+import com.thworld.common_service.dto.sysvar.SysvarFilter;
+import com.thworld.common_service.dto.sysvar.SysvarUpdateForm;
+import com.thworld.common_service.dto.sysvar.SysvarDetails;
+import com.thworld.common_service.dto.sysvar.SysvarResponse;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 

@@ -1,10 +1,9 @@
 package com.thworld.common_service.security;
 
-import com.thworld.common_service.entity.ApiConnection;
-import com.thworld.common_service.entity.Group;
-import com.thworld.common_service.entity.RoleApiPermission;
-import com.thworld.common_service.repository.ApiConnectionRepository;
-import com.thworld.common_service.repository.GroupRepository;
+import com.thworld.common_service.service.apiconnection.ApiConnectionGrpcService;
+import com.thworld.common_service.service.group.GroupGrpcService;
+import com.thworld.grpc.entity.v1.ApiConnection;
+import com.thworld.grpc.enumerate.ApiMethod;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -27,8 +26,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class DynamicSecurityService {
 
-    private final ApiConnectionRepository apiConnectionRepository;
-    private final GroupRepository groupRepository;
+    private final ApiConnectionGrpcService apiConnectionGrpcService;
+    private final GroupGrpcService groupGrpcService;
 
     // Cache: Mapping RequestMatcher to a list of allowed roles (e.g., "ROLE_ADMIN", "ROLE_USER")
     private final Map<RequestMatcher, List<String>> permissionCache = new ConcurrentHashMap<>();
@@ -43,27 +42,32 @@ public class DynamicSecurityService {
         permissionCache.clear();
 
         // Lấy danh sách tất cả api
-        List<ApiConnection> apiConnections = apiConnectionRepository.findAll();
+        List<ApiConnection> apiConnections = apiConnectionGrpcService.getAll();
         for (ApiConnection api : apiConnections) {
             String pattern = api.getEndpoint();
-            String method = api.getMethod() != null ? api.getMethod().name() : null;
+            String method = api.hasMethod() ? api.getMethod().getValue().name() : "NULL";
+            try {
+                // Khởi tạo RequestMatcher cho từng api
+                RequestMatcher matcher;
+                if (api.hasMethod()) {
+                    ApiMethod apiMethod = api.getMethod().getValue();
+                    matcher = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.valueOf(apiMethod.name()), pattern);
+                } else {
+                    matcher = PathPatternRequestMatcher.withDefaults().matcher(pattern);
+                }
 
-            // Khởi tạo RequestMatcher cho từng api
-            RequestMatcher matcher;
-            if (method != null) {
-                matcher = PathPatternRequestMatcher.pathPattern(HttpMethod.valueOf(method), pattern);
-            } else {
-                matcher = PathPatternRequestMatcher.pathPattern(pattern);
+                // Lấy danh sách nhóm NSD được phép truy cập ứng với từng api
+                List<String> allowedRoles = api.getGroupsList()
+                        .stream()
+                        .map(group -> "ROLE_" + group.getCode().toUpperCase())
+                        .distinct()
+                        .collect(Collectors.toList());
+
+                permissionCache.put(matcher, allowedRoles);
+                log.debug("Put endpoint [{} - {}] to permission cache success!", method, pattern);
+            } catch (Exception ex) {
+                log.warn("Add endpoint [{} - {}] to permission cache failed: {}", method, pattern, ex.getMessage());
             }
-
-            // Lấy danh sách nhóm NSD được phép truy cập ứng với từng api
-            List<String> allowedRoles = api.getRoleApiPermissions().stream()
-                    .map(RoleApiPermission::getGroup)
-                    .map(group -> "ROLE_" + group.getName().toUpperCase())
-                    .distinct()
-                    .collect(Collectors.toList());
-
-            permissionCache.put(matcher, allowedRoles);
         }
         log.info("Loaded {} dynamic security rules", permissionCache.size());
     }
@@ -82,7 +86,7 @@ public class DynamicSecurityService {
     }
 
     public boolean isFullAccessApiGroup(String role) {
-        var group = groupRepository.findByCode(role).orElse(null);
+        var group = groupGrpcService.getGroupByCode(role).orElse(null);
         return group != null && group.getFullAccessApi();
     }
 }

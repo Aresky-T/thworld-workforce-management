@@ -1,11 +1,11 @@
 package com.thworld.common_service.controller;
 
-import com.thworld.common_service.dto.request.location.LocationCreateForm;
-import com.thworld.common_service.dto.request.location.LocationFilter;
-import com.thworld.common_service.dto.request.location.LocationUpdateForm;
-import com.thworld.common_service.dto.response.ApiResponse;
-import com.thworld.common_service.dto.response.location.LocationDetails;
-import com.thworld.common_service.dto.response.location.LocationResponse;
+import com.thworld.common_service.dto.location.LocationCreateForm;
+import com.thworld.common_service.dto.location.LocationFilter;
+import com.thworld.common_service.dto.location.LocationUpdateForm;
+import com.thworld.common_service.dto.ApiResponse;
+import com.thworld.common_service.dto.location.LocationDetails;
+import com.thworld.common_service.dto.location.LocationResponse;
 import com.thworld.common_service.service.location.LocationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;

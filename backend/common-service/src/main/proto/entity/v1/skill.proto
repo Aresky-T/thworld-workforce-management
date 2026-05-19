@@ -1,0 +1,28 @@
+syntax = "proto3";
+
+package entity.v1;
+
+import "google/protobuf/timestamp.proto";
+import "enumerate/active-status.proto";
+import "uuid.proto";
+import "optional.proto";
+
+option java_multiple_files = true;
+option java_package = "com.thworld.grpc.entity.v1";
+
+// Proto message for Skill entity
+message Skill {
+  UUID id = 1;
+  string code = 2;
+  string name = 3;
+  ActiveStatus status = 4;
+  OptionalString description = 5;
+  OptionalTimestamp created_at = 6;
+  OptionalString created_by = 7;
+  OptionalTimestamp modified_at = 8;
+  OptionalString modified_by = 9;
+}
+
+message OptionalSkill {
+  Skill value = 1;
+}

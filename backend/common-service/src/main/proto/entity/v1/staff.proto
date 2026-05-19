@@ -1,0 +1,40 @@
+syntax = "proto3";
+
+package entity.v1;
+
+import "google/protobuf/timestamp.proto";
+import "entity/v1/position.proto";
+import "entity/v1/staff-contract.proto";
+//import "entity/v1/staff-skill.proto";
+import "entity/v1/position-skill.proto";
+import "enumerate/gender.proto";
+import "enumerate/active-status.proto";
+import "uuid.proto";
+import "optional.proto";
+
+option java_multiple_files = true;
+option java_package = "com.thworld.grpc.entity.v1";
+
+// Proto message for Staff entity
+message Staff {
+  UUID id = 1;
+  string code = 2;
+  string full_name = 3;
+  OptionalString avatar_url = 4;
+  Gender gender = 5;
+  OptionalLocalDate date_of_birth = 6;
+  string email = 7;
+  string phone = 8;
+  string address = 9;
+  ActiveStatus status = 10;
+  OptionalUUID branch_id = 11;
+  OptionalUUID account_id = 12;
+  OptionalUUID position_id = 13;
+  OptionalTimestamp created_at = 14;
+  OptionalString created_by = 15;
+  OptionalTimestamp modified_at = 16;
+  OptionalString modified_by = 17;
+  Position position = 18;
+  StaffContract contract = 19;
+  repeated PositionSkill skills = 20;
+}

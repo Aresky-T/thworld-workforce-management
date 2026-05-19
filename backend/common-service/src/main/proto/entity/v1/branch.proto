@@ -1,0 +1,38 @@
+syntax = "proto3";
+
+package entity.v1;
+
+import "google/protobuf/timestamp.proto";
+import "entity/v1/shift.proto";
+import "entity/v1/staff.proto";
+import "entity/v1/zone.proto";
+import "entity/v1/location.proto";
+import "enumerate/branch-level.proto";
+import "enumerate/active-status.proto";
+import "uuid.proto";
+import "optional.proto";
+
+option java_multiple_files = true;
+option java_package = "com.thworld.grpc.entity.v1";
+
+// Proto message for Branch entity
+message Branch {
+  UUID id = 1;
+  string code = 2;
+  string name = 3;
+  BranchLevel level = 4;
+  OptionalUUID location_id = 5;
+  OptionalActiveStatus status = 6;
+  OptionalTimestamp created_at = 7;
+  OptionalString created_by = 8;
+  OptionalTimestamp modified_at = 9;
+  OptionalString modified_by = 10;
+  OptionalLocation location = 11;
+  repeated Staff staffs = 12;
+  repeated Shift shifts = 13;
+  repeated Zone zones = 14;
+}
+
+message OptionalBranch {
+  Branch value = 1;
+}

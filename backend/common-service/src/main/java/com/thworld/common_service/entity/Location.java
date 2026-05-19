@@ -1,59 +1,43 @@
 package com.thworld.common_service.entity;
 
-import com.thworld.common_service.auditor.Auditable;
-import com.thworld.common_service.auditor.EntityAuditListener;
+import com.thworld.common_service.entity.auditor.AuditableEntity;
 import com.thworld.common_service.enumerate.LocationLevel;
 import jakarta.persistence.*;
 import lombok.*;
-import org.hibernate.annotations.CreationTimestamp;
+import lombok.experimental.SuperBuilder;
 
-import java.io.Serial;
-import java.io.Serializable;
-import java.time.LocalDateTime;
 import java.util.UUID;
 
 /**
  * Entity for locations table - Hierarchical Locations Table (Danh mục địa điểm đệ quy)
  */
-@Data
-@Builder
+@Getter
+@Setter
+@SuperBuilder
 @NoArgsConstructor
-@AllArgsConstructor
+@AllArgsConstructor(access = AccessLevel.PACKAGE)
 @Entity
 @Table(name = "locations")
-@EntityListeners(EntityAuditListener.class)
-public class Location implements Serializable, Auditable {
-
-    @Serial
-    private static final long serialVersionUID = 1L;
+public class Location extends AuditableEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "id", columnDefinition = "uuid")
     private UUID id;
 
-    @Column(name = "name", unique = true, nullable = false)
-    private String name;
+    @Column(name = "name_vn", nullable = false)
+    private String nameVn;
+
+    @Column(name = "name_en", nullable = false)
+    private String nameEn;
+
+    @Column(name = "name_normalized", nullable = false)
+    private String nameNormalized;
 
     @Column(name = "level", length = 50, nullable = false)
     private LocationLevel level;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "parent_id", referencedColumnName = "id", foreignKey = @ForeignKey(name = "fk_locations_on_parent_id"))
+    @JoinColumn(name = "parent_id", referencedColumnName = "id")
     private Location parent;
-
-    @CreationTimestamp
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private LocalDateTime createdAt;
-
-    @Column(name = "created_by", nullable = false, updatable = false)
-    @Builder.Default
-    private String createdBy = "system";
-
-    @Column(name = "modified_at")
-    private LocalDateTime modifiedAt;
-
-    @Column(name = "modified_by")
-    private String modifiedBy;
-
 }

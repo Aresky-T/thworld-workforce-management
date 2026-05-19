@@ -1,0 +1,15 @@
+syntax = "proto3";
+
+option java_multiple_files = true;
+option java_package = "com.thworld.grpc.enumerate";
+
+enum BranchLevel {
+  BRANCH_LEVEL_UNSPECIFIED = 0;
+  HEADQUARTER = 1;
+  BRANCH = 2;
+  DEPARTMENT = 3;
+}
+
+message OptionalBranchLevel {
+  BranchLevel value = 1;
+}

@@ -1,6 +1,6 @@
 package com.thworld.common_service.controller;
 
-import com.thworld.common_service.dto.response.ApiResponse;
+import com.thworld.common_service.dto.ApiResponse;
 import com.thworld.common_service.security.DynamicSecurityService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;

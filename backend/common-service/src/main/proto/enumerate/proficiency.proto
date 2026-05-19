@@ -1,0 +1,16 @@
+syntax = "proto3";
+
+option java_multiple_files = true;
+option java_package = "com.thworld.grpc.enumerate";
+
+enum Proficiency {
+  PROFICIENCY_UNSPECIFIED = 0;
+  BEGINNER = 1;
+  INTERMEDIATE = 2;
+  ADVANCED = 3;
+  EXPERT = 4;
+}
+
+message OptionalProficiency {
+  Proficiency value = 1;
+}
