@@ -3,11 +3,13 @@ version: "3.8"
 services:
   redis-server:
     image: redis:8.2.1
-    container_name: thworld-redis-server
+    container_name: thw-redis-server
+    ports:
+      - "6379:6379"
     environment:
       - TZ=Asia/Ho_Chi_Minh
-      - REDIS_PASSWORD=admin
-      - REDIS_READONLY_PASSWORD=readonly123
+      - REDIS_PASSWORD=Thworld123!@#sa
+      - REDIS_READONLY_PASSWORD=Thworld123!@#readonly
     volumes:
       - thworld-redis-server-data:/data
       - thworld-redis-server-logs:/var/log/redis
@@ -31,7 +33,7 @@ services:
 
         # ACL rules
         user default off
-        user admin on >$$REDIS_PASSWORD ~* +@all
+        user superadmin on >$$REDIS_PASSWORD ~* +@all
         user readonly on >$$REDIS_READONLY_PASSWORD ~* +@read -@write -@admin
 
         # Other config
@@ -52,7 +54,14 @@ services:
       retries: 3
       start_period: 5s
     restart: unless-stopped
-    network_mode: "host"
+    # network_mode: "host"
+    networks:
+      - thworld-net
+
+networks:
+  thworld-net:
+    name: thworld-net
+    driver: bridge
 
 volumes:
   thworld-redis-server-data:
