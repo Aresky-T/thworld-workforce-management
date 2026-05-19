@@ -1,0 +1,45 @@
+eureka:
+  instance:
+    # How chatty the client is
+    # Indicates the frequency the client sends heartbeats to the server to
+    # indicate that it is still alive
+    lease-renewal-interval-in-seconds: 30
+
+    # How patient the server is
+    #  Indicates the duration the server waits since it received the
+    #  last heartbeat before it can evict an instance
+    lease-expiration-duration-in-seconds: 90
+  server:
+    # How often the bouncer does his rounds
+    # A scheduler (EvictionTask) is run at this frequency which will evict
+    # instances from the registry if the leases of the instances are expired
+    eviction-interval-timer-in-ms: 60000
+
+    # How forgiving Eureka is
+    renewal-percent-threshold: 0.85
+
+    # How often to re-count the crowd
+    renewal-threshold-update-interval-ms: 900000
+
+    # The magic switch – leave ON in prod
+    enable-self-preservation: false
+  client:
+    eureka-server-port: 8761
+    register-with-eureka: false
+    fetch-registry: false
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "*"
+        exclude: shutdown
+  endpoint:
+    health:
+      show-details: always
+logging:
+  level:
+    root: info
+    "[sun.rmi]": warn
+    "[com.netflix.eureka]": warn
+    "[com.netflix.discovery]": warn
+    "[javax.management]": warn

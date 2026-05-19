@@ -1,0 +1,40 @@
+spring:
+  security:
+    user:
+      name: ${EUREKA_USERNAME}
+      password: ${EUREKA_PASSWORD}
+eureka:
+  instance:
+    hostname: ${EUREKA_INSTANCE_HOSTNAME:localhost}
+    prefer-ip-address: true
+    lease-renewal-interval-in-seconds: 30
+    lease-expiration-duration-in-seconds: 90
+  client:
+    eureka-server-port: 8761
+    fetch-registry: false
+    register-with-eureka: false
+    registry-fetch-interval-seconds: 30
+  server:
+    enable-self-preservation: true
+    renewal-percent-threshold: 0.85
+    eviction-interval-timer-in-ms: 60000
+    response-cache-update-interval-ms: 30000
+    peer-node-connect-timeout-ms: 2000
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: when-authorized
+logging:
+  level:
+    root: INFO
+    "[com.netflix.eureka]": WARN
+    "[com.netflix.discovery]": WARN
+
+# Peer-to-peer replication với các Eureka server khác
+# eureka.client.service-url.defaultZone=http://eureka2:8761/eureka/,http://eureka3:8761/eureka/
+# eureka.client.register-with-eureka=true
+# eureka.client.fetch-registry=true
