@@ -1,0 +1,1549 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WFM - Auto Scheduling Service</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="./css/app.css">
+    <link rel="stylesheet" href="./css/layout.css">
+    <link rel="stylesheet" href="./css/schedule.css">
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+
+<body class="light-theme">
+    <!-- Login Overlay -->
+    <div id="loginOverlay" class="admin-login-overlay">
+        <div class="admin-login-card">
+            <h2>TH WORLD Login</h2>
+            <form id="loginForm">
+                <div class="form-group">
+                    <label for="loginUsername">Username</label>
+                    <input type="text" id="loginUsername" required placeholder="Enter username">
+                </div>
+                <div class="form-group">
+                    <label for="loginPassword">Password</label>
+                    <input type="password" id="loginPassword" required placeholder="Enter password">
+                </div>
+                <button type="submit" class="btn btn-primary w-100">Login</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="appContainer" class="app-container hidden">
+        <!-- Sidebar -->
+        <aside class="sidebar glass-panel">
+            <div class="sidebar-logo">
+                <h1>TH WORLD</h1>
+            </div>
+            <nav class="sidebar-nav">
+                <button class="tab-btn active" data-tab="scheduleTab">
+                    <i data-lucide="calendar" class="icon-sm"></i>
+                    <span>Schedule</span>
+                </button>
+                <button class="tab-btn" data-tab="staffsTab">
+                    <i data-lucide="users" class="icon-sm"></i>
+                    <span>Staffs</span>
+                </button>
+                <button class="tab-btn" data-tab="shiftsTab">
+                    <i data-lucide="clock" class="icon-sm"></i>
+                    <span>Shifts</span>
+                </button>
+                <button class="tab-btn" data-tab="zonesTab">
+                    <i data-lucide="layers" class="icon-sm"></i>
+                    <span>Zones</span>
+                </button>
+                <button class="tab-btn" data-tab="skillsTab">
+                    <i data-lucide="award" class="icon-sm"></i>
+                    <span>Skills</span>
+                </button>
+                <button class="tab-btn" data-tab="positionsTab">
+                    <i data-lucide="briefcase" class="icon-sm"></i>
+                    <span>Positions</span>
+                </button>
+            </nav>
+            <div class="sidebar-footer">
+                <button id="logoutBtn" class="logout-btn">
+                    <i data-lucide="log-out" class="icon-sm"></i>
+                    <span>Logout</span>
+                </button>
+            </div>
+        </aside>
+
+        <!-- Navbar -->
+        <header class="navbar glass-panel">
+            <div class="header-content">
+                <h1>Staff Scheduling</h1>
+            </div>
+            <div class="user-profile-header">
+                <div class="user-info">
+                    <span id="displayUsername" class="username">User</span>
+                    <div>
+                        <span id="displayBranch" class="branch-name">Branch</span>
+                        <span style="color: rgba(79, 70, 229, 0.4); margin: 0 4px;">|</span>
+                        <span id="branchCodeDisplay" class="branch-code">Code</span>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <div class="main-layout">
+            <main class="main-content">
+                <!-- Schedule Tab -->
+                <div id="scheduleTab" class="tab-pane active">
+                    <!-- Action Bar -->
+                    <div class="schedule-action-bar glass-panel mb-3">
+                        <!-- Left: Create + Search -->
+                        <div class="action-bar-left">
+                            <div class="search-input-wrapper">
+                                <i data-lucide="search" class="search-icon"></i>
+                                <input type="text" id="staffSearchInput" placeholder="Search staff..." />
+                            </div>
+                        </div>
+
+                        <!-- Center: Week Navigator -->
+                        <div class="action-bar-center">
+                            <div class="week-navigator">
+                                <button id="weekPrevBtn" class="btn btn-outline btn-icon">
+                                    <i data-lucide="chevron-left" class="icon-sm"></i>
+                                </button>
+                                <span id="weekDisplay" class="week-display">11 - 17 May 2026</span>
+                                <button id="weekNextBtn" class="btn btn-outline btn-icon">
+                                    <i data-lucide="chevron-right" class="icon-sm"></i>
+                                </button>
+                            </div>
+                            <button id="thisWeekBtn" class="btn btn-outline btn-sm">This Week</button>
+                        </div>
+
+                        <div class="action-bar-right">
+                            <button id="openScheduleConfigBtn" class="btn btn-primary btn-sm">
+                                <i data-lucide="plus" class="icon-sm"></i>
+                                <span>Create</span>
+                            </button>
+                            <button id="saveScheduleBtn" class="btn btn-primary btn-sm" style="display: none;">
+                                <i data-lucide="save" class="icon-sm"></i>
+                                <span>Save</span>
+                            </button>
+                            <button id="publishBtn" class="btn btn-success btn-sm" style="display: none;">
+                                <i data-lucide="send" class="icon-sm"></i>
+                                <span>Publish</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Schedule Process Bar -->
+                    <div id="scheduleProcessBar" class="schedule-process-bar glass-panel mb-3" style="display: none;">
+                        <div class="process-main">
+                            <div class="process-info">
+                                <div id="solverStatus" class="status-badge status-stopped">
+                                    <span class="status-dot"></span>
+                                    <span class="status-text">Stopped</span>
+                                </div>
+                                <div class="score-display-inline">
+                                    <i data-lucide="info" class="icon-xs"></i>
+                                    <span id="scoreText">Score: N/A</span>
+                                </div>
+                            </div>
+                            <div class="process-actions">
+                                <button type="button" id="analyzeBtn" class="btn btn-secondary btn-sm" disabled>
+                                    <i data-lucide="activity" class="icon-xs"></i>
+                                    <span>Analyze Score</span>
+                                </button>
+                                <button type="button" id="stopBtn" class="btn btn-danger btn-sm" disabled>
+                                    <i data-lucide="octagon-pause" class="icon-xs"></i>
+                                    <span>Stop Solving</span>
+                                </button>
+                                <button type="button" id="clearJobsBtn" class="btn btn-outline btn-sm">
+                                    <i data-lucide="trash-2" class="icon-xs"></i>
+                                    <span>Clear Job</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Analysis Result (moved from modal) -->
+                        <div id="analysisResult" class="analysis-box hidden mt-3 pt-3 border-top">
+                            <h3>Score Analysis</h3>
+                            <div class="table-container">
+                                <table class="data-table mt-2">
+                                    <thead>
+                                        <tr>
+                                            <th>Constraint Name</th>
+                                            <th>Status</th>
+                                            <th>Matches</th>
+                                            <th>Score Impact</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="constraintListBody">
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Consolidated Schedule Data Box -->
+                    <div class="schedule-data-box glass-panel">
+                        <div class="sub-tabs-container mb-4">
+                            <div class="sub-tabs">
+                                <button class="sub-tab-btn active" data-sub-tab="gridByStaff">By Staff</button>
+                                <button class="sub-tab-btn" data-sub-tab="gridByZone">By Zone</button>
+                                <button class="sub-tab-btn" data-sub-tab="gridByLeave">Leave Request</button>
+                                <button class="sub-tab-btn" data-sub-tab="gridByDesired">Desired Shifts</button>
+                            </div>
+                        </div>
+
+                        <div class="unassigned-shifts-compact mb-4" style="display: none;">
+                            <h3>Unassigned Shifts</h3>
+                            <div id="unassignedShiftsList" class="shifts-container">
+                                <p class="empty-state">No unassigned shifts.</p>
+                            </div>
+                        </div>
+
+                        <div id="gridByStaff" class="sub-tab-pane active">
+                            <div class="staff-filter-bar mb-3 d-flex justify-content-between align-items-center"
+                                style="background: rgba(255, 255, 255, 0.65); padding: 10px 16px; border-radius: 12px; border: 1px solid rgba(226, 232, 240, 0.8); backdrop-filter: blur(8px); margin-bottom: 1rem;">
+                                <div class="view-selector-wrapper d-flex align-items-center gap-3"
+                                    style="display: flex; align-items: center; gap: 12px;">
+                                    <span class="fw-bold"
+                                        style="color: #4f46e5; font-size: 0.9rem; letter-spacing: 0.05em; text-transform: uppercase;">Filter
+                                        Staff:</span>
+                                    <div class="segmented-control"
+                                        style="display: flex; background: #f1f5f9; padding: 4px; border-radius: 10px; border: 1px solid #e2e8f0;">
+                                        <label class="segment-item"
+                                            style="cursor: pointer; position: relative; margin-bottom: 0;">
+                                            <input type="radio" name="staffGridFilter" value="all" checked
+                                                style="position: absolute; opacity: 0; width: 0; height: 0;">
+                                            <span class="segment-label"
+                                                style="display: inline-block; padding: 6px 16px; font-size: 0.85rem; font-weight: 600; border-radius: 8px; transition: all 0.2s ease-in-out; color: #475569;">All
+                                                Staff</span>
+                                        </label>
+                                        <label class="segment-item"
+                                            style="cursor: pointer; position: relative; margin-bottom: 0;">
+                                            <input type="radio" name="staffGridFilter" value="scheduled"
+                                                style="position: absolute; opacity: 0; width: 0; height: 0;">
+                                            <span class="segment-label"
+                                                style="display: inline-block; padding: 6px 16px; font-size: 0.85rem; font-weight: 600; border-radius: 8px; transition: all 0.2s ease-in-out; color: #475569;">Scheduled
+                                                Only</span>
+                                        </label>
+                                        <label class="segment-item"
+                                            style="cursor: pointer; position: relative; margin-bottom: 0;">
+                                            <input type="radio" name="staffGridFilter" value="unscheduled"
+                                                style="position: absolute; opacity: 0; width: 0; height: 0;">
+                                            <span class="segment-label"
+                                                style="display: inline-block; padding: 6px 16px; font-size: 0.85rem; font-weight: 600; border-radius: 8px; transition: all 0.2s ease-in-out; color: #475569;">Unscheduled
+                                                Only</span>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="schedule-grid-container">
+                                <table id="scheduleGrid" class="schedule-table">
+                                    <thead>
+                                        <tr id="gridHeader">
+                                            <th rowspan="2">Staff</th>
+                                            <!-- Days will be injected here dynamically -->
+                                        </tr>
+                                        <tr id="gridHeaderShift">
+                                            <!-- Shifts will be injected here dynamically -->
+                                        </tr>
+                                    </thead>
+                                    <tbody id="gridBody">
+                                        <!-- Staff rows will be injected here dynamically -->
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div id="staffStatsPanel" class="mt-3" style="display: none;">
+                                <h4 style="margin-bottom: 1rem; color: var(--th-primary);">Staff Scheduling Statistics
+                                </h4>
+                                <div class="table-container">
+                                    <table class="data-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Staff</th>
+                                                <th>Total Hours</th>
+                                                <th>Multiple Shifts</th>
+                                                <th>Overlaps</th>
+                                                <th>Leave Conflicts</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="staffStatsBody"></tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="gridByZone" class="sub-tab-pane">
+                            <div class="zone-filter-bar mb-3 d-flex justify-content-between align-items-center"
+                                style="background: rgba(255, 255, 255, 0.65); padding: 10px 16px; border-radius: 12px; border: 1px solid rgba(226, 232, 240, 0.8); backdrop-filter: blur(8px); margin-bottom: 1rem;">
+                                <div class="view-selector-wrapper d-flex align-items-center gap-3"
+                                    style="display: flex; align-items: center; gap: 12px;">
+                                    <span class="fw-bold"
+                                        style="color: #4f46e5; font-size: 0.9rem; letter-spacing: 0.05em; text-transform: uppercase;">Filter Zone:</span>
+                                    <div class="segmented-control"
+                                        style="display: flex; background: #f1f5f9; padding: 4px; border-radius: 10px; border: 1px solid #e2e8f0;">
+                                        <label class="segment-item"
+                                            style="cursor: pointer; position: relative; margin-bottom: 0;">
+                                            <input type="radio" name="zoneGridFilter" value="all" checked
+                                                style="position: absolute; opacity: 0; width: 0; height: 0;">
+                                            <span class="segment-label"
+                                                style="display: inline-block; padding: 6px 16px; font-size: 0.85rem; font-weight: 600; border-radius: 8px; transition: all 0.2s ease-in-out; color: #475569;">All Zones</span>
+                                        </label>
+                                        <label class="segment-item"
+                                            style="cursor: pointer; position: relative; margin-bottom: 0;">
+                                            <input type="radio" name="zoneGridFilter" value="scheduled"
+                                                style="position: absolute; opacity: 0; width: 0; height: 0;">
+                                            <span class="segment-label"
+                                                style="display: inline-block; padding: 6px 16px; font-size: 0.85rem; font-weight: 600; border-radius: 8px; transition: all 0.2s ease-in-out; color: #475569;">Scheduled Only</span>
+                                        </label>
+                                        <label class="segment-item"
+                                            style="cursor: pointer; position: relative; margin-bottom: 0;">
+                                            <input type="radio" name="zoneGridFilter" value="unscheduled"
+                                                style="position: absolute; opacity: 0; width: 0; height: 0;">
+                                            <span class="segment-label"
+                                                style="display: inline-block; padding: 6px 16px; font-size: 0.85rem; font-weight: 600; border-radius: 8px; transition: all 0.2s ease-in-out; color: #475569;">Unscheduled Only</span>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="schedule-grid-container">
+                                <table id="scheduleGridZone" class="schedule-table">
+                                    <thead>
+                                        <tr id="zoneGridHeaderDate">
+                                            <!-- Level 1: Dates -->
+                                        </tr>
+                                        <tr id="zoneGridHeaderShift">
+                                            <!-- Level 2: Shifts -->
+                                        </tr>
+                                    </thead>
+                                    <tbody id="zoneGridBody">
+                                        <!-- Zone rows will be injected here dynamically -->
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div id="zoneStatsPanel" class="mt-3" style="display: none;">
+                                <h4 style="margin-bottom: 1rem; color: var(--th-primary);">Zone Requirement Statistics
+                                </h4>
+                                <div class="table-container">
+                                    <table class="data-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Zone</th>
+                                                <th>Date</th>
+                                                <th>Shift</th>
+                                                <th>Requirement Status</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="zoneStatsBody"></tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="gridByLeave" class="sub-tab-pane">
+                            <div class="leave-controls-bar mb-3 d-flex justify-content-between align-items-center"
+                                style="background: rgba(255, 255, 255, 0.65); padding: 10px 16px; border-radius: 12px; border: 1px solid rgba(226, 232, 240, 0.8); backdrop-filter: blur(8px);">
+                                <div class="view-selector-wrapper d-flex align-items-center gap-3"
+                                    style="display: flex; align-items: center; gap: 12px;">
+                                    <span class="fw-bold"
+                                        style="color: #4f46e5; font-size: 0.9rem; letter-spacing: 0.05em; text-transform: uppercase;">View
+                                        Mode:</span>
+                                    <div class="segmented-control"
+                                        style="display: flex; background: #f1f5f9; padding: 4px; border-radius: 10px; border: 1px solid #e2e8f0;">
+                                        <label class="segment-item"
+                                            style="cursor: pointer; position: relative; margin-bottom: 0;">
+                                            <input type="radio" name="leaveViewMode" value="grid" checked
+                                                style="position: absolute; opacity: 0; width: 0; height: 0;">
+                                            <span class="segment-label"
+                                                style="display: inline-block; padding: 6px 16px; font-size: 0.85rem; font-weight: 600; border-radius: 8px; transition: all 0.2s ease-in-out; color: #475569;">Grid
+                                                View</span>
+                                        </label>
+                                        <label class="segment-item"
+                                            style="cursor: pointer; position: relative; margin-bottom: 0;">
+                                            <input type="radio" name="leaveViewMode" value="table"
+                                                style="position: absolute; opacity: 0; width: 0; height: 0;">
+                                            <span class="segment-label"
+                                                style="display: inline-block; padding: 6px 16px; font-size: 0.85rem; font-weight: 600; border-radius: 8px; transition: all 0.2s ease-in-out; color: #475569;">Table
+                                                View</span>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="schedule-grid-container">
+                                <table id="scheduleGridLeave" class="schedule-table">
+                                    <thead>
+                                        <tr id="leaveGridHeader">
+                                            <th class="staff-header">Staff</th>
+                                            <!-- Days will be injected here dynamically -->
+                                        </tr>
+                                    </thead>
+                                    <tbody id="leaveGridBody">
+                                        <!-- Leave rows will be injected here dynamically -->
+                                    </tbody>
+                                </table>
+
+                                <div id="leaveRequestTableContainer" class="hidden"
+                                    style="width: 100%; overflow-x: auto;">
+                                    <table id="leaveRequestTable" class="schedule-table">
+                                        <thead>
+                                            <tr>
+                                                <th class="staff-header">Staff</th>
+                                                <th>Leave Kind</th>
+                                                <th>Leave Type</th>
+                                                <th>Start Date</th>
+                                                <th>End Date</th>
+                                                <th>Shift Date</th>
+                                                <th>Shift Info</th>
+                                                <th>Reason</th>
+                                                <th>Status</th>
+                                                <th>Actions</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="leaveRequestTableBody">
+                                            <!-- Dynamic injection -->
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="gridByDesired" class="sub-tab-pane">
+                            <div class="desired-controls-bar mb-3 d-flex justify-content-between align-items-center"
+                                style="background: rgba(255, 255, 255, 0.65); padding: 10px 16px; border-radius: 12px; border: 1px solid rgba(226, 232, 240, 0.8); backdrop-filter: blur(8px);">
+                                <div class="view-selector-wrapper d-flex align-items-center gap-3"
+                                    style="display: flex; align-items: center; gap: 12px;">
+                                    <span class="fw-bold"
+                                        style="color: #4f46e5; font-size: 0.9rem; letter-spacing: 0.05em; text-transform: uppercase;">View
+                                        Mode:</span>
+                                    <div class="segmented-control"
+                                        style="display: flex; background: #f1f5f9; padding: 4px; border-radius: 10px; border: 1px solid #e2e8f0;">
+                                        <label class="segment-item"
+                                            style="cursor: pointer; position: relative; margin-bottom: 0;">
+                                            <input type="radio" name="desiredViewMode" value="grid" checked
+                                                style="position: absolute; opacity: 0; width: 0; height: 0;">
+                                            <span class="segment-label"
+                                                style="display: inline-block; padding: 6px 16px; font-size: 0.85rem; font-weight: 600; border-radius: 8px; transition: all 0.2s ease-in-out; color: #475569;">Grid
+                                                View</span>
+                                        </label>
+                                        <label class="segment-item"
+                                            style="cursor: pointer; position: relative; margin-bottom: 0;">
+                                            <input type="radio" name="desiredViewMode" value="table"
+                                                style="position: absolute; opacity: 0; width: 0; height: 0;">
+                                            <span class="segment-label"
+                                                style="display: inline-block; padding: 6px 16px; font-size: 0.85rem; font-weight: 600; border-radius: 8px; transition: all 0.2s ease-in-out; color: #475569;">Table
+                                                View</span>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="schedule-grid-container">
+                                <table id="scheduleGridDesired" class="schedule-table">
+                                    <thead>
+                                        <tr id="desiredGridHeader">
+                                            <th class="staff-header">Staff</th>
+                                            <!-- Days will be injected here dynamically -->
+                                        </tr>
+                                    </thead>
+                                    <tbody id="desiredGridBody">
+                                        <!-- Desired rows will be injected here dynamically -->
+                                    </tbody>
+                                </table>
+
+                                <div id="desiredRequestTableContainer" class="hidden"
+                                    style="width: 100%; overflow-x: auto;">
+                                    <table id="desiredRequestTable" class="schedule-table">
+                                        <thead>
+                                            <tr>
+                                                <th class="staff-header">Staff</th>
+                                                <th>Desired Shift</th>
+                                                <th>Work Date</th>
+                                                <th>Reason</th>
+                                                <th>Status</th>
+                                                <th>Actions</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="desiredRequestTableBody">
+                                            <!-- Dynamic injection -->
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div> <!-- End of schedule-data-box -->
+                </div>
+
+                <!-- Staff Tab -->
+                <div id="staffsTab" class="tab-pane">
+                    <div class="glass-panel list-view">
+                        <div class="mb-3">
+                            <h3>Staff Members</h3>
+                        </div>
+
+                        <!-- Staff Search Panel -->
+                        <div class="search-panel mb-3">
+                            <div class="search-grid">
+                                <div class="form-group">
+                                    <label for="filterStaffCode">Code</label>
+                                    <input type="text" id="filterStaffCode" class="form-control"
+                                        placeholder="Search by code...">
+                                </div>
+                                <div class="form-group">
+                                    <label for="filterStaffName">Full Name</label>
+                                    <input type="text" id="filterStaffName" class="form-control"
+                                        placeholder="Search by name...">
+                                </div>
+                                <div class="form-group">
+                                    <label for="filterStaffEmail">Email</label>
+                                    <input type="text" id="filterStaffEmail" class="form-control"
+                                        placeholder="Search by email...">
+                                </div>
+                                <div class="form-group">
+                                    <label for="filterStaffPhone">Phone</label>
+                                    <input type="text" id="filterStaffPhone" class="form-control"
+                                        placeholder="Search by phone...">
+                                </div>
+                                <div class="form-group">
+                                    <label for="filterStaffStatus">Status</label>
+                                    <select id="filterStaffStatus" class="form-control">
+                                        <option value="">All Status</option>
+                                        <option value="A">Hoạt động</option>
+                                        <option value="D">Ngừng hoạt động</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="filterStaffPosition">Position</label>
+                                    <select id="filterStaffPosition" class="form-control">
+                                        <option value="">All Positions</option>
+                                    </select>
+                                </div>
+                                <div class="form-group flex-end">
+                                    <button type="button" id="staffSearchBtn" class="btn btn-primary w-100">Search
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex-between mb-4 mt-4">
+                            <button type="button" id="openAddStaffBtn" class="btn btn-primary">Create Staff</button>
+                        </div>
+                        <div class="table-container">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Code</th>
+                                        <th>Full Name</th>
+                                        <th>Position</th>
+                                        <th>Email</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="staffTableBody">
+                                    <tr>
+                                        <td colspan="6" class="empty-state">No staff data available.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div id="staffPagination" class="pagination-bar mt-3"></div>
+                    </div>
+                </div>
+
+                <!-- Shifts Tab -->
+                <div id="shiftsTab" class="tab-pane">
+                    <div class="glass-panel list-view">
+                        <div class="mb-3">
+                            <h3>Shift Management</h3>
+                        </div>
+
+                        <!-- Shifts Search Panel -->
+                        <div class="search-panel mb-3">
+                            <div class="search-grid">
+                                <div class="form-group">
+                                    <label for="filterShiftCode">Code</label>
+                                    <input type="text" id="filterShiftCode" class="form-control"
+                                        placeholder="Search by code...">
+                                </div>
+                                <div class="form-group">
+                                    <label for="filterShiftName">Name</label>
+                                    <input type="text" id="filterShiftName" class="form-control"
+                                        placeholder="Search by name...">
+                                </div>
+                                <div class="form-group">
+                                    <label for="filterShiftType">Shift Type</label>
+                                    <select id="filterShiftType" class="form-control">
+                                        <option value="">All Types</option>
+                                        <option value="MORNING">Morning</option>
+                                        <option value="AFTERNOON">Afternoon</option>
+                                        <option value="NIGHT">Night</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="filterShiftStatus">Status</label>
+                                    <select id="filterShiftStatus" class="form-control">
+                                        <option value="">All Status</option>
+                                        <option value="A">Hoạt động</option>
+                                        <option value="D">Ngừng hoạt động</option>
+                                    </select>
+                                </div>
+                                <div class="form-group flex-end">
+                                    <button type="button" id="shiftSearchBtn" class="btn btn-primary w-100">Search
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex-between mb-4 mt-4">
+                            <button type="button" id="openAddShiftBtn" class="btn btn-primary">Add Shift</button>
+                        </div>
+
+                        <div class="table-container">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Code</th>
+                                        <th>Name</th>
+                                        <th>Time Range</th>
+                                        <th>Break (min)</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="shiftsTableBody">
+                                    <tr>
+                                        <td colspan="6" class="empty-state">No shift data available.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div id="shiftsPagination" class="pagination-bar mt-3"></div>
+                    </div>
+                </div>
+
+                <!-- Zones Tab -->
+                <div id="zonesTab" class="tab-pane">
+                    <div class="glass-panel list-view">
+                        <div class="mb-3">
+                            <h3>Zone Management</h3>
+                        </div>
+
+                        <!-- Zones Search Panel -->
+                        <div class="search-panel mb-3">
+                            <div class="search-grid">
+                                <div class="form-group">
+                                    <label for="filterZoneCode">Code</label>
+                                    <input type="text" id="filterZoneCode" class="form-control"
+                                        placeholder="Search by code...">
+                                </div>
+                                <div class="form-group">
+                                    <label for="filterZoneName">Name</label>
+                                    <input type="text" id="filterZoneName" class="form-control"
+                                        placeholder="Search by name...">
+                                </div>
+                                <div class="form-group">
+                                    <label for="filterZoneStatus">Status</label>
+                                    <select id="filterZoneStatus" class="form-control">
+                                        <option value="">All Status</option>
+                                        <option value="A">Hoạt động</option>
+                                        <option value="D">Ngừng hoạt động</option>
+                                    </select>
+                                </div>
+                                <div class="form-group flex-end">
+                                    <button type="button" id="zoneSearchBtn" class="btn btn-primary w-100">Search
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex-between mb-4 mt-4">
+                            <button type="button" id="openAddZoneBtn" class="btn btn-primary">Add Zone</button>
+                        </div>
+
+                        <div class="table-container">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Code</th>
+                                        <th>Name</th>
+                                        <th>Parent Zone</th>
+                                        <th>Capacity</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="zonesTableBody">
+                                    <tr>
+                                        <td colspan="6" class="empty-state">No zone data available.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div id="zonesPagination" class="pagination-bar mt-3"></div>
+                    </div>
+                </div>
+                <!-- Skills Tab -->
+                <div id="skillsTab" class="tab-pane">
+                    <div class="glass-panel list-view">
+                        <div class="mb-3">
+                            <h3>Skill Management</h3>
+                        </div>
+
+                        <!-- Skills Search Panel -->
+                        <div class="search-panel mb-3">
+                            <div class="search-grid">
+                                <div class="form-group">
+                                    <label for="filterSkillCode">Code</label>
+                                    <input type="text" id="filterSkillCode" class="form-control"
+                                        placeholder="Search by code...">
+                                </div>
+                                <div class="form-group">
+                                    <label for="filterSkillName">Name</label>
+                                    <input type="text" id="filterSkillName" class="form-control"
+                                        placeholder="Search by name...">
+                                </div>
+                                <div class="form-group">
+                                    <label for="filterSkillStatus">Status</label>
+                                    <select id="filterSkillStatus" class="form-control">
+                                        <option value="">All Status</option>
+                                        <option value="A">Hoạt động</option>
+                                        <option value="D">Ngừng hoạt động</option>
+                                    </select>
+                                </div>
+                                <div class="form-group flex-end">
+                                    <button type="button" id="skillSearchBtn" class="btn btn-primary w-100">Search
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex-between mb-4 mt-4">
+                            <button type="button" id="openAddSkillBtn" class="btn btn-primary">Add Skill</button>
+                        </div>
+
+                        <div class="table-container">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Code</th>
+                                        <th>Name</th>
+                                        <th>Status</th>
+                                        <th>Created At</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="skillsTableBody">
+                                    <tr>
+                                        <td colspan="5" class="empty-state">No skill data available.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div id="skillPagination" class="pagination-bar mt-3"></div>
+                    </div>
+                </div>
+
+                <!-- Positions Tab -->
+                <div id="positionsTab" class="tab-pane">
+                    <div class="glass-panel list-view">
+                        <div class="mb-3">
+                            <h3>Position Management</h3>
+                        </div>
+
+                        <!-- Positions Search Panel -->
+                        <div class="search-panel mb-3">
+                            <div class="search-grid">
+                                <div class="form-group">
+                                    <label for="filterPositionCode">Code</label>
+                                    <input type="text" id="filterPositionCode" class="form-control"
+                                        placeholder="Search by code...">
+                                </div>
+                                <div class="form-group">
+                                    <label for="filterPositionName">Name</label>
+                                    <input type="text" id="filterPositionName" class="form-control"
+                                        placeholder="Search by name...">
+                                </div>
+                                <div class="form-group flex-end">
+                                    <button type="button" id="positionSearchBtn" class="btn btn-primary w-100">Search
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex-between mb-4 mt-4">
+                            <button type="button" id="openAddPositionBtn" class="btn btn-primary">Add Position</button>
+                        </div>
+
+                        <div class="table-container">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Code</th>
+                                        <th>Name</th>
+                                        <th>Created At</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="positionsTableBody">
+                                    <tr>
+                                        <td colspan="4" class="empty-state">No position data available.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div id="positionsPagination" class="pagination-bar mt-3"></div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- Positions Tab (MOVED) -->
+    <!-- Toast Notification System -->
+    <div id="toastContainer" class="toast-container"></div>
+
+    <!-- Modals -->
+    <div id="requirementModal" class="modal-overlay">
+        <div class="modal-container">
+            <div class="modal-header">
+                <h2>Create Schedule Requirement</h2>
+                <button class="close-modal">&times;</button>
+            </div>
+            <form id="requirementForm">
+                <div class="form-row" id="reqCodeGroup">
+                    <div class="form-group">
+                        <label for="reqCode">Requirement Code</label>
+                        <input type="text" id="reqCode" class="form-control" placeholder="e.g. REQ_001"
+                            pattern="^[a-zA-Z0-9_]+$">
+                        <small class="text-muted">Alphanumeric and underscores only.</small>
+                    </div>
+                    <div class="form-group">
+                        <label for="reqName">Requirement Name</label>
+                        <input type="text" id="reqName" required class="form-control"
+                            placeholder="e.g. Morning Shift Requirement">
+                    </div>
+                </div>
+                <div class="form-row grid-single-column">
+                    <div class="form-group">
+                        <label for="reqType">Requirement Type</label>
+                        <select id="reqType" class="form-control" required>
+                            <option value="">None</option>
+                            <option value="BY_POSITION">By Position</option>
+                            <option value="BY_SKILLS">By Skills</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="reqZoneCode">Zone</label>
+                        <select id="reqZoneCode" class="form-control"></select>
+                    </div>
+                    <div class="form-group">
+                        <label for="reqShiftCode">Shift</label>
+                        <select id="reqShiftCode" class="form-control"></select>
+                    </div>
+                </div>
+                <div class="form-row grid-single-column position-requirement-section hidden">
+                    <div class="form-group">
+                        <label for="reqPositionCode">Position Requirement</label>
+                        <select id="reqPositionCode" class="form-control">
+                            <option value="">Any Position</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row grid-single-column">
+                    <div class="form-group">
+                        <label for="reqPriority">Priority</label>
+                        <input type="number" id="reqPriority" class="form-control" value="1" min="1">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="reqDayType">Day Type</label>
+                        <select id="reqDayType" class="form-control">
+                            <option value="">None</option>
+                            <option value="WEEKDAY">Weekday</option>
+                            <option value="WEEKEND">Weekend</option>
+                            <option value="HOLIDAY">Holiday</option>
+                            <option value="SPECIFIC_DATE">Specific Date</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="reqMinStaff">General Min Staff</label>
+                        <input type="number" id="reqMinStaff" required min="0" value="1" class="form-control">
+                    </div>
+                </div>
+                <div class="form-row grid-single-column hidden" id="reqSpecificDateRow">
+                    <div class="form-group">
+                        <label for="reqSpecificDate">Specific Date</label>
+                        <input type="date" id="reqSpecificDate" class="form-control">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="reqEffectDate">Effect Date</label>
+                        <input type="date" id="reqEffectDate" required class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label for="reqExpiryDate">Expiry Date (Optional)</label>
+                        <input type="date" id="reqExpiryDate" class="form-control">
+                    </div>
+                </div>
+                <div class="form-row" id="reqStatusGroup" style="display: none;">
+                    <div class="form-group">
+                        <label for="reqActiveStatus">Status</label>
+                        <select id="reqActiveStatus" class="form-control">
+                            <option value="A">Hoạt động</option>
+                            <option value="D">Ngừng hoạt động</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row grid-single-column">
+                    <div class="form-group">
+                        <label for="reqDescription">Description</label>
+                        <textarea id="reqDescription" class="form-control" rows="2"
+                            placeholder="Describe the requirement..."></textarea>
+                    </div>
+                </div>
+
+                <div class="skill-requirements-section hidden mt-4">
+                    <div class="flex-between mb-2">
+                        <label>Skill Requirements</label>
+                        <button type="button" id="addSkillReqBtn" class="btn btn-outline btn-sm">+ Add Skill</button>
+                    </div>
+                    <div id="skillReqList" class="skill-req-list">
+                        <!-- Skill rows will be added here -->
+                    </div>
+                </div>
+
+                <div class="modal-footer mt-4 pt-3 border-top">
+                    <button type="submit" class="btn btn-primary w-100">Save Requirement</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="skillModal" class="modal-overlay">
+        <div class="modal-container">
+            <div class="modal-header">
+                <h2>Create New Skill</h2>
+                <button class="close-modal">&times;</button>
+            </div>
+            <form id="skillForm">
+                <div class="form-group">
+                    <label for="skillCode">Code</label>
+                    <input type="text" id="skillCode" required placeholder="e.g. SKILL_SECURITY" class="form-control"
+                        pattern="^[a-zA-Z0-9_]+$">
+                    <small class="text-muted">Alphanumeric and underscores only.</small>
+                </div>
+                <div class="form-group">
+                    <label for="skillName">Name</label>
+                    <input type="text" id="skillName" required placeholder="e.g. Security Guard" class="form-control">
+                </div>
+                <div class="form-group">
+                    <label for="skillDescription">Description</label>
+                    <textarea id="skillDescription" rows="3" class="form-control"
+                        placeholder="Optional description..."></textarea>
+                </div>
+                <div class="modal-footer mt-4 pt-3 border-top">
+                    <button type="submit" class="btn btn-primary w-100">Save Skill</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Staff Details Modal -->
+    <div id="staffDetailsModal" class="modal-overlay">
+        <div class="modal-container" style="max-width: 800px; width: 95%;">
+            <div class="modal-header">
+                <h2>Staff Information</h2>
+                <button class="close-modal">&times;</button>
+            </div>
+            <div id="staffDetailsContent" class="modal-body" style="max-height: 80vh; overflow-y: auto;">
+                <div class="text-center p-5">
+                    <p>Loading staff details...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Position Modal -->
+    <div id="positionModal" class="modal-overlay">
+        <div class="modal-container">
+            <div class="modal-header">
+                <h2>Create Position</h2>
+                <button class="close-modal">&times;</button>
+            </div>
+            <form id="positionForm">
+                <div class="form-group">
+                    <label for="posCode">Position Code</label>
+                    <input type="text" id="posCode" required class="form-control" placeholder="e.g. SR_COOK">
+                </div>
+                <div class="form-group">
+                    <label for="posName">Position Name</label>
+                    <input type="text" id="posName" required class="form-control" placeholder="e.g. Senior Cook">
+                </div>
+                <div class="form-group">
+                    <label for="posDescription">Description</label>
+                    <textarea id="posDescription" class="form-control" rows="2"></textarea>
+                </div>
+
+                <div class="skill-selection-section mt-4">
+                    <div class="flex-between mb-2">
+                        <label>Required Skills</label>
+                        <button type="button" id="addPosSkillBtn" class="btn btn-outline btn-sm">+ Add Skill</button>
+                    </div>
+                    <div id="posSkillList" class="pos-skill-list">
+                        <!-- Skill rows will be added here -->
+                    </div>
+                </div>
+
+                <div class="modal-footer mt-4 pt-3 border-top">
+                    <button type="submit" class="btn btn-primary w-100">Save Position</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Zone Modal -->
+    <div id="zoneModal" class="modal-overlay">
+        <div class="modal-container">
+            <div class="modal-header">
+                <h2>Create Zone</h2>
+                <button class="close-modal">&times;</button>
+            </div>
+            <form id="zoneForm">
+                <div class="form-group">
+                    <label for="zoneCode">Zone Code</label>
+                    <input type="text" id="zoneCode" required class="form-control" placeholder="e.g. ZONE_A">
+                </div>
+                <div class="form-group">
+                    <label for="zoneName">Zone Name</label>
+                    <input type="text" id="zoneName" required class="form-control" placeholder="e.g. Kitchen Area">
+                </div>
+                <div class="form-group">
+                    <label for="zoneParent">Parent Zone</label>
+                    <select id="zoneParent" class="form-control">
+                        <option value="">None</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="zoneCapacity">Capacity</label>
+                    <input type="number" id="zoneCapacity" class="form-control" min="0">
+                </div>
+                <div class="form-group">
+                    <label for="zoneDescription">Description</label>
+                    <textarea id="zoneDescription" class="form-control" rows="2"></textarea>
+                </div>
+                <div class="form-group" id="zoneStatusGroup" style="display: none;">
+                    <label for="zoneStatus">Status</label>
+                    <select id="zoneStatus" class="form-control">
+                        <option value="A">Hoạt động</option>
+                        <option value="D">Ngừng hoạt động</option>
+                    </select>
+                </div>
+
+                <div class="modal-footer mt-4 pt-3 border-top">
+                    <button type="submit" class="btn btn-primary w-100">Save Zone</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Shift Modal -->
+    <div id="shiftModal" class="modal-overlay">
+        <div class="modal-container">
+            <div class="modal-header">
+                <h2>Create Shift</h2>
+                <button class="close-modal">&times;</button>
+            </div>
+            <form id="shiftForm">
+                <div class="form-group">
+                    <label for="shiftCode">Shift Code</label>
+                    <input type="text" id="shiftCode" required class="form-control" placeholder="e.g. MORNING_SHIFT">
+                </div>
+                <div class="form-group">
+                    <label for="shiftName">Shift Name</label>
+                    <input type="text" id="shiftName" required class="form-control" placeholder="e.g. Morning Shift">
+                </div>
+                <div class="flex-row">
+                    <div class="form-group flex-1 mr-2">
+                        <label for="shiftStartTime">Start Time</label>
+                        <input type="time" id="shiftStartTime" required class="form-control">
+                    </div>
+                    <div class="form-group flex-1">
+                        <label for="shiftEndTime">End Time</label>
+                        <input type="time" id="shiftEndTime" required class="form-control">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="shiftTypeSelect">Shift Type</label>
+                    <select id="shiftTypeSelect" required class="form-control">
+                        <option value="MORNING">Morning</option>
+                        <option value="AFTERNOON">Afternoon</option>
+                        <option value="EVENING">Evening</option>
+                        <option value="NIGHT">Night</option>
+                        <option value="FULL_DAY">Full Day</option>
+                        <option value="REGULAR">Regular</option>
+                        <option value="FLEXIBLE">Flexible</option>
+                    </select>
+                </div>
+                <div class="flex-row">
+                    <div class="form-group flex-1 mr-2">
+                        <label for="shiftBreak">Break (Minutes)</label>
+                        <input type="number" id="shiftBreak" class="form-control" min="0" placeholder="0">
+                    </div>
+                    <div class="form-group flex-1">
+                        <label for="shiftColor">Color</label>
+                        <input type="color" id="shiftColor" class="form-control" value="#3b82f6"
+                            style="height: 42px; padding: 4px;">
+                    </div>
+                </div>
+                <div class="form-group" id="shiftStatusGroup" style="display: none;">
+                    <label for="shiftStatus">Status</label>
+                    <select id="shiftStatus" class="form-control">
+                        <option value="A">Hoạt động</option>
+                        <option value="D">Ngừng hoạt động</option>
+                    </select>
+                </div>
+
+                <div class="modal-footer mt-4 pt-3 border-top">
+                    <button type="submit" class="btn btn-primary w-100">Save Shift</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Staff CRUD Modal -->
+    <div id="staffModal" class="modal-overlay">
+        <div class="modal-container">
+            <div class="modal-header">
+                <h2>Create Staff</h2>
+                <button class="close-modal">&times;</button>
+            </div>
+            <div class="modal-body" style="max-height: 80vh;">
+                <form id="staffForm">
+                    <div class="form-group">
+                        <label for="staffFullName">Full Name</label>
+                        <input type="text" id="staffFullName" required class="form-control"
+                            placeholder="e.g. NGUYEN VAN A">
+                    </div>
+                    <div class="form-group">
+                        <label for="staffFullNameNormalized">Normalized Name (Upper, No Accents)</label>
+                        <input type="text" id="staffFullNameNormalized" required class="form-control"
+                            placeholder="e.g. NGUYEN VAN A">
+                    </div>
+                    <div class="flex-row">
+                        <div class="form-group flex-1 mr-2">
+                            <label for="staffEmail">Email</label>
+                            <input type="email" id="staffEmail" required class="form-control"
+                                placeholder="email@example.com">
+                        </div>
+                        <div class="form-group flex-1">
+                            <label for="staffPhone">Phone</label>
+                            <input type="text" id="staffPhone" required class="form-control" placeholder="0123456789">
+                        </div>
+                    </div>
+                    <div class="flex-row">
+                        <div class="form-group flex-1 mr-2">
+                            <label for="staffGender">Gender</label>
+                            <select id="staffGender" class="form-control">
+                                <option value="M">Male</option>
+                                <option value="F">Female</option>
+                                <option value="O">Other</option>
+                            </select>
+                        </div>
+                        <div class="form-group flex-1">
+                            <label for="staffDOB">Date of Birth</label>
+                            <input type="date" id="staffDOB" required class="form-control">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="staffAddress">Address</label>
+                        <input type="text" id="staffAddress" required class="form-control"
+                            placeholder="e.g. 123 Street, District 1">
+                    </div>
+                    <div class="form-group">
+                        <label for="staffPosition">Position</label>
+                        <select id="staffPosition" class="form-control">
+                            <option value="">No Position</option>
+                        </select>
+                    </div>
+                    <div class="form-group" id="staffStatusGroup" style="display: none;">
+                        <label for="staffStatus">Status</label>
+                        <select id="staffStatus" class="form-control">
+                            <option value="A">Hoạt động</option>
+                            <option value="D">Ngừng hoạt động</option>
+                        </select>
+                    </div>
+
+                    <div class="modal-footer mt-4 pt-3 border-top">
+                        <button type="submit" class="btn btn-primary w-100">Save Staff</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Contracts Management Modal -->
+    <div id="contractsModal" class="modal-overlay">
+        <div class="modal-container" style="max-width: 900px;">
+            <div class="modal-header">
+                <h2>Manage Contracts</h2>
+                <button class="close-modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="flex-between mb-3">
+                    <h4 id="contractStaffName">Staff Name</h4>
+                    <button type="button" id="openAddContractBtn" class="btn btn-primary btn-sm">+ Add Contract</button>
+                </div>
+                <div class="table-container compact">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Type</th>
+                                <th>Status</th>
+                                <th>Period</th>
+                                <th>Hours/Week</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="contractsTableBody">
+                            <!-- JS filled -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Contract Form Modal (Mini) -->
+    <div id="contractFormModal" class="modal-overlay">
+        <div class="modal-container" style="max-width: 500px;">
+            <div class="modal-header">
+                <h2>Add Contract</h2>
+                <button class="close-modal">&times;</button>
+            </div>
+            <form id="contractForm">
+                <div class="form-group contract-type">
+                    <label for="contractType">Contract Type</label>
+                    <select id="contractType" required class="form-control">
+                        <option value="FULL_TIME">Full Time</option>
+                        <option value="PART_TIME">Part Time</option>
+                        <option value="PROBATION">Probation</option>
+                        <option value="INTERN">Intern</option>
+                        <option value="SEASONAL">Seasonal</option>
+                    </select>
+                </div>
+                <div class="form-group contract-status">
+
+                </div>
+                <div class="flex-row">
+                    <div class="form-group flex-1 mr-2">
+                        <label for="contractFrom">Effective From</label>
+                        <input type="date" id="contractFrom" required class="form-control">
+                    </div>
+                    <div class="form-group flex-1">
+                        <label for="contractTo">Effective To (Optional)</label>
+                        <input type="date" id="contractTo" class="form-control">
+                    </div>
+                </div>
+                <div class="flex-row">
+                    <div class="form-group flex-1 mr-2">
+                        <label for="contractMinHours">Min Hours/Week</label>
+                        <input type="number" id="contractMinHours" required class="form-control" min="0" value="40">
+                    </div>
+                    <div class="form-group flex-1">
+                        <label for="contractMaxHours">Max Hours/Week</label>
+                        <input type="number" id="contractMaxHours" required class="form-control" min="0" value="48">
+                    </div>
+                </div>
+                <div class="modal-footer mt-4 pt-3 border-top">
+                    <button type="submit" class="btn btn-primary w-100">Save Contract</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+
+    <!-- Schedule Configuration Modal -->
+    <div id="scheduleConfigModal" class="modal-overlay">
+        <div class="modal-container" style="max-width: 1000px; width: 95%;">
+            <div class="modal-header">
+                <h2>Schedule Configuration</h2>
+                <button class="close-modal">&times;</button>
+            </div>
+            <div class="modal-tabs px-4">
+                <div class="modal-tab active" data-modal-tab="configGeneralTab">General</div>
+                <div class="modal-tab" data-modal-tab="configRequirementTab">Requirements</div>
+            </div>
+            <div class="modal-body">
+                <div id="configGeneralTab" class="modal-tab-pane active">
+                    <form id="scheduleForm">
+                        <div class="form-group">
+                            <label for="scheduleName">Schedule Name</label>
+                            <input type="text" id="scheduleName" required placeholder="e.g. Next Week Plan"
+                                value="Auto Schedule" class="form-control">
+                        </div>
+                        <div class="flex-row">
+                            <div class="form-group flex-1 mr-2">
+                                <label for="weekStart">Week Start</label>
+                                <input type="date" id="weekStart" required class="form-control">
+                            </div>
+                            <div class="form-group flex-1">
+                                <label for="weekEnd">Week End</label>
+                                <input type="date" id="weekEnd" required class="form-control">
+                            </div>
+                        </div>
+
+                        <input type="hidden" id="jwtToken">
+                        <input type="hidden" id="branchId">
+
+                        <div class="modal-footer mt-4 pt-3 border-top">
+                            <button type="submit" id="generateBtn" class="btn btn-primary w-100">Generate
+                                Schedule</button>
+                        </div>
+                    </form>
+                </div>
+                <div id="configRequirementTab" class="modal-tab-pane">
+                    <div id="gridByRequirement">
+                        <div class="list-view">
+                            <div class="mb-3">
+                                <h3>Schedule Requirements</h3>
+                            </div>
+
+                            <!-- Requirement Search Panel -->
+                            <div class="search-panel mb-3">
+                                <div class="search-grid">
+                                    <div class="form-group">
+                                        <label for="filterReqZone">Zone</label>
+                                        <select id="filterReqZone" class="form-control">
+                                            <option value="">All Zones</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="filterReqShift">Shift</label>
+                                        <select id="filterReqShift" class="form-control">
+                                            <option value="">All Shifts</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="filterReqDayType">Day Type</label>
+                                        <select id="filterReqDayType" class="form-control">
+                                            <option value="">All Types</option>
+                                            <option value="SPECIFIC_DATE">Specific Date</option>
+                                            <option value="WEEKDAY">Weekday</option>
+                                            <option value="WEEKEND">Weekend</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="filterReqMinStaff">Min Staff</label>
+                                        <input type="number" id="filterReqMinStaff" class="form-control"
+                                            placeholder="Min staff...">
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="filterReqEffectFrom">Effect From</label>
+                                        <input type="date" id="filterReqEffectFrom" class="form-control">
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="filterReqEffectTo">Effect To</label>
+                                        <input type="date" id="filterReqEffectTo" class="form-control">
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="filterReqExpiryFrom">Expiry From</label>
+                                        <input type="date" id="filterReqExpiryFrom" class="form-control">
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="filterReqExpiryTo">Expiry To</label>
+                                        <input type="date" id="filterReqExpiryTo" class="form-control">
+                                    </div>
+                                    <div class="form-group flex-end">
+                                        <button type="button" id="reqSearchBtn" class="btn btn-primary w-100">
+                                            Search
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="flex-between mb-4 mt-4">
+                                <button type="button" id="openAddRequirementBtn" class="btn btn-primary">
+                                    Add Requirement
+                                </button>
+                            </div>
+                            <div class="table-container">
+                                <table class="data-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Code</th>
+                                            <th>Name</th>
+                                            <th>Type</th>
+                                            <th>Zone</th>
+                                            <th>Shift</th>
+                                            <th>Target Position</th>
+                                            <th>Skills</th>
+                                            <th>Day Type</th>
+                                            <th>Min Staff</th>
+                                            <th>Effect/Expiry</th>
+                                            <th>Status</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="requirementTableBody">
+                                        <tr>
+                                            <td colspan="11" class="empty-state">No data available</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div id="requirementPagination" class="pagination-bar mt-3"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Leave Request Detail Modal -->
+    <div id="leaveRequestDetailModal" class="modal-overlay">
+        <div class="modal-container" style="max-width: 600px; width: 90%;">
+            <div class="modal-header">
+                <h2>Leave Request Details</h2>
+                <button class="close-modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="leave-detail-card glass-panel p-3 mb-4"
+                    style="background: rgba(255, 255, 255, 0.4); border-radius: 12px; border: 1px solid rgba(226, 232, 240, 0.8);">
+                    <div class="d-flex align-items-center gap-3 mb-3">
+                        <div id="leaveDetailAvatar" class="staff-avatar"
+                            style="width: 48px; height: 48px; font-size: 1.25rem; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: #4f46e5; color: #fff; font-weight: bold;">
+                            US</div>
+                        <div>
+                            <h3 id="leaveDetailStaffName" class="mb-0 fw-bold"
+                                style="color: #1e1b4b; font-size: 1.15rem;">Staff Name</h3>
+                            <div class="text-muted small" id="leaveDetailStaffCode"
+                                style="font-size: 0.85rem; color: #64748b;">Staff Code: 12345</div>
+                        </div>
+                    </div>
+                    <hr style="border-color: rgba(226, 232, 240, 0.8); margin: 12px 0;">
+                    <div class="row g-3" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px;">
+                        <div>
+                            <span class="text-muted d-block small"
+                                style="font-size: 0.75rem; color: #64748b; text-transform: uppercase;">Leave Kind</span>
+                            <strong id="leaveDetailKind" style="color: #4f46e5; font-size: 0.95rem;">DAILY</strong>
+                        </div>
+                        <div>
+                            <span class="text-muted d-block small"
+                                style="font-size: 0.75rem; color: #64748b; text-transform: uppercase;">Leave Type</span>
+                            <strong id="leaveDetailType" style="color: #4f46e5; font-size: 0.95rem;">ANNUAL</strong>
+                        </div>
+                        <div>
+                            <span class="text-muted d-block small"
+                                style="font-size: 0.75rem; color: #64748b; text-transform: uppercase;">Start Date</span>
+                            <strong id="leaveDetailStart" style="font-size: 0.95rem;">2026-05-18</strong>
+                        </div>
+                        <div>
+                            <span class="text-muted d-block small"
+                                style="font-size: 0.75rem; color: #64748b; text-transform: uppercase;">End Date</span>
+                            <strong id="leaveDetailEnd" style="font-size: 0.95rem;">2026-05-18</strong>
+                        </div>
+                        <div id="leaveDetailShiftDateRow">
+                            <span class="text-muted d-block small"
+                                style="font-size: 0.75rem; color: #64748b; text-transform: uppercase;">Shift Date</span>
+                            <strong id="leaveDetailShiftDate" style="font-size: 0.95rem;">2026-05-18</strong>
+                        </div>
+                        <div id="leaveDetailShiftInfoRow">
+                            <span class="text-muted d-block small"
+                                style="font-size: 0.75rem; color: #64748b; text-transform: uppercase;">Shift Info</span>
+                            <strong id="leaveDetailShiftInfo" style="font-size: 0.95rem;">Morning Shift</strong>
+                        </div>
+                    </div>
+                    <div class="mt-3" style="margin-top: 16px;">
+                        <span class="text-muted d-block small"
+                            style="font-size: 0.75rem; color: #64748b; text-transform: uppercase;">Reason</span>
+                        <div id="leaveDetailReason" class="p-2 bg-light rounded mt-1"
+                            style="min-height: 50px; font-style: italic; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px; font-size: 0.9rem; color: #334155;">
+                            No reason provided.</div>
+                    </div>
+                    <div class="mt-3 d-flex align-items-center gap-2"
+                        style="margin-top: 16px; display: flex; align-items: center; gap: 8px;">
+                        <span class="text-muted small" style="font-size: 0.85rem; color: #64748b;">Status:</span>
+                        <span id="leaveDetailStatusBadge" class="badge badge-primary">PENDING</span>
+                    </div>
+                </div>
+                <div class="modal-footer d-flex gap-2 justify-content-end mt-4 pt-3 border-top"
+                    style="display: flex; gap: 12px; margin-top: 24px; border-top: 1px solid #e2e8f0; padding-top: 16px;">
+                    <button type="button" id="leaveApproveBtn" class="btn btn-success flex-1"
+                        style="padding: 10px 16px; border-radius: 8px; flex: 1;">Approve</button>
+                    <button type="button" id="leaveRejectBtn" class="btn btn-danger flex-1"
+                        style="padding: 10px 16px; border-radius: 8px; flex: 1;">Reject</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Desired Shift Request Detail Modal -->
+    <div id="desiredRequestDetailModal" class="modal-overlay">
+        <div class="modal-container" style="max-width: 600px; width: 90%;">
+            <div class="modal-header">
+                <h2>Desired Shift Details</h2>
+                <button class="close-modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="leave-detail-card glass-panel p-3 mb-4"
+                    style="background: rgba(255, 255, 255, 0.4); border-radius: 12px; border: 1px solid rgba(226, 232, 240, 0.8);">
+                    <div class="d-flex align-items-center gap-3 mb-3">
+                        <div id="desiredDetailAvatar" class="staff-avatar"
+                            style="width: 48px; height: 48px; font-size: 1.25rem; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: #4f46e5; color: #fff; font-weight: bold;">
+                            US</div>
+                        <div>
+                            <h3 id="desiredDetailStaffName" class="mb-0 fw-bold"
+                                style="color: #1e1b4b; font-size: 1.15rem;">Staff Name</h3>
+                            <div class="text-muted small" id="desiredDetailStaffCode"
+                                style="font-size: 0.85rem; color: #64748b;">Staff Code: 12345</div>
+                        </div>
+                    </div>
+                    <hr style="border-color: rgba(226, 232, 240, 0.8); margin: 12px 0;">
+                    <div class="row g-3" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px;">
+                        <div>
+                            <span class="text-muted d-block small"
+                                style="font-size: 0.75rem; color: #64748b; text-transform: uppercase;">Desired
+                                Shift</span>
+                            <strong id="desiredDetailShiftName" style="color: #4f46e5; font-size: 0.95rem;">Morning
+                                Shift</strong>
+                        </div>
+                        <div>
+                            <span class="text-muted d-block small"
+                                style="font-size: 0.75rem; color: #64748b; text-transform: uppercase;">Work Date</span>
+                            <strong id="desiredDetailWorkDate" style="font-size: 0.95rem;">2026-05-18</strong>
+                        </div>
+                    </div>
+                    <hr style="border-color: rgba(226, 232, 240, 0.8); margin: 12px 0;">
+                    <div class="mt-3" style="margin-top: 16px;">
+                        <span class="text-muted d-block small"
+                            style="font-size: 0.75rem; color: #64748b; text-transform: uppercase;">Reason</span>
+                        <div id="desiredDetailReason" class="p-2 bg-light rounded mt-1"
+                            style="min-height: 50px; font-style: italic; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px; font-size: 0.9rem; color: #334155;">
+                            No reason provided.</div>
+                    </div>
+                    <div class="mt-3 d-flex align-items-center gap-2"
+                        style="margin-top: 16px; display: flex; align-items: center; gap: 8px;">
+                        <span class="text-muted small" style="font-size: 0.85rem; color: #64748b;">Status:</span>
+                        <span id="desiredDetailStatusBadge" class="badge badge-primary">PENDING</span>
+                    </div>
+                </div>
+                <div class="modal-footer d-flex gap-2 justify-content-end mt-4 pt-3 border-top"
+                    style="display: flex; gap: 12px; margin-top: 24px; border-top: 1px solid #e2e8f0; padding-top: 16px;">
+                    <button type="button" id="desiredApproveBtn" class="btn btn-success flex-1"
+                        style="padding: 10px 16px; border-radius: 8px; flex: 1;">Approve</button>
+                    <button type="button" id="desiredRejectBtn" class="btn btn-danger flex-1"
+                        style="padding: 10px 16px; border-radius: 8px; flex: 1;">Reject</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="./js/app.js"></script>
+    <script>lucide.createIcons();</script>
+</body>
+
+</html>
