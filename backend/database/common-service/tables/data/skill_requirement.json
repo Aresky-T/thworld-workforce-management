@@ -1,0 +1,689 @@
+[
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_SOFTPLAY",
+    "shiftCode": "SHIFT_1",
+    "dayType": "WEEKDAY",
+    "minStaffCount": 3,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_CHILD_SAFETY", "minStaffCount": 2, "mandatory": true },
+      { "skillCode": "SKILL_SOFTPLAY_SUPERVISION", "minStaffCount": 1, "mandatory": true },
+      { "skillCode": "SKILL_FIRST_AID", "minStaffCount": 1, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_SOFTPLAY",
+    "shiftCode": "SHIFT_1",
+    "dayType": "WEEKEND",
+    "minStaffCount": 5,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_CHILD_SAFETY", "minStaffCount": 3, "mandatory": true },
+      { "skillCode": "SKILL_SOFTPLAY_SUPERVISION", "minStaffCount": 2, "mandatory": true },
+      { "skillCode": "SKILL_FIRST_AID", "minStaffCount": 1, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_SOFTPLAY",
+    "shiftCode": "SHIFT_1",
+    "dayType": "HOLIDAY",
+    "minStaffCount": 7,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_CHILD_SAFETY", "minStaffCount": 4, "mandatory": true },
+      { "skillCode": "SKILL_SOFTPLAY_SUPERVISION", "minStaffCount": 3, "mandatory": true },
+      { "skillCode": "SKILL_FIRST_AID", "minStaffCount": 2, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_TODDLER",
+    "shiftCode": "SHIFT_1",
+    "dayType": "WEEKDAY",
+    "minStaffCount": 1,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_TODDLER_CARE", "minStaffCount": 1, "mandatory": true },
+      { "skillCode": "SKILL_CHILD_SAFETY", "minStaffCount": 1, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_TODDLER",
+    "shiftCode": "SHIFT_1",
+    "dayType": "WEEKEND",
+    "minStaffCount": 2,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_TODDLER_CARE", "minStaffCount": 1, "mandatory": true },
+      { "skillCode": "SKILL_CHILD_SAFETY", "minStaffCount": 1, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_TODDLER",
+    "shiftCode": "SHIFT_1",
+    "dayType": "HOLIDAY",
+    "minStaffCount": 3,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_TODDLER_CARE", "minStaffCount": 2, "mandatory": true },
+      { "skillCode": "SKILL_CHILD_SAFETY", "minStaffCount": 1, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_ARCADE",
+    "shiftCode": "SHIFT_1",
+    "dayType": "WEEKDAY",
+    "minStaffCount": 1,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_ARCADE_MACHINE_OPERATION", "minStaffCount": 1, "mandatory": true },
+      { "skillCode": "SKILL_GAME_CARD_MANAGEMENT", "minStaffCount": 1, "mandatory": true },
+      { "skillCode": "SKILL_LOSS_PREVENTION", "minStaffCount": 1, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_ARCADE",
+    "shiftCode": "SHIFT_1",
+    "dayType": "WEEKEND",
+    "minStaffCount": 2,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_ARCADE_MACHINE_OPERATION", "minStaffCount": 1, "mandatory": true },
+      { "skillCode": "SKILL_GAME_CARD_MANAGEMENT", "minStaffCount": 1, "mandatory": true },
+      { "skillCode": "SKILL_LOSS_PREVENTION", "minStaffCount": 1, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_ARCADE",
+    "shiftCode": "SHIFT_1",
+    "dayType": "HOLIDAY",
+    "minStaffCount": 3,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_ARCADE_MACHINE_OPERATION", "minStaffCount": 2, "mandatory": true },
+      { "skillCode": "SKILL_GAME_CARD_MANAGEMENT", "minStaffCount": 1, "mandatory": true },
+      { "skillCode": "SKILL_LOSS_PREVENTION", "minStaffCount": 1, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_CREATIVE",
+    "shiftCode": "SHIFT_1",
+    "dayType": "WEEKDAY",
+    "minStaffCount": 1,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_ART_WORKSHOP_FACILITATION", "minStaffCount": 1, "mandatory": true },
+      { "skillCode": "SKILL_CRAFT_MATERIAL_MANAGEMENT", "minStaffCount": 1, "mandatory": false }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_CREATIVE",
+    "shiftCode": "SHIFT_1",
+    "dayType": "WEEKEND",
+    "minStaffCount": 2,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_ART_WORKSHOP_FACILITATION", "minStaffCount": 1, "mandatory": true },
+      { "skillCode": "SKILL_CRAFT_MATERIAL_MANAGEMENT", "minStaffCount": 1, "mandatory": false }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_CREATIVE",
+    "shiftCode": "SHIFT_1",
+    "dayType": "HOLIDAY",
+    "minStaffCount": 2,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_ART_WORKSHOP_FACILITATION", "minStaffCount": 1, "mandatory": true },
+      { "skillCode": "SKILL_CRAFT_MATERIAL_MANAGEMENT", "minStaffCount": 1, "mandatory": false }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_ROLEPLAY",
+    "shiftCode": "SHIFT_1",
+    "dayType": "WEEKDAY",
+    "minStaffCount": 2,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_ROLEPLAY_FACILITATION", "minStaffCount": 1, "mandatory": true },
+      { "skillCode": "SKILL_COSTUME_PROP_MANAGEMENT", "minStaffCount": 1, "mandatory": false }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_ROLEPLAY",
+    "shiftCode": "SHIFT_1",
+    "dayType": "WEEKEND",
+    "minStaffCount": 4,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_ROLEPLAY_FACILITATION", "minStaffCount": 2, "mandatory": true },
+      { "skillCode": "SKILL_COSTUME_PROP_MANAGEMENT", "minStaffCount": 1, "mandatory": false }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_ROLEPLAY",
+    "shiftCode": "SHIFT_1",
+    "dayType": "HOLIDAY",
+    "minStaffCount": 5,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_ROLEPLAY_FACILITATION", "minStaffCount": 3, "mandatory": true },
+      { "skillCode": "SKILL_COSTUME_PROP_MANAGEMENT", "minStaffCount": 2, "mandatory": false }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_STAGE",
+    "shiftCode": "SHIFT_1",
+    "dayType": "WEEKDAY",
+    "minStaffCount": 2,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_MC_HOSTING", "minStaffCount": 1, "mandatory": true },
+      { "skillCode": "SKILL_STAGE_AV_OPERATION", "minStaffCount": 1, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_STAGE",
+    "shiftCode": "SHIFT_1",
+    "dayType": "WEEKEND",
+    "minStaffCount": 3,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_MC_HOSTING", "minStaffCount": 1, "mandatory": true },
+      { "skillCode": "SKILL_CHARACTER_PERFORMANCE", "minStaffCount": 1, "mandatory": true },
+      { "skillCode": "SKILL_STAGE_AV_OPERATION", "minStaffCount": 1, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_STAGE",
+    "shiftCode": "SHIFT_1",
+    "dayType": "HOLIDAY",
+    "minStaffCount": 4,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_MC_HOSTING", "minStaffCount": 1, "mandatory": true },
+      { "skillCode": "SKILL_CHARACTER_PERFORMANCE", "minStaffCount": 2, "mandatory": true },
+      { "skillCode": "SKILL_STAGE_AV_OPERATION", "minStaffCount": 1, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_BIRTHDAY",
+    "shiftCode": "SHIFT_1",
+    "dayType": "WEEKDAY",
+    "minStaffCount": 2,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_BIRTHDAY_HOSTING", "minStaffCount": 1, "mandatory": true },
+      { "skillCode": "SKILL_BIRTHDAY_SETUP", "minStaffCount": 1, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_BIRTHDAY",
+    "shiftCode": "SHIFT_1",
+    "dayType": "WEEKEND",
+    "minStaffCount": 4,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_BIRTHDAY_HOSTING", "minStaffCount": 2, "mandatory": true },
+      { "skillCode": "SKILL_BIRTHDAY_SETUP", "minStaffCount": 2, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_BIRTHDAY",
+    "shiftCode": "SHIFT_1",
+    "dayType": "HOLIDAY",
+    "minStaffCount": 5,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_BIRTHDAY_HOSTING", "minStaffCount": 3, "mandatory": true },
+      { "skillCode": "SKILL_BIRTHDAY_SETUP", "minStaffCount": 2, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_FNB",
+    "shiftCode": "SHIFT_1",
+    "dayType": "WEEKDAY",
+    "minStaffCount": 2,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_FNB_SERVICE", "minStaffCount": 1, "mandatory": true },
+      { "skillCode": "SKILL_FOOD_SAFETY", "minStaffCount": 1, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_FNB",
+    "shiftCode": "SHIFT_1",
+    "dayType": "WEEKEND",
+    "minStaffCount": 4,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_FNB_SERVICE", "minStaffCount": 3, "mandatory": true },
+      { "skillCode": "SKILL_FOOD_SAFETY", "minStaffCount": 1, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_FNB",
+    "shiftCode": "SHIFT_1",
+    "dayType": "HOLIDAY",
+    "minStaffCount": 5,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_FNB_SERVICE", "minStaffCount": 4, "mandatory": true },
+      { "skillCode": "SKILL_FOOD_SAFETY", "minStaffCount": 1, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_ROLEPLAY_HOSPITAL",
+    "shiftCode": "SHIFT_1",
+    "dayType": "WEEKDAY",
+    "minStaffCount": 1,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_ROLEPLAY_FACILITATION", "minStaffCount": 1, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_ROLEPLAY_HOSPITAL",
+    "shiftCode": "SHIFT_1",
+    "dayType": "WEEKEND",
+    "minStaffCount": 2,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_ROLEPLAY_FACILITATION", "minStaffCount": 1, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_ROLEPLAY_HOSPITAL",
+    "shiftCode": "SHIFT_1",
+    "dayType": "HOLIDAY",
+    "minStaffCount": 2,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_ROLEPLAY_FACILITATION", "minStaffCount": 2, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_ROLEPLAY_SUPERMARKET",
+    "shiftCode": "SHIFT_1",
+    "dayType": "WEEKDAY",
+    "minStaffCount": 1,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_ROLEPLAY_FACILITATION", "minStaffCount": 1, "mandatory": true },
+      { "skillCode": "SKILL_POS_OPERATION", "minStaffCount": 1, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_ROLEPLAY_SUPERMARKET",
+    "shiftCode": "SHIFT_1",
+    "dayType": "WEEKEND",
+    "minStaffCount": 2,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_ROLEPLAY_FACILITATION", "minStaffCount": 1, "mandatory": true },
+      { "skillCode": "SKILL_POS_OPERATION", "minStaffCount": 1, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_ROLEPLAY_SUPERMARKET",
+    "shiftCode": "SHIFT_1",
+    "dayType": "HOLIDAY",
+    "minStaffCount": 2,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_ROLEPLAY_FACILITATION", "minStaffCount": 1, "mandatory": true },
+      { "skillCode": "SKILL_POS_OPERATION", "minStaffCount": 1, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_ROLEPLAY_FIRE",
+    "shiftCode": "SHIFT_1",
+    "dayType": "WEEKDAY",
+    "minStaffCount": 1,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_ROLEPLAY_FACILITATION", "minStaffCount": 1, "mandatory": true },
+      { "skillCode": "SKILL_FIRE_EVACUATION", "minStaffCount": 1, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_ROLEPLAY_FIRE",
+    "shiftCode": "SHIFT_1",
+    "dayType": "WEEKEND",
+    "minStaffCount": 2,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_ROLEPLAY_FACILITATION", "minStaffCount": 1, "mandatory": true },
+      { "skillCode": "SKILL_FIRE_EVACUATION", "minStaffCount": 1, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_ROLEPLAY_FIRE",
+    "shiftCode": "SHIFT_1",
+    "dayType": "HOLIDAY",
+    "minStaffCount": 2,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_ROLEPLAY_FACILITATION", "minStaffCount": 1, "mandatory": true },
+      { "skillCode": "SKILL_FIRE_EVACUATION", "minStaffCount": 1, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_RECEPTION",
+    "shiftCode": "SHIFT_1",
+    "dayType": "WEEKDAY",
+    "minStaffCount": 2,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_TICKET_SALES", "minStaffCount": 1, "mandatory": true },
+      { "skillCode": "SKILL_POS_OPERATION", "minStaffCount": 1, "mandatory": true },
+      { "skillCode": "SKILL_CUSTOMER_SERVICE", "minStaffCount": 1, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_RECEPTION",
+    "shiftCode": "SHIFT_1",
+    "dayType": "WEEKEND",
+    "minStaffCount": 4,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_TICKET_SALES", "minStaffCount": 2, "mandatory": true },
+      { "skillCode": "SKILL_POS_OPERATION", "minStaffCount": 2, "mandatory": true },
+      { "skillCode": "SKILL_CUSTOMER_SERVICE", "minStaffCount": 2, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_RECEPTION",
+    "shiftCode": "SHIFT_1",
+    "dayType": "HOLIDAY",
+    "minStaffCount": 5,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_TICKET_SALES", "minStaffCount": 3, "mandatory": true },
+      { "skillCode": "SKILL_POS_OPERATION", "minStaffCount": 2, "mandatory": true },
+      { "skillCode": "SKILL_CUSTOMER_SERVICE", "minStaffCount": 2, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_STORE",
+    "shiftCode": "SHIFT_1",
+    "dayType": "WEEKDAY",
+    "minStaffCount": 1,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_RETAIL_MERCHANDISING", "minStaffCount": 1, "mandatory": true },
+      { "skillCode": "SKILL_POS_OPERATION", "minStaffCount": 1, "mandatory": true },
+      { "skillCode": "SKILL_GIFT_WRAPPING", "minStaffCount": 1, "mandatory": false }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_STORE",
+    "shiftCode": "SHIFT_1",
+    "dayType": "WEEKEND",
+    "minStaffCount": 2,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_RETAIL_MERCHANDISING", "minStaffCount": 1, "mandatory": true },
+      { "skillCode": "SKILL_POS_OPERATION", "minStaffCount": 1, "mandatory": true },
+      { "skillCode": "SKILL_LOSS_PREVENTION", "minStaffCount": 1, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_STORE",
+    "shiftCode": "SHIFT_1",
+    "dayType": "HOLIDAY",
+    "minStaffCount": 3,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_RETAIL_MERCHANDISING", "minStaffCount": 1, "mandatory": true },
+      { "skillCode": "SKILL_POS_OPERATION", "minStaffCount": 1, "mandatory": true },
+      { "skillCode": "SKILL_GIFT_WRAPPING", "minStaffCount": 1, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_RESTROOM",
+    "shiftCode": "SHIFT_1",
+    "dayType": "WEEKDAY",
+    "minStaffCount": 1,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_HYGIENE_SANITATION", "minStaffCount": 1, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_RESTROOM",
+    "shiftCode": "SHIFT_1",
+    "dayType": "WEEKEND",
+    "minStaffCount": 1,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_HYGIENE_SANITATION", "minStaffCount": 1, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_RESTROOM",
+    "shiftCode": "SHIFT_1",
+    "dayType": "HOLIDAY",
+    "minStaffCount": 2,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_HYGIENE_SANITATION", "minStaffCount": 1, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_BOH_KITCHEN",
+    "shiftCode": "SHIFT_1",
+    "dayType": "WEEKDAY",
+    "minStaffCount": 2,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_FOOD_PREPARATION", "minStaffCount": 1, "mandatory": true },
+      { "skillCode": "SKILL_FOOD_SAFETY", "minStaffCount": 1, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_BOH_KITCHEN",
+    "shiftCode": "SHIFT_1",
+    "dayType": "WEEKEND",
+    "minStaffCount": 3,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_FOOD_PREPARATION", "minStaffCount": 2, "mandatory": true },
+      { "skillCode": "SKILL_FOOD_SAFETY", "minStaffCount": 1, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_BOH_KITCHEN",
+    "shiftCode": "SHIFT_1",
+    "dayType": "HOLIDAY",
+    "minStaffCount": 4,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_FOOD_PREPARATION", "minStaffCount": 3, "mandatory": true },
+      { "skillCode": "SKILL_FOOD_SAFETY", "minStaffCount": 1, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_BOH_ADMIN",
+    "shiftCode": "SHIFT_1",
+    "dayType": "WEEKDAY",
+    "minStaffCount": 1,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_BRANCH_OPERATIONS_MANAGEMENT", "minStaffCount": 1, "mandatory": true },
+      { "skillCode": "SKILL_STAFF_SCHEDULING", "minStaffCount": 1, "mandatory": false }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_BOH_ADMIN",
+    "shiftCode": "SHIFT_1",
+    "dayType": "WEEKEND",
+    "minStaffCount": 1,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_BRANCH_OPERATIONS_MANAGEMENT", "minStaffCount": 1, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_BOH_ADMIN",
+    "shiftCode": "SHIFT_1",
+    "dayType": "HOLIDAY",
+    "minStaffCount": 1,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_BRANCH_OPERATIONS_MANAGEMENT", "minStaffCount": 1, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_BOH_WAREHOUSE",
+    "shiftCode": "SHIFT_1",
+    "dayType": "WEEKDAY",
+    "minStaffCount": 1,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_INVENTORY_MANAGEMENT", "minStaffCount": 1, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_BOH_WAREHOUSE",
+    "shiftCode": "SHIFT_1",
+    "dayType": "WEEKEND",
+    "minStaffCount": 1,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_INVENTORY_MANAGEMENT", "minStaffCount": 1, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_BOH_WAREHOUSE",
+    "shiftCode": "SHIFT_1",
+    "dayType": "HOLIDAY",
+    "minStaffCount": 1,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_INVENTORY_MANAGEMENT", "minStaffCount": 1, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_BOH_TECHNICAL",
+    "shiftCode": "SHIFT_1",
+    "dayType": "WEEKDAY",
+    "minStaffCount": 1,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_EQUIPMENT_MAINTENANCE_BASIC", "minStaffCount": 1, "mandatory": true },
+      { "skillCode": "SKILL_ELECTRICAL_SYSTEM", "minStaffCount": 1, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_BOH_TECHNICAL",
+    "shiftCode": "SHIFT_1",
+    "dayType": "WEEKEND",
+    "minStaffCount": 1,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_EQUIPMENT_MAINTENANCE_BASIC", "minStaffCount": 1, "mandatory": true },
+      { "skillCode": "SKILL_ELECTRICAL_SYSTEM", "minStaffCount": 1, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_BOH_TECHNICAL",
+    "shiftCode": "SHIFT_1",
+    "dayType": "HOLIDAY",
+    "minStaffCount": 2,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_EQUIPMENT_MAINTENANCE_BASIC", "minStaffCount": 1, "mandatory": true },
+      { "skillCode": "SKILL_ELECTRICAL_SYSTEM", "minStaffCount": 1, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_BOH_CLEANING",
+    "shiftCode": "SHIFT_1",
+    "dayType": "WEEKDAY",
+    "minStaffCount": 1,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_BALL_CLEANING_MACHINE", "minStaffCount": 1, "mandatory": true },
+      { "skillCode": "SKILL_HYGIENE_SANITATION", "minStaffCount": 1, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_BOH_CLEANING",
+    "shiftCode": "SHIFT_1",
+    "dayType": "WEEKEND",
+    "minStaffCount": 2,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_BALL_CLEANING_MACHINE", "minStaffCount": 1, "mandatory": true },
+      { "skillCode": "SKILL_HYGIENE_SANITATION", "minStaffCount": 1, "mandatory": true }
+    ]
+  },
+  {
+    "branchCode": "THWORLD_LOTTE_MALL_TAYHO",
+    "zoneCode": "ZONE_BOH_CLEANING",
+    "shiftCode": "SHIFT_1",
+    "dayType": "HOLIDAY",
+    "minStaffCount": 3,
+    "effectDate": "2026-04-01",
+    "skillRequirements": [
+      { "skillCode": "SKILL_BALL_CLEANING_MACHINE", "minStaffCount": 1, "mandatory": true },
+      { "skillCode": "SKILL_HYGIENE_SANITATION", "minStaffCount": 2, "mandatory": true }
+    ]
+  }
+]

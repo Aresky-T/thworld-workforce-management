@@ -1,3 +1,4 @@
+-- Active: 1774525260748@@127.0.0.1@5432@thworld-common-db@public
 -- Shifts table (Danh mục Ca làm việc)
 DROP TABLE IF EXISTS shifts;
 CREATE TABLE IF NOT EXISTS shifts (
@@ -23,3 +24,7 @@ CREATE TABLE IF NOT EXISTS shifts (
 );
 
 CREATE INDEX idx_shifts_on_branch_id ON shifts (branch_id);
+
+ALTER TABLE shifts
+    DROP CONSTRAINT uk_shifts_code,
+    ADD CONSTRAINT uk_shifts_code_branch UNIQUE (code, branch_id);

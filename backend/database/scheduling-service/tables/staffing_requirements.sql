@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS staffing_requirements (
     effect_date DATE NOT NULL,
     expiry_date DATE, -- NULL = vô thời hạn
     created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    created_by VARCHAR(50) NOT NULL DEFAULT 'admin',
+    created_by VARCHAR(50) NOT NULL,
     modified_at TIMESTAMP WITHOUT TIME ZONE,
     modified_by VARCHAR(50),
     PRIMARY KEY (id),

@@ -8,10 +8,10 @@ CREATE TABLE IF NOT EXISTS traffic_forecasts (
     expected_visitors INT NOT NULL, -- Số khách dự kiến
     traffic_level   VARCHAR(50) NOT NULL, -- LOW, MEDIUM, HIGH, PEAK
     staffing_multiplier DECIMAL(5,2) NOT NULL DEFAULT 1.0, -- Hệ số nhân định biên (VD: 1.5 = +50%)
-    source            VARCHAR(50) NOT NULL, -- MANUAL, HISTORICAL_DATA, TICKETING_SYSTEM
+    source_type            VARCHAR(50) NOT NULL, -- MANUAL, HISTORICAL_DATA, TICKETING_SYSTEM
     notes             TEXT,
     created_at    TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    created_by    VARCHAR(50)        NOT NULL DEFAULT 'admin',
+    created_by    VARCHAR(50)        NOT NULL,
     modified_at   TIMESTAMP WITHOUT TIME ZONE,
     modified_by   VARCHAR(50),
     PRIMARY KEY (id),
