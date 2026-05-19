@@ -1,3 +1,70 @@
+server:
+  port: ${SERVER_PORT:8081}
 spring:
   application:
     name: scheduling-service
+  profiles:
+    active: ${PROFILE_ACTIVE:dev}
+  jpa:
+    hibernate:
+      naming:
+        implicit-strategy: org.hibernate.boot.model.naming.ImplicitNamingStrategyLegacyJpaImpl
+        physical-strategy: org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl
+    properties:
+      "[hibernate.dialect]": org.hibernate.dialect.PostgreSQLDialect
+      "[hibernate.format_sql]": true
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+# ---------------
+# gRPC config
+# ---------------
+grpc:
+  server:
+    port: 50081
+# ---------------
+# Actuator config
+# ---------------
+info:
+  app:
+    name: Scheduling Service
+    description: Service for handling scheduling requests
+    version: 1.0.0
+# ---------------
+# Eureka config
+# ---------------
+eureka:
+  instance:
+    prefer-ip-address: true
+    appname: scheduling-service
+  client:
+    service-url:
+      defaultZone: http://${SERVICE_REGISTRY_HOST:localhost}:${SERVICE_REGISTRY_PORT:8761}/eureka
+auth:
+  jwt:
+    header: Authorization
+    prefix: Bearer
+    secret: ${JWT_SECRET:thworld-jwt-secret-test-123456789-abcdefghijklmnopqrstuvw-abc123xyz456-aresky}
+    expiration: ${JWT_EXPIRATION:3600000}
+# ---------------
+# Custom config
+# ---------------
+thworld:
+  config:
+    grpc:
+      auth-service:
+        host: ${GRPC_AUTH_SERVICE_HOST:172.20.0.6}
+        port: ${GRPC_AUTH_SERVICE_PORT:50083}
+      common-service:
+        host: ${GRPC_COMMON_SERVICE_HOST:172.20.0.7}
+        port: ${GRPC_COMMON_SERVICE_PORT:50082}
+# ---------------
+# Timefold config
+# ---------------
+timefold:
+  solver-manager:
+    parallel-solver-count: 2
+  solver:
+    termination:
+      spent-limit: 60s
+#      best-score-limit: "0hard/*soft"

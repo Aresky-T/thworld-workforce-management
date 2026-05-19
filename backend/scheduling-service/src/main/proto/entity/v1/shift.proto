@@ -1,0 +1,31 @@
+syntax = "proto3";
+
+package entity.v1;
+
+import "google/protobuf/timestamp.proto";
+import "enumerate/shift-type.proto";
+import "enumerate/active-status.proto";
+import "uuid.proto";
+import "optional.proto";
+
+option java_multiple_files = true;
+option java_package = "com.thworld.grpc.entity.v1";
+
+// Proto message for Shift entity
+message Shift {
+  UUID id = 1;
+  string code = 2;
+  string name = 3;
+  OptionalLocalTime start_time = 4;
+  OptionalLocalTime end_time = 5;
+  OptionalBigDecimal duration_hours = 6;
+  ShiftType shift_type = 7;
+  OptionalInteger break_minutes = 8;
+  OptionalUUID branch_id = 9;
+  string color_code = 10;
+  ActiveStatus status = 11;
+  OptionalTimestamp created_at = 12;
+  OptionalString created_by = 13;
+  OptionalTimestamp modified_at = 14;
+  OptionalString modified_by = 15;
+}

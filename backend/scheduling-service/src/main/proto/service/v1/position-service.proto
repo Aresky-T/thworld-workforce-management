@@ -1,0 +1,34 @@
+syntax = "proto3";
+
+package service.v1.position;
+
+import "uuid.proto";
+import "entity/v1/position.proto";
+
+option java_multiple_files = true;
+option java_package = "com.thworld.grpc.service.v1.position";
+
+message GetPositionByIdRequest {
+  UUID id = 1;
+  bool with_skills = 2;
+}
+
+message GetPositionByCodeRequest {
+  string code = 1;
+  bool with_skills = 2;
+}
+
+message PositionResponse {
+  entity.v1.Position position = 1;
+  bool success = 2;
+  string message = 3;
+}
+
+// Service for managing position-related operations
+service PositionService {
+  // RPC to find a position by their id
+  rpc GetPositionById(GetPositionByIdRequest) returns (PositionResponse);
+
+  // RPC to find a position by their code
+  rpc GetPositionByCode(GetPositionByCodeRequest) returns (PositionResponse);
+}

@@ -1,0 +1,14 @@
+syntax = "proto3";
+
+option java_multiple_files = true;
+option java_package = "com.thworld.grpc.enumerate";
+
+enum ActiveStatus {
+  ACTIVE_STATUS_UNSPECIFIED = 0;
+  ACTIVE = 1;
+  DEACTIVE = 2;
+}
+
+message OptionalActiveStatus {
+  ActiveStatus value = 1;
+}

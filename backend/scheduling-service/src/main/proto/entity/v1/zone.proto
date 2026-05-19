@@ -1,0 +1,32 @@
+syntax = "proto3";
+
+package entity.v1;
+
+import "google/protobuf/timestamp.proto";
+import "enumerate/active-status.proto";
+import "uuid.proto";
+import "optional.proto";
+
+option java_multiple_files = true;
+option java_package = "com.thworld.grpc.entity.v1";
+
+// Proto message for Zone entity
+message Zone {
+  UUID id = 1;
+  string code = 2;
+  string name = 3;
+  OptionalUUID branch_id = 4;
+  OptionalUUID parent_id = 5;
+  OptionalInteger capacity = 6;
+  OptionalString description = 7;
+  ActiveStatus status = 8;
+  OptionalTimestamp created_at = 9;
+  OptionalString created_by = 10;
+  OptionalTimestamp modified_at = 11;
+  OptionalString modified_by = 12;
+  Zone parent = 13;
+}
+
+message OptionalZone {
+  Zone value = 1;
+}

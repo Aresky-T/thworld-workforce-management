@@ -1,0 +1,42 @@
+syntax = "proto3";
+
+package service.v1.zone;
+
+import "entity/v1/zone.proto";
+import "uuid.proto";
+
+option java_multiple_files = true;
+option java_package = "com.thworld.grpc.service.v1.zone";
+
+message GetZoneByIdRequest {
+  UUID id = 1;
+  bool with_parent = 2;
+}
+
+message GetZoneByCodeRequest {
+  string code = 1;
+  bool with_parent = 2;
+}
+
+message GetZonesByBranchIdRequest {
+  UUID branch_id = 1;
+  bool with_parent = 2;
+}
+
+message ZoneResponse {
+  entity.v1.Zone zone = 1;
+  bool success = 2;
+  string message = 3;
+}
+
+message ZoneListResponse {
+  repeated entity.v1.Zone zones = 1;
+  bool success = 2;
+  string message = 3;
+}
+
+service ZoneService {
+  rpc GetZoneById(GetZoneByIdRequest) returns (ZoneResponse);
+  rpc GetZoneByCode(GetZoneByCodeRequest) returns (ZoneResponse);
+  rpc GetZonesByBranchId(GetZonesByBranchIdRequest) returns (ZoneListResponse);
+}

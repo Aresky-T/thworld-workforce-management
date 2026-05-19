@@ -1,0 +1,39 @@
+syntax = "proto3";
+
+package service.v1.shift;
+
+import "entity/v1/shift.proto";
+import "uuid.proto";
+
+option java_multiple_files = true;
+option java_package = "com.thworld.grpc.service.v1.shift";
+
+message GetShiftByIdRequest {
+  UUID id = 1;
+}
+
+message GetShiftByCodeRequest {
+  string code = 1;
+}
+
+message GetShiftsByBranchIdRequest {
+  UUID branch_id = 1;
+}
+
+message ShiftListResponse {
+  repeated entity.v1.Shift shift = 1;
+  bool success = 2;
+  string message = 3;
+}
+
+message ShiftResponse {
+  entity.v1.Shift shift = 1;
+  bool success = 2;
+  string message = 3;
+}
+
+service ShiftService {
+  rpc GetShiftById(GetShiftByIdRequest) returns (ShiftResponse);
+  rpc GetShiftByCode(GetShiftByCodeRequest) returns (ShiftResponse);
+  rpc GetShiftsByBranchId(GetShiftsByBranchIdRequest) returns (ShiftListResponse);
+}

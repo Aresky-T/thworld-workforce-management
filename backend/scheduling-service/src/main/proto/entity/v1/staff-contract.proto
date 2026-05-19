@@ -1,0 +1,33 @@
+syntax = "proto3";
+
+package entity.v1;
+
+import "google/protobuf/timestamp.proto";
+import "enumerate/contract-type.proto";
+import "enumerate/contract-status.proto";
+import "uuid.proto";
+import "optional.proto";
+
+option java_multiple_files = true;
+option java_package = "com.thworld.grpc.entity.v1";
+
+// Proto message for StaffContract entity
+message StaffContract {
+  UUID id = 1;
+  OptionalUUID staff_id = 2;
+  string contract_number = 3;
+  ContractType contract_type = 4;
+  OptionalLocalDate effective_from = 5;
+  OptionalLocalDate effective_to = 6;
+  OptionalBigDecimal max_hours_per_week = 7;
+  OptionalBigDecimal min_hours_per_week = 8;
+  ContractStatus status = 9;
+  OptionalTimestamp created_at = 10;
+  OptionalString created_by = 11;
+  OptionalTimestamp modified_at = 12;
+  OptionalString modified_by = 13;
+}
+
+message OptionalStaffContract {
+    StaffContract value = 1;
+}

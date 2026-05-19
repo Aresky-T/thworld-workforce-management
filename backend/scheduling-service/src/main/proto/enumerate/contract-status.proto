@@ -1,0 +1,18 @@
+syntax = "proto3";
+
+option java_multiple_files = true;
+option java_package = "com.thworld.grpc.enumerate";
+
+enum ContractStatus {
+  CONTRACT_STATUS_UNSPECIFIED = 0;
+  CONTRACT_DRAFT = 1;
+  CONTRACT_PENDING_SIGNATURE = 2;
+  CONTRACT_ACTIVE = 3;
+  CONTRACT_SUSPENDED = 4;
+  CONTRACT_COMPLETED = 5;
+  CONTRACT_TERMINATED_EARLY = 6;
+}
+
+message OptionalContractStatus {
+  ContractStatus value = 1;
+}

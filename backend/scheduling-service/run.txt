@@ -1,0 +1,8 @@
+docker run --name thworld-scheduling-service \
+-d -p "8081:8081" \
+-e DB_HOST="172.17.0.2" \
+-e DB_PORT=5432 \
+-e SERVICE_REGISTRY_HOST="127.0.0.1" \
+-e SERVICE_REGISTRY_PORT=8761 \
+--network host \
+thworld-scheduling-service-image:v1.0.0

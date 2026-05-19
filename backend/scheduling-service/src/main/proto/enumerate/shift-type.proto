@@ -1,0 +1,17 @@
+syntax = "proto3";
+
+option java_multiple_files = true;
+option java_package = "com.thworld.grpc.enumerate";
+
+enum ShiftType {
+  SHIFT_TYPE_UNSPECIFIED = 0;
+  MORNING = 1;
+  AFTERNOON = 2;
+  EVENING = 3;
+  NIGHT = 4;
+  FLEXIBLE = 5;
+}
+
+message OptionalShiftType {
+  ShiftType value = 1;
+}
