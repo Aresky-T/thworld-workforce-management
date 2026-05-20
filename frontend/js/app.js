@@ -3627,6 +3627,89 @@ function showToast(message, type = 'info') {
     }, 3000);
 }
 
+/**
+ * Hiển thị popup xác nhận tùy chỉnh chuẩn style thay thế cho window.confirm
+ * @param {string} message Thông báo hiển thị
+ * @param {object} options Các tùy chọn: title, confirmText, cancelText, type ('danger', 'warning', 'info')
+ * @returns {Promise<boolean>} Trả về true nếu người dùng chọn Xác nhận, ngược lại trả về false
+ */
+function showConfirmPopup(message, options = {}) {
+    return new Promise((resolve) => {
+        const title = options.title || 'Xác nhận hành động';
+        const confirmText = options.confirmText || 'Xác nhận';
+        const cancelText = options.cancelText || 'Hủy';
+        const type = options.type || 'danger'; // 'danger', 'warning', 'info'
+        
+        let iconName = 'alert-triangle';
+        let iconClass = 'confirm-icon-danger';
+        let btnClass = 'btn-danger';
+        
+        if (type === 'warning') {
+            iconName = 'alert-circle';
+            iconClass = 'confirm-icon-warning';
+            btnClass = 'btn-primary'; // Using btn-primary for styling warning/edit actions
+        } else if (type === 'info' || type === 'primary') {
+            iconName = 'info';
+            iconClass = 'confirm-icon-info';
+            btnClass = 'btn-primary';
+        }
+
+        // Tạo phần tử overlay
+        const overlay = document.createElement('div');
+        overlay.className = 'modal-overlay';
+        overlay.id = 'dynamicConfirmModal';
+        overlay.style.zIndex = '11000'; // Đảm bảo đè lên mọi modal khác
+
+        overlay.innerHTML = `
+            <div class="modal-container confirm-modal-container">
+                <div class="confirm-icon-container">
+                    <span class="confirm-icon ${iconClass}">
+                        <i data-lucide="${iconName}" style="width: 32px; height: 32px;"></i>
+                    </span>
+                </div>
+                <h3 style="font-size: 1.2rem; font-weight: 700; margin-bottom: 0.5rem; color: var(--text-main);">${title}</h3>
+                <p style="color: var(--text-muted); font-size: 0.9rem; line-height: 1.5; margin-bottom: 1.5rem; word-break: break-word;">${message}</p>
+                <div style="display: flex; gap: 0.75rem; justify-content: center; width: 100%;">
+                    <button class="btn btn-secondary confirm-cancel-btn" style="flex: 1; padding: 0.6rem 1rem; border-radius: 8px; font-weight: 600; cursor: pointer;">${cancelText}</button>
+                    <button class="btn ${btnClass} confirm-ok-btn" style="flex: 1; padding: 0.6rem 1rem; border-radius: 8px; font-weight: 600; cursor: pointer;">${confirmText}</button>
+                </div>
+            </div>
+        `;
+
+        document.body.appendChild(overlay);
+        
+        // Kích hoạt icon Lucide
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+            window.lucide.createIcons();
+        }
+
+        const cancelBtn = overlay.querySelector('.confirm-cancel-btn');
+        const okBtn = overlay.querySelector('.confirm-ok-btn');
+
+        const handleResolve = (result) => {
+            overlay.classList.remove('show');
+            setTimeout(() => {
+                overlay.remove();
+            }, 300);
+            resolve(result);
+        };
+
+        cancelBtn.addEventListener('click', () => handleResolve(false));
+        okBtn.addEventListener('click', () => handleResolve(true));
+        
+        // Đóng khi click ra ngoài vùng container
+        overlay.addEventListener('click', (e) => {
+            if (e.target === overlay) {
+                handleResolve(false);
+            }
+        });
+
+        // Trigger transition hiển thị
+        setTimeout(() => overlay.classList.add('show'), 10);
+    });
+}
+
+
 async function createSkill() {
     const form = document.getElementById('skillForm');
     try {
@@ -3706,7 +3789,12 @@ async function updateRequirement(id) {
 }
 
 async function deleteRequirement(id) {
-    if (!confirm('Are you sure you want to delete this requirement?')) return;
+    if (!await showConfirmPopup('Bạn có chắc chắn muốn xóa yêu cầu phân công này không?', {
+        title: 'Xác nhận xóa yêu cầu',
+        confirmText: 'Xóa',
+        cancelText: 'Hủy',
+        type: 'danger'
+    })) return;
 
     try {
         const res = await fetch(`${SCHEDULE_API_BASE.replace('/schedules', '')}/schedule-requirements/${id}`, {
@@ -4184,7 +4272,12 @@ async function updatePosition(id) {
 }
 
 async function deletePosition(id) {
-    if (!confirm('Are you sure you want to delete this position?')) return;
+    if (!await showConfirmPopup('Bạn có chắc chắn muốn xóa vị trí công việc này không?', {
+        title: 'Xác nhận xóa vị trí',
+        confirmText: 'Xóa',
+        cancelText: 'Hủy',
+        type: 'danger'
+    })) return;
     try {
         const res = await deletePositionApi(id);
         if (res.ok) {
@@ -4240,7 +4333,12 @@ async function updateSkill(id) {
 }
 
 async function deleteSkill(id) {
-    if (!confirm('Are you sure you want to delete this skill?')) return;
+    if (!await showConfirmPopup('Bạn có chắc chắn muốn xóa kỹ năng này không?', {
+        title: 'Xác nhận xóa kỹ năng',
+        confirmText: 'Xóa',
+        cancelText: 'Hủy',
+        type: 'danger'
+    })) return;
     try {
         const res = await deleteSkillApi(id);
         if (res.ok) {
@@ -4353,7 +4451,12 @@ async function updateZone(id) {
 }
 
 async function deleteZone(id) {
-    if (!confirm('Are you sure you want to delete this zone?')) return;
+    if (!await showConfirmPopup('Bạn có chắc chắn muốn xóa khu vực này không?', {
+        title: 'Xác nhận xóa khu vực',
+        confirmText: 'Xóa',
+        cancelText: 'Hủy',
+        type: 'danger'
+    })) return;
     try {
         const res = await deleteZoneApi(id);
         if (res.ok) {
@@ -4477,7 +4580,12 @@ async function updateShift(id) {
 }
 
 async function deleteShift(id) {
-    if (!confirm('Are you sure you want to delete this shift?')) return;
+    if (!await showConfirmPopup('Bạn có chắc chắn muốn xóa ca làm việc này không?', {
+        title: 'Xác nhận xóa ca làm',
+        confirmText: 'Xóa',
+        cancelText: 'Hủy',
+        type: 'danger'
+    })) return;
     try {
         const res = await deleteShiftApi(id);
         if (res.ok) {
@@ -4600,7 +4708,12 @@ async function updateStaff(id) {
 }
 
 async function deleteStaff(id) {
-    if (!confirm('Are you sure you want to delete this staff?')) return;
+    if (!await showConfirmPopup('Bạn có chắc chắn muốn xóa nhân viên này không?', {
+        title: 'Xác nhận xóa nhân viên',
+        confirmText: 'Xóa',
+        cancelText: 'Hủy',
+        type: 'danger'
+    })) return;
     try {
         const res = await deleteStaffApi(id);
         if (res.ok) {
@@ -4768,7 +4881,12 @@ async function updateContract(id) {
 }
 
 async function deleteContract(id) {
-    if (!confirm('Delete this contract?')) return;
+    if (!await showConfirmPopup('Bạn có chắc chắn muốn xóa hợp đồng này không?', {
+        title: 'Xác nhận xóa hợp đồng',
+        confirmText: 'Xóa',
+        cancelText: 'Hủy',
+        type: 'danger'
+    })) return;
     try {
         const res = await deleteContractApi(id);
         if (res.ok) {
