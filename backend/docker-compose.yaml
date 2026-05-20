@@ -132,4 +132,8 @@ networks:
 
 volumes:
   thworld-db-data:
+    name: thworld-db-data
+    driver: local
   thworld-pgadmin-data:
+    name: thworld-pgadmin-data
+    driver: local

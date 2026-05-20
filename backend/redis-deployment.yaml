@@ -65,6 +65,8 @@ networks:
 
 volumes:
   thworld-redis-server-data:
+    name: thworld-redis-server-data
     driver: local
   thworld-redis-server-logs:
+    name: thworld-redis-server-logs
     driver: local
