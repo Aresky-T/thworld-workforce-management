@@ -149,3 +149,37 @@ export function deleteScheduleRequirementApi(requirementId) {
         headers: getHeaders()
     });
 }
+
+export function createLeaveRequestApi(payload) {
+    const base = SCHEDULE_API_BASE.replace('/schedules', '');
+    return fetch(`${base}/staff-requests/leave`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify(payload)
+    });
+}
+
+export function deleteLeaveRequestApi(requestId) {
+    const base = SCHEDULE_API_BASE.replace('/schedules', '');
+    return fetch(`${base}/staff-requests/leave/${requestId}`, {
+        method: 'DELETE',
+        headers: getHeaders()
+    });
+}
+
+export function createDesiredShiftRequestApi(payload) {
+    const base = SCHEDULE_API_BASE.replace('/schedules', '');
+    return fetch(`${base}/staff-requests/desired-shift`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify(payload)
+    });
+}
+
+export function deleteDesiredShiftRequestApi(requestId) {
+    const base = SCHEDULE_API_BASE.replace('/schedules', '');
+    return fetch(`${base}/staff-requests/desired-shift/${requestId}`, {
+        method: 'DELETE',
+        headers: getHeaders()
+    });
+}
