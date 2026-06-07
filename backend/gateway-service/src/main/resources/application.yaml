@@ -14,12 +14,13 @@ spring:
           enabled: true
 eureka:
   server:
-    host: ${DISCOVERY_SERVER_HOST:localhost}
+    host: ${SERVICE_REGISTRY_HOST:localhost}
+    port: ${SERVICE_REGISTRY_PORT:8761}
   instance:
     hostname: localhost
   client:
     service-url:
-      defaultZone: http://${eureka.server.host}:8761/eureka
+      defaultZone: http://${eureka.server.host}:${eureka.server.port}/eureka
 auth:
   jwt:
     header: Authorization

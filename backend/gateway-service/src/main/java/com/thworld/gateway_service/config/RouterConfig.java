@@ -32,11 +32,14 @@ public class RouterConfig {
             "/api/v1/staffs/**",
             "/api/v1/staff-skills/**",
             "/api/v1/staff-contracts/**",
+            "/api/v1/notification-templates/**",
+            "/api/v1/notifications/**",
+            "/api/v1/sse/**",
     };
     private final String[] schedulePaths = {
             "/api/v1/schedules/**",
             "/api/v1/schedule-requirements/**",
-            "/api/v1/staff-requests",
+            "/api/v1/staff-requests/**",
     };
 
     @Bean
