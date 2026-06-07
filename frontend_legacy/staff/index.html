@@ -1,0 +1,1392 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cổng thông tin nhân viên - TH WORLD WFM</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="../css/app.css">
+    <link rel="stylesheet" href="../css/layout.css">
+    <link rel="stylesheet" href="../css/schedule.css">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* Custom Styles for Staff Portal to make it look premium */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .stat-card {
+            background: var(--surface);
+            backdrop-filter: blur(16px);
+            border: 1px solid var(--surface-border);
+            border-radius: 16px;
+            padding: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 1.25rem;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+
+        .stat-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            border-color: rgba(79, 70, 229, 0.3);
+        }
+
+        .stat-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+        }
+
+        .stat-icon.primary {
+            background: rgba(79, 70, 229, 0.1);
+            color: var(--primary);
+        }
+
+        .stat-icon.success {
+            background: rgba(16, 185, 129, 0.1);
+            color: var(--success);
+        }
+
+        .stat-icon.warning {
+            background: rgba(245, 158, 11, 0.1);
+            color: #FBBF24;
+        }
+
+        .stat-icon.danger {
+            background: rgba(239, 68, 68, 0.1);
+            color: var(--danger);
+        }
+
+        .stat-details {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .stat-value {
+            font-size: 1.75rem;
+            font-weight: 700;
+            color: var(--text-main);
+            line-height: 1.2;
+        }
+
+        .stat-label {
+            font-size: 0.875rem;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        /* Weekly Planner Styles */
+        .planner-container {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 1rem;
+            margin-top: 1.5rem;
+        }
+
+        @media (max-width: 1024px) {
+            .planner-container {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .planner-day-col {
+            background: var(--surface);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--surface-border);
+            border-radius: 16px;
+            padding: 1rem;
+            min-height: 250px;
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        .planner-day-header {
+            text-align: center;
+            padding-bottom: 0.5rem;
+            border-bottom: 1px solid var(--surface-border);
+        }
+
+        .planner-day-name {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+            font-weight: 700;
+        }
+
+        .planner-day-date {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .planner-day-col.today {
+            border-color: rgba(79, 70, 229, 0.5);
+            background: rgba(79, 70, 229, 0.03);
+            box-shadow: 0 0 12px rgba(79, 70, 229, 0.15);
+        }
+
+        .planner-day-col.today .planner-day-date {
+            color: var(--primary);
+        }
+
+        .planner-shift-card {
+            border-radius: 12px;
+            padding: 0.75rem;
+            border: 1px solid transparent;
+            font-size: 0.85rem;
+            transition: transform 0.2s;
+        }
+
+        .planner-shift-card:hover {
+            transform: scale(1.02);
+        }
+
+        .planner-shift-title {
+            font-weight: 700;
+            margin-bottom: 0.25rem;
+        }
+
+        .planner-shift-time {
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+            color: var(--text-main);
+            font-weight: 500;
+            margin-bottom: 0.25rem;
+        }
+
+        .planner-shift-zone {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+        }
+
+        .planner-no-shift {
+            margin: auto;
+            text-align: center;
+            color: var(--text-muted);
+            font-size: 0.8rem;
+            font-style: italic;
+            padding: 2rem 0;
+        }
+
+        /* Profile details list */
+        .profile-info-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 1.5rem;
+        }
+
+        .profile-section {
+            background: var(--surface);
+            backdrop-filter: blur(16px);
+            border: 1px solid var(--surface-border);
+            border-radius: 16px;
+            padding: 1.5rem;
+        }
+
+        .profile-title {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--primary);
+            margin-bottom: 1.25rem;
+            border-bottom: 1px solid var(--surface-border);
+            padding-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .profile-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 0.75rem 0;
+            border-bottom: 1px dashed var(--surface-border);
+            font-size: 0.9rem;
+        }
+
+        .profile-row:last-child {
+            border-bottom: none;
+        }
+
+        .profile-label {
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        .profile-value {
+            color: var(--text-main);
+            font-weight: 600;
+            text-align: right;
+        }
+
+        /* Month Planner Styles */
+        .month-planner-container {
+            margin-top: 1.5rem;
+            background: var(--surface);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--surface-border);
+            border-radius: 16px;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0;
+        }
+
+        .month-planner-header {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            border-bottom: 1px solid var(--surface-border);
+        }
+
+        .month-header-cell {
+            text-align: center;
+            padding: 0.75rem 0.5rem;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+            font-weight: 700;
+        }
+
+        .month-planner-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 1px;
+            background: var(--surface-border);
+            border: 1px solid var(--surface-border);
+            border-radius: 0 0 12px 12px;
+            overflow: hidden;
+        }
+
+        .month-day-cell {
+            background: var(--surface);
+            min-height: 120px;
+            padding: 0.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
+            transition: all 0.2s;
+            position: relative;
+        }
+
+        .month-day-cell:hover {
+            background: rgba(79, 70, 229, 0.02);
+        }
+
+        .month-day-cell.today {
+            background: rgba(79, 70, 229, 0.05);
+        }
+
+        .month-day-cell.today::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: var(--primary);
+        }
+
+        .month-day-cell.other-month {
+            opacity: 0.45;
+            background: rgba(0, 0, 0, 0.02);
+        }
+
+        .month-day-number {
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: var(--text-main);
+            align-self: flex-start;
+        }
+
+        .month-day-cell.today .month-day-number {
+            color: var(--primary);
+        }
+
+        .month-shift-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
+            flex-grow: 1;
+        }
+
+        .month-shift-card {
+            border-radius: 8px;
+            padding: 0.4rem 0.5rem;
+            border: 1px solid var(--surface-border);
+            border-left: 3px solid;
+            font-size: 0.75rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.2rem;
+            transition: transform 0.2s, box-shadow 0.2s;
+            background: var(--surface);
+        }
+
+        .month-shift-card:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+        }
+
+        .month-shift-title {
+            font-weight: 700;
+            font-size: 0.75rem;
+            word-break: break-word;
+        }
+
+        .month-shift-time {
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+            color: var(--text-main);
+            font-weight: 500;
+            font-size: 0.7rem;
+        }
+
+        .month-shift-zone {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+            word-break: break-word;
+        }
+
+        .month-no-shift {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            font-style: italic;
+            margin: auto;
+            text-align: center;
+        }
+
+        /* Segmented Radio Control Custom Styles for Staff Portal */
+        .segmented-control {
+            display: flex;
+            background: #f1f5f9;
+            padding: 4px;
+            border-radius: 10px;
+            border: 1px solid #e2e8f0;
+        }
+
+        .segmented-control .segment-item {
+            cursor: pointer;
+            position: relative;
+            margin-bottom: 0;
+        }
+
+        .segmented-control .segment-item input[type="radio"] {
+            position: absolute;
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .segmented-control .segment-label {
+            display: inline-block;
+            padding: 6px 16px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            border-radius: 8px;
+            transition: all 0.2s ease-in-out;
+            color: #475569;
+        }
+
+        /* Dark theme compatibility for segmented control */
+        .dark-theme .segmented-control {
+            background: #1e293b;
+            border-color: #334155;
+        }
+
+        .dark-theme .segmented-control .segment-label {
+            color: #94a3b8;
+        }
+
+        .dark-theme .segmented-control .segment-item input[type="radio"]:checked+.segment-label {
+            background: #0f172a !important;
+            color: #38bdf8 !important;
+        }
+
+        /* Responsive Month Planner Styles for Tablet & Smartphone */
+        .month-planner-scrollable {
+            width: 100%;
+        }
+
+        .month-planner-scrollable::-webkit-scrollbar {
+            height: 6px;
+        }
+
+        .month-planner-scrollable::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.05);
+            border-radius: 3px;
+        }
+
+        .month-planner-scrollable::-webkit-scrollbar-thumb {
+            background: rgba(79, 70, 229, 0.3);
+            border-radius: 3px;
+        }
+
+        .month-planner-scrollable::-webkit-scrollbar-thumb:hover {
+            background: rgba(79, 70, 229, 0.5);
+        }
+
+        .dark-theme .month-planner-scrollable::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.03);
+        }
+
+        .dark-theme .month-planner-scrollable::-webkit-scrollbar-thumb {
+            background: rgba(56, 189, 248, 0.3);
+        }
+
+        .dark-theme .month-planner-scrollable::-webkit-scrollbar-thumb:hover {
+            background: rgba(56, 189, 248, 0.5);
+        }
+
+        @media (max-width: 1024px) {
+            .month-day-cell {
+                min-height: 100px;
+                padding: 0.35rem;
+            }
+
+            .month-shift-card {
+                padding: 0.3rem 0.4rem;
+                font-size: 0.7rem;
+            }
+
+            .month-shift-title {
+                font-size: 0.7rem;
+            }
+
+            .month-shift-time,
+            .month-shift-zone {
+                font-size: 0.65rem;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .month-planner-container {
+                padding: 0.75rem;
+            }
+
+            .month-planner-scrollable {
+                overflow-x: auto;
+                -webkit-overflow-scrolling: touch;
+            }
+
+            .month-planner-header,
+            .month-planner-grid {
+                min-width: 750px;
+            }
+
+            .month-header-cell {
+                padding: 0.5rem 0.25rem;
+                font-size: 0.75rem;
+            }
+        }
+    </style>
+</head>
+
+<body class="light-theme">
+    <!-- Toast Notification Container -->
+    <div id="toastContainer" class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 12000;"></div>
+
+    <!-- Login Overlay -->
+    <div id="loginOverlay" class="admin-login-overlay">
+        <div class="admin-login-card">
+            <h2>TH WORLD - Đăng nhập Nhân viên</h2>
+            <form id="loginForm">
+                <div class="form-group mb-3">
+                    <label for="loginUsername">Mã nhân viên / Tên đăng nhập</label>
+                    <input type="text" id="loginUsername" required placeholder="Nhập mã nhân viên">
+                </div>
+                <div class="form-group mb-3">
+                    <label for="loginPassword">Mật khẩu</label>
+                    <input type="password" id="loginPassword" required placeholder="Nhập mật khẩu">
+                </div>
+                <button type="submit" class="btn btn-primary w-100">Đăng nhập</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- App Container -->
+    <div id="appContainer" class="app-container hidden">
+        <!-- Sidebar -->
+        <aside class="sidebar glass-panel">
+            <div class="sidebar-logo">
+                <h1>TH WORLD WFM</h1>
+            </div>
+            <nav class="sidebar-nav">
+                <button class="tab-btn active" data-tab="dashboardTab">
+                    <i data-lucide="layout-dashboard" class="icon-sm"></i>
+                    <span>Bảng điều khiển</span>
+                </button>
+                <button class="tab-btn" data-tab="scheduleTab">
+                    <i data-lucide="calendar" class="icon-sm"></i>
+                    <span>Lịch của tôi</span>
+                </button>
+                <button class="tab-btn" data-tab="leaveTab">
+                    <i data-lucide="calendar-off" class="icon-sm"></i>
+                    <span>Yêu cầu nghỉ phép</span>
+                </button>
+                <button class="tab-btn" data-tab="desiredTab">
+                    <i data-lucide="heart" class="icon-sm"></i>
+                    <span>Đăng ký ca</span>
+                </button>
+                <button class="tab-btn" data-tab="shiftSwapTab">
+                    <i data-lucide="git-pull-request" class="icon-sm"></i>
+                    <span>Đổi/Nhường ca</span>
+                </button>
+                <button class="tab-btn" data-tab="profileTab">
+                    <i data-lucide="user" class="icon-sm"></i>
+                    <span>Hồ sơ</span>
+                </button>
+            </nav>
+            <div class="sidebar-footer">
+                <button id="logoutBtn" class="logout-btn">
+                    <i data-lucide="log-out" class="icon-sm"></i>
+                    <span>Đăng xuất</span>
+                </button>
+            </div>
+        </aside>
+
+        <!-- Navbar -->
+        <header class="navbar glass-panel">
+            <div class="header-content">
+                <h1 id="paneTitle">Bảng điều khiển</h1>
+            </div>
+            <div class="user-profile-header">
+                <div class="user-info">
+                    <span id="displayUsername" class="username">Đang tải...</span>
+                    <div>
+                        <span id="displayBranch" class="branch-name">Chi nhánh</span>
+                        <!-- <span style="color: rgba(79, 70, 229, 0.4); margin: 0 4px;">|</span> -->
+                        <!-- <span id="branchCodeDisplay" class="branch-code">Mã</span> -->
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <div class="main-layout">
+            <main class="main-content">
+                <!-- Dashboard Tab -->
+                <div id="dashboardTab" class="tab-pane active">
+                    <div class="dashboard-grid">
+                        <div class="stat-card">
+                            <div class="stat-icon primary">
+                                <i data-lucide="clock"></i>
+                            </div>
+                            <div class="stat-details">
+                                <span class="stat-value" id="dashTotalHours">0 giờ</span>
+                                <span class="stat-label">Số giờ làm việc (Tuần này)</span>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-icon success">
+                                <i data-lucide="calendar-check"></i>
+                            </div>
+                            <div class="stat-details">
+                                <span class="stat-value" id="dashShiftsCount">0</span>
+                                <span class="stat-label">Số ca làm việc (Tuần này)</span>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-icon warning">
+                                <i data-lucide="calendar-x"></i>
+                            </div>
+                            <div class="stat-details">
+                                <span class="stat-value" id="dashLeaveRequests">0</span>
+                                <span class="stat-label">Yêu cầu nghỉ phép (Chờ duyệt / Đã duyệt)</span>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-icon danger">
+                                <i data-lucide="heart-handshake"></i>
+                            </div>
+                            <div class="stat-details">
+                                <span class="stat-value" id="dashDesiredShifts">0</span>
+                                <span class="stat-label">Ca mong muốn đã đăng ký</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-lg-7 col-md-12 mb-4">
+                            <div class="glass-panel" style="padding: 1.5rem; height: 100%;">
+                                <h3 class="mb-3 d-flex align-items-center gap-2"
+                                    style="font-size: 1.1rem; font-weight: 700;">
+                                    <i data-lucide="sparkles" style="color: var(--primary);"></i> Ca làm việc tuần tới
+                                    <span id="nextWeekShiftsDates"
+                                        style="font-size: 0.95rem; font-weight: normal; color: var(--text-muted); margin-left: 8px;"></span>
+                                </h3>
+                                <div class="table-container" style="max-height: 300px; overflow-y: auto;">
+                                    <table class="data-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Ngày</th>
+                                                <th>Ca làm việc</th>
+                                                <th>Thời gian</th>
+                                                <th>Khu vực</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="upcomingShiftsBody">
+                                            <tr>
+                                                <td colspan="4" class="empty-state">Không tìm thấy ca làm việc nào trong
+                                                    tuần này.</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-5 col-md-12 mb-4">
+                            <div class="glass-panel" style="padding: 1.5rem; height: 100%;">
+                                <h3 class="mb-3 d-flex align-items-center gap-2"
+                                    style="font-size: 1.1rem; font-weight: 700;">
+                                    <i data-lucide="bell" style="color: #FBBF24;"></i> Tóm tắt trạng thái yêu cầu
+                                </h3>
+                                <div class="d-flex flex-column gap-3" id="requestsSummaryBody">
+                                    <div class="p-3 rounded-3"
+                                        style="background: rgba(255, 255, 255, 0.05); border: 1px solid var(--surface-border);">
+                                        <div class="d-flex justify-content-between mb-2">
+                                            <span class="fw-bold">Yêu cầu nghỉ phép</span>
+                                            <span id="leaveSummaryText" class="badge bg-secondary">0 tổng số</span>
+                                        </div>
+                                        <div class="progress" style="height: 6px;">
+                                            <div id="leaveApprovedBar" class="progress-bar bg-success"
+                                                role="progressbar" style="width: 0%"></div>
+                                            <div id="leavePendingBar" class="progress-bar bg-warning" role="progressbar"
+                                                style="width: 0%"></div>
+                                        </div>
+                                        <div class="d-flex justify-content-between mt-2"
+                                            style="font-size: 0.75rem; color: var(--text-muted);">
+                                            <span id="leaveApprovedCount">0 Đã duyệt</span>
+                                            <span id="leavePendingCount">0 Chờ duyệt</span>
+                                        </div>
+                                    </div>
+
+                                    <div class="p-3 rounded-3"
+                                        style="background: rgba(255, 255, 255, 0.05); border: 1px solid var(--surface-border);">
+                                        <div class="d-flex justify-content-between mb-2">
+                                            <span class="fw-bold">Yêu cầu ca mong muốn</span>
+                                            <span id="desiredSummaryText" class="badge bg-secondary">0 tổng số</span>
+                                        </div>
+                                        <div class="progress" style="height: 6px;">
+                                            <div id="desiredApprovedBar" class="progress-bar bg-success"
+                                                role="progressbar" style="width: 0%"></div>
+                                            <div id="desiredPendingBar" class="progress-bar bg-warning"
+                                                role="progressbar" style="width: 0%"></div>
+                                        </div>
+                                        <div class="d-flex justify-content-between mt-2"
+                                            style="font-size: 0.75rem; color: var(--text-muted);">
+                                            <span id="desiredApprovedCount">0 Đã duyệt</span>
+                                            <span id="desiredPendingCount">0 Chờ duyệt</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- My Schedule Tab -->
+                <div id="scheduleTab" class="tab-pane">
+                    <div class="schedule-action-bar glass-panel mb-3">
+                        <div class="action-bar-left">
+                            <div class="view-selector-wrapper d-flex align-items-center gap-3">
+                                <span class="fw-bold"
+                                    style="color: var(--primary); letter-spacing: 0.05em; text-transform: uppercase; font-size: 0.9rem;">
+                                    Chế độ xem:
+                                </span>
+                                <div class="segmented-control">
+                                    <label class="segment-item">
+                                        <input type="radio" name="scheduleViewMode" value="week" checked>
+                                        <span class="segment-label">Tuần</span>
+                                    </label>
+                                    <label class="segment-item">
+                                        <input type="radio" name="scheduleViewMode" value="month">
+                                        <span class="segment-label">Tháng</span>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="action-bar-center">
+                            <div class="week-navigator">
+                                <button id="weekPrevBtn" class="btn btn-outline btn-icon">
+                                    <i data-lucide="chevron-left" class="icon-sm"></i>
+                                </button>
+                                <span id="weekDisplay" class="week-display">Đang kiểm tra ngày...</span>
+                                <button id="weekNextBtn" class="btn btn-outline btn-icon">
+                                    <i data-lucide="chevron-right" class="icon-sm"></i>
+                                </button>
+                            </div>
+                            <button id="thisWeekBtn" class="btn btn-outline btn-sm">Tuần này</button>
+                        </div>
+                        <div class="action-bar-right">
+                            <span class="badge badge-secondary p-2" id="weekTotalHoursText">0 Giờ làm việc đã xếp</span>
+                            <span class="badge badge-secondary p-2" id="monthTotalHoursText" style="display: none;">0
+                                Giờ làm việc đã xếp</span>
+                        </div>
+                    </div>
+
+                    <!-- Personal Week Planner Layout -->
+                    <div class="planner-container" id="weekPlannerContainer">
+                        <!-- Daily Columns will be dynamically injected here -->
+                    </div>
+
+                    <!-- Personal Month Planner Layout -->
+                    <div class="month-planner-container" id="monthPlannerContainer" style="display: none;">
+                        <div class="month-planner-scrollable">
+                            <div class="month-planner-header">
+                                <div class="month-header-cell">Thứ Hai</div>
+                                <div class="month-header-cell">Thứ Ba</div>
+                                <div class="month-header-cell">Thứ Tư</div>
+                                <div class="month-header-cell">Thứ Năm</div>
+                                <div class="month-header-cell">Thứ Sáu</div>
+                                <div class="month-header-cell">Thứ Bảy</div>
+                                <div class="month-header-cell">Chủ Nhật</div>
+                            </div>
+                            <div class="month-planner-grid" id="monthPlannerGrid">
+                                <!-- Monthly days will be dynamically injected here -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Leave Requests Tab -->
+                <div id="leaveTab" class="tab-pane">
+                    <div class="glass-panel mb-3 d-flex justify-content-between align-items-center"
+                        style="padding: 1rem 1.5rem;">
+                        <h3 style="font-size: 1rem; font-weight: 700; margin: 0;">Yêu cầu Nghỉ phép & Nghỉ giờ</h3>
+                        <button id="openLeaveModalBtn" class="btn btn-primary btn-sm">
+                            <i data-lucide="plus" class="icon-sm"></i> Yêu cầu mới
+                        </button>
+                    </div>
+
+                    <!-- Leave Requests Search Panel -->
+                    <div class="glass-panel search-panel mb-3">
+                        <div class="search-grid">
+                            <div class="form-group">
+                                <label for="filterLeaveType">Loại nghỉ phép</label>
+                                <select id="filterLeaveType" class="form-control">
+                                    <option value="">Tất cả loại</option>
+                                    <option value="ANNUAL_LEAVE">Phép năm (Annual Leave)</option>
+                                    <option value="SICK_LEAVE">Nghỉ ốm (Sick Leave)</option>
+                                    <option value="PERSONAL">Việc riêng (Personal Leave)</option>
+                                    <option value="UNPAID">Nghỉ không lương (Unpaid Leave)</option>
+                                    <option value="MATERNITY">Nghỉ thai sản (Maternity Leave)</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="filterLeaveKind">Phạm vi nghỉ</label>
+                                <select id="filterLeaveKind" class="form-control">
+                                    <option value="">Tất cả phạm vi</option>
+                                    <option value="DAILY">Theo ngày (Daily Leave)</option>
+                                    <option value="SHIFT">Theo ca (Shift Leave)</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="filterLeaveStart">Từ ngày</label>
+                                <input type="date" id="filterLeaveStart" class="form-control">
+                            </div>
+                            <div class="form-group">
+                                <label for="filterLeaveEnd">Đến ngày</label>
+                                <input type="date" id="filterLeaveEnd" class="form-control">
+                            </div>
+                            <div class="form-group flex-end">
+                                <button id="leaveSearchBtn" class="btn btn-primary w-100">Tìm kiếm</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="glass-panel">
+                        <div class="table-container">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Hình thức nghỉ</th>
+                                        <th>Loại nghỉ phép</th>
+                                        <th>Ngày bắt đầu</th>
+                                        <th>Ngày kết thúc</th>
+                                        <th>Ngày làm việc</th>
+                                        <th>Thông tin ca</th>
+                                        <th>Lý do</th>
+                                        <th>Trạng thái</th>
+                                        <th>Thao tác</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="leaveRequestsTableBody">
+                                    <tr>
+                                        <td colspan="9" class="empty-state">Không tìm thấy yêu cầu nghỉ phép nào.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div id="leavePagination" class="pagination-bar mt-3"></div>
+                    </div>
+                </div>
+
+                <!-- Desired Shifts Tab -->
+                <div id="desiredTab" class="tab-pane">
+                    <div class="glass-panel mb-3 d-flex justify-content-between align-items-center"
+                        style="padding: 1rem 1.5rem;">
+                        <h3 style="font-size: 1rem; font-weight: 700; margin: 0;">Đăng ký ca làm việc mong muốn</h3>
+                        <button id="openDesiredModalBtn" class="btn btn-primary btn-sm">
+                            <i data-lucide="plus" class="icon-sm"></i> Đăng ký ca
+                        </button>
+                    </div>
+
+                    <!-- Desired Shifts Search Panel -->
+                    <div class="glass-panel search-panel mb-3">
+                        <div class="search-grid">
+                            <div class="form-group">
+                                <label for="filterDesiredShiftCode">Ca mong muốn</label>
+                                <select id="filterDesiredShiftCode" class="form-control">
+                                    <option value="">Tất cả ca</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="filterDesiredWorkDateFrom">Ngày làm việc từ</label>
+                                <input type="date" id="filterDesiredWorkDateFrom" class="form-control">
+                            </div>
+                            <div class="form-group">
+                                <label for="filterDesiredWorkDateTo">Ngày làm việc đến</label>
+                                <input type="date" id="filterDesiredWorkDateTo" class="form-control">
+                            </div>
+                            <div class="form-group">
+                                <label for="filterDesiredStatus">Trạng thái</label>
+                                <select id="filterDesiredStatus" class="form-control">
+                                    <option value="">Tất cả trạng thái</option>
+                                    <option value="PENDING">Chờ duyệt (Pending)</option>
+                                    <option value="APPROVED">Đã duyệt (Approved)</option>
+                                    <option value="REJECTED">Từ chối (Rejected)</option>
+                                </select>
+                            </div>
+                            <div class="form-group flex-end">
+                                <button id="desiredSearchBtn" class="btn btn-primary w-100">Tìm kiếm</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="glass-panel">
+                        <div class="table-container">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Ca mong muốn</th>
+                                        <th>Ngày làm việc</th>
+                                        <th>Lý do</th>
+                                        <th>Trạng thái</th>
+                                        <th>Thao tác</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="desiredShiftsTableBody">
+                                    <tr>
+                                        <td colspan="5" class="empty-state">Chưa đăng ký ca làm việc mong muốn nào.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div id="desiredPagination" class="pagination-bar mt-3"></div>
+                    </div>
+                </div>
+
+                <!-- Shift Swap Tab -->
+                <div id="shiftSwapTab" class="tab-pane">
+                    <div class="glass-panel mb-3 d-flex justify-content-between align-items-center"
+                        style="padding: 1rem 1.5rem;">
+                        <h3 style="font-size: 1rem; font-weight: 700; margin: 0;">Yêu cầu Đổi ca & Nhường ca</h3>
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="week-navigator">
+                                <button id="swapWeekPrevBtn" class="btn btn-outline btn-icon">
+                                    <i data-lucide="chevron-left" class="icon-sm"></i>
+                                </button>
+                                <span id="swapWeekDisplay" class="week-display">Đang kiểm tra ngày...</span>
+                                <button id="swapWeekNextBtn" class="btn btn-outline btn-icon">
+                                    <i data-lucide="chevron-right" class="icon-sm"></i>
+                                </button>
+                            </div>
+                            <button id="swapThisWeekBtn" class="btn btn-outline btn-sm">Tuần này</button>
+                        </div>
+                        <button id="openShiftSwapModalBtn" class="btn btn-primary btn-sm">
+                            <i data-lucide="plus" class="icon-sm"></i> Tạo yêu cầu
+                        </button>
+                    </div>
+
+                    <!-- Available Swap/Give Requests (Others in Branch) -->
+                    <div class="glass-panel mb-4">
+                        <h4 class="mb-3 d-flex align-items-center gap-2"
+                            style="font-size: 0.95rem; font-weight: 700; color: var(--primary);">
+                            <i data-lucide="users" class="icon-sm"></i> Cơ hội nhận ca (Available Requests)
+                        </h4>
+                        <div class="table-container">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Người yêu cầu</th>
+                                        <th>Loại yêu cầu</th>
+                                        <th>Ca muốn đổi/nhường (đi)</th>
+                                        <th>Ca muốn nhận (về)</th>
+                                        <th>Lý do</th>
+                                        <th>Thời hạn xử lý</th>
+                                        <th>Thao tác</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="availableShiftSwapsTableBody">
+                                    <tr>
+                                        <td colspan="7" class="empty-state">Không có yêu cầu đổi/nhường ca nào khả dụng
+                                            ở chi nhánh của bạn.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div id="availableShiftSwapPagination" class="pagination-bar mt-3"></div>
+                    </div>
+
+                    <!-- Accepted Requests (Ca đã nhận) -->
+                    <div class="glass-panel mb-4">
+                        <h4 class="mb-3 d-flex align-items-center gap-2"
+                            style="font-size: 0.95rem; font-weight: 700; color: var(--primary);">
+                            <i data-lucide="check-square" class="icon-sm"></i> Ca đã nhận (Accepted Requests)
+                        </h4>
+                        <div class="table-container">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Người yêu cầu</th>
+                                        <th>Loại yêu cầu</th>
+                                        <th>Ca muốn đổi/nhường (đi)</th>
+                                        <th>Ca muốn nhận (về)</th>
+                                        <th>Thời hạn xử lý</th>
+                                        <th>Trạng thái</th>
+                                        <th>Quản lý duyệt</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="acceptedShiftSwapsTableBody">
+                                    <tr>
+                                        <td colspan="7" class="empty-state">Không có ca làm việc nào đã nhận.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div id="acceptedShiftSwapPagination" class="pagination-bar mt-3"></div>
+                    </div>
+
+                    <!-- My Shift Swap Requests -->
+                    <div class="glass-panel">
+                        <h4 class="mb-3 d-flex align-items-center gap-2"
+                            style="font-size: 0.95rem; font-weight: 700; color: var(--primary);">
+                            <i data-lucide="user" class="icon-sm"></i> Yêu cầu của tôi (My Requests)
+                        </h4>
+                        <div class="table-container">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Loại yêu cầu</th>
+                                        <th>Ca muốn đổi/nhường (đi)</th>
+                                        <th>Ca muốn nhận (về)</th>
+                                        <th>Thời hạn xử lý</th>
+                                        <th>Trạng thái</th>
+                                        <th>Nhân viên nhận ca</th>
+                                        <th>Quản lý duyệt</th>
+                                        <th>Thao tác</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="myShiftSwapsTableBody">
+                                    <tr>
+                                        <td colspan="8" class="empty-state">Bạn chưa tạo bất kỳ yêu cầu đổi/nhường ca
+                                            nào.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div id="shiftSwapPagination" class="pagination-bar mt-3"></div>
+                    </div>
+                </div>
+
+                <!-- Profile Tab -->
+                <div id="profileTab" class="tab-pane">
+                    <div class="profile-info-grid">
+                        <div class="profile-section">
+                            <h3 class="profile-title">
+                                <i data-lucide="user"></i> Thông tin Cá nhân
+                            </h3>
+                            <div class="profile-row">
+                                <span class="profile-label">Họ và tên</span>
+                                <span class="profile-value" id="profileFullName">N/A</span>
+                            </div>
+                            <div class="profile-row">
+                                <span class="profile-label">Mã nhân viên</span>
+                                <span class="profile-value" id="profileCode">N/A</span>
+                            </div>
+                            <div class="profile-row">
+                                <span class="profile-label">Địa chỉ Email</span>
+                                <span class="profile-value" id="profileEmail">N/A</span>
+                            </div>
+                            <div class="profile-row">
+                                <span class="profile-label">Số điện thoại</span>
+                                <span class="profile-value" id="profilePhone">N/A</span>
+                            </div>
+                            <div class="profile-row">
+                                <span class="profile-label">Giới tính</span>
+                                <span class="profile-value" id="profileGender">N/A</span>
+                            </div>
+                            <div class="profile-row">
+                                <span class="profile-label">Ngày sinh</span>
+                                <span class="profile-value" id="profileBirthDate">N/A</span>
+                            </div>
+                            <div class="profile-row">
+                                <span class="profile-label">Địa chỉ thường trú</span>
+                                <span class="profile-value" id="profileAddress">N/A</span>
+                            </div>
+                        </div>
+
+                        <div class="profile-section">
+                            <h3 class="profile-title">
+                                <i data-lucide="file-text"></i> Thông tin Công việc & Hợp đồng
+                            </h3>
+                            <div class="profile-row">
+                                <span class="profile-label">Vị trí công việc hiện tại</span>
+                                <span class="profile-value" id="profilePosition">N/A</span>
+                            </div>
+                            <div class="profile-row">
+                                <span class="profile-label">Chi nhánh làm việc</span>
+                                <span class="profile-value" id="profileBranch">N/A</span>
+                            </div>
+                            <div class="profile-row">
+                                <span class="profile-label">Loại hợp đồng</span>
+                                <span class="profile-value" id="contractType">N/A</span>
+                            </div>
+                            <div class="profile-row">
+                                <span class="profile-label">Số giờ làm việc tiêu chuẩn trong tuần</span>
+                                <span class="profile-value" id="contractHours">N/A</span>
+                            </div>
+                            <div class="profile-row">
+                                <span class="profile-label">Hiệu lực từ</span>
+                                <span class="profile-value" id="contractFrom">N/A</span>
+                            </div>
+                            <div class="profile-row">
+                                <span class="profile-label">Hiệu lực đến</span>
+                                <span class="profile-value" id="contractTo">N/A</span>
+                            </div>
+                            <div class="profile-row">
+                                <span class="profile-label">Trạng thái hợp đồng</span>
+                                <span class="profile-value" id="contractStatus">N/A</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- Modals -->
+
+    <!-- Create Leave Request Modal -->
+    <div id="leaveModal" class="modal-overlay">
+        <div class="modal-container" style="max-width: 500px;">
+            <div class="modal-header">
+                <h2>Đăng ký Nghỉ phép / Nghỉ ca</h2>
+                <button class="close-modal">&times;</button>
+            </div>
+            <form id="leaveForm">
+                <div class="form-group">
+                    <label for="leaveKindSelect">Phạm vi nghỉphép</label>
+                    <select id="leaveKindSelect" required class="form-control">
+                        <option value="DAILY">Theo ngày (Nghỉ cả ngày)</option>
+                        <option value="SHIFT">Theo ca (Nghỉ ca cụ thể)</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="leaveTypeSelect">Loại nghỉ phép / Lý do</label>
+                    <select id="leaveTypeSelect" required class="form-control">
+                        <option value="ANNUAL_LEAVE">Phép năm (Annual Leave)</option>
+                        <option value="SICK_LEAVE">Nghỉ ốm (Sick Leave)</option>
+                        <option value="PERSONAL">Việc riêng (Personal Leave)</option>
+                        <option value="UNPAID">Nghỉ không lương (Unpaid Leave)</option>
+                        <option value="MATERNITY">Nghỉ thai sản (Maternity Leave)</option>
+                    </select>
+                </div>
+
+                <!-- Daily Fields -->
+                <div id="dailyLeaveFields">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="leaveStartDate">Ngày bắt đầu</label>
+                            <input type="date" id="leaveStartDate" class="form-control">
+                        </div>
+                        <div class="form-group">
+                            <label for="leaveEndDate">Ngày kết thúc</label>
+                            <input type="date" id="leaveEndDate" class="form-control">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Shift Fields (Initially Hidden) -->
+                <div id="shiftLeaveFields" class="hidden">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="leaveShiftDate">Ngày làm việc</label>
+                            <input type="date" id="leaveShiftDate" class="form-control">
+                        </div>
+                        <div class="form-group">
+                            <label for="leaveShiftCode">Ca nghỉ đăng ký</label>
+                            <select id="leaveShiftCode" class="form-control">
+                                <option value="">-- Vui lòng chọn ngày trước --</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="leaveReason">Lý do nghỉ</label>
+                    <textarea id="leaveReason" rows="3" placeholder="Ghi rõ lý do xin nghỉ phép..." required
+                        class="form-control"></textarea>
+                </div>
+
+                <div class="modal-footer mt-4 pt-3 border-top">
+                    <button type="submit" class="btn btn-primary w-100">Gửi yêu cầu</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Register Desired Shift Modal -->
+    <div id="desiredModal" class="modal-overlay">
+        <div class="modal-container" style="max-width: 500px;">
+            <div class="modal-header">
+                <h2>Đăng ký ca làm việc mong muốn</h2>
+                <button class="close-modal">&times;</button>
+            </div>
+            <form id="desiredForm">
+                <div class="form-group">
+                    <label for="desiredWorkDate">Ngày làm việc mong muốn</label>
+                    <input type="date" id="desiredWorkDate" required class="form-control">
+                </div>
+
+                <div class="form-group">
+                    <label for="desiredShiftCode">Ca mong muốn</label>
+                    <select id="desiredShiftCode" required class="form-control">
+                        <option value="">-- Chọn ca làm việc --</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="desiredReason">Lý do / Ghi chú</label>
+                    <textarea id="desiredReason" rows="3" placeholder="Tại sao bạn muốn đăng ký ca làm việc này?"
+                        class="form-control"></textarea>
+                </div>
+
+                <div class="modal-footer mt-4 pt-3 border-top">
+                    <button type="submit" class="btn btn-primary w-100">Gửi yêu cầu</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Leave Request Detail Modal -->
+    <div id="leaveRequestDetailModal" class="modal-overlay">
+        <div class="modal-container" style="max-width: 600px; width: 90%;">
+            <div class="modal-header">
+                <h2>Chi tiết Yêu cầu Nghỉ phép</h2>
+                <button class="close-modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="leave-detail-card glass-panel p-3 mb-4"
+                    style="background: rgba(255, 255, 255, 0.4); border-radius: 12px; border: 1px solid rgba(226, 232, 240, 0.8);">
+                    <div class="d-flex align-items-center gap-3 mb-3">
+                        <div id="leaveDetailAvatar" class="staff-avatar"
+                            style="width: 48px; height: 48px; font-size: 1.25rem; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: #4f46e5; color: #fff; font-weight: bold;">
+                            US</div>
+                        <div>
+                            <h3 id="leaveDetailStaffName" class="mb-0 fw-bold"
+                                style="color: #1e1b4b; font-size: 1.15rem;">Tên nhân viên: </h3>
+                            <div class="text-muted small" id="leaveDetailStaffCode"
+                                style="font-size: 0.85rem; color: #64748b;">Mã nhân viên: 12345</div>
+                        </div>
+                    </div>
+                    <hr style="border-color: rgba(226, 232, 240, 0.8); margin: 12px 0;">
+                    <div class="row g-3" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px;">
+                        <div>
+                            <span class="text-muted d-block small"
+                                style="font-size: 0.75rem; color: #64748b; text-transform: uppercase;">Hình thức
+                                nghỉ</span>
+                            <strong id="leaveDetailKind" style="color: #4f46e5; font-size: 0.95rem;">DAILY</strong>
+                        </div>
+                        <div>
+                            <span class="text-muted d-block small"
+                                style="font-size: 0.75rem; color: #64748b; text-transform: uppercase;">Loại nghỉ
+                                phép</span>
+                            <strong id="leaveDetailType" style="color: #4f46e5; font-size: 0.95rem;">ANNUAL</strong>
+                        </div>
+                        <div>
+                            <span class="text-muted d-block small"
+                                style="font-size: 0.75rem; color: #64748b; text-transform: uppercase;">Ngày bắt
+                                đầu</span>
+                            <strong id="leaveDetailStart" style="font-size: 0.95rem;">2026-05-18</strong>
+                        </div>
+                        <div>
+                            <span class="text-muted d-block small"
+                                style="font-size: 0.75rem; color: #64748b; text-transform: uppercase;">Ngày kết
+                                thúc</span>
+                            <strong id="leaveDetailEnd" style="font-size: 0.95rem;">2026-05-18</strong>
+                        </div>
+                        <div id="leaveDetailShiftDateRow">
+                            <span class="text-muted d-block small"
+                                style="font-size: 0.75rem; color: #64748b; text-transform: uppercase;">Ngày làm
+                                việc</span>
+                            <strong id="leaveDetailShiftDate" style="font-size: 0.95rem;">2026-05-18</strong>
+                        </div>
+                        <div id="leaveDetailShiftInfoRow">
+                            <span class="text-muted d-block small"
+                                style="font-size: 0.75rem; color: #64748b; text-transform: uppercase;">Thông tin
+                                ca</span>
+                            <strong id="leaveDetailShiftInfo" style="font-size: 0.95rem;">Morning Shift</strong>
+                        </div>
+                    </div>
+                    <div class="mt-3" style="margin-top: 16px;">
+                        <span class="text-muted d-block small"
+                            style="font-size: 0.75rem; color: #64748b; text-transform: uppercase;">Lý do</span>
+                        <div id="leaveDetailReason" class="p-2 bg-light rounded mt-1"
+                            style="min-height: 50px; font-style: italic; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px; font-size: 0.9rem; color: #334155;">
+                            Không có lý do.</div>
+                    </div>
+                    <div class="mt-3 d-flex align-items-center gap-2"
+                        style="margin-top: 16px; display: flex; align-items: center; gap: 8px;">
+                        <span class="text-muted small" style="font-size: 0.85rem; color: #64748b;">Trạng thái:</span>
+                        <span id="leaveDetailStatusBadge" class="badge badge-primary">PENDING</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Desired Shift Request Detail Modal -->
+    <div id="desiredRequestDetailModal" class="modal-overlay">
+        <div class="modal-container" style="max-width: 600px; width: 90%;">
+            <div class="modal-header">
+                <h2>Chi tiết ca làm việc mong muốn</h2>
+                <button class="close-modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="leave-detail-card glass-panel p-3 mb-4"
+                    style="background: rgba(255, 255, 255, 0.4); border-radius: 12px; border: 1px solid rgba(226, 232, 240, 0.8);">
+                    <div class="d-flex align-items-center gap-3 mb-3">
+                        <div id="desiredDetailAvatar" class="staff-avatar"
+                            style="width: 48px; height: 48px; font-size: 1.25rem; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: #4f46e5; color: #fff; font-weight: bold;">
+                            US</div>
+                        <div>
+                            <h3 id="desiredDetailStaffName" class="mb-0 fw-bold"
+                                style="color: #1e1b4b; font-size: 1.15rem;">Tên nhân viên: </h3>
+                            <div class="text-muted small" id="desiredDetailStaffCode"
+                                style="font-size: 0.85rem; color: #64748b;">Mã nhân viên: 12345</div>
+                        </div>
+                    </div>
+                    <hr style="border-color: rgba(226, 232, 240, 0.8); margin: 12px 0;">
+                    <div class="row g-3" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px;">
+                        <div>
+                            <span class="text-muted d-block small"
+                                style="font-size: 0.75rem; color: #64748b; text-transform: uppercase;">Ca mong
+                                muốn</span>
+                            <strong id="desiredDetailShiftName" style="color: #4f46e5; font-size: 0.95rem;">Morning
+                                Shift</strong>
+                        </div>
+                        <div>
+                            <span class="text-muted d-block small"
+                                style="font-size: 0.75rem; color: #64748b; text-transform: uppercase;">Ngày làm
+                                việc</span>
+                            <strong id="desiredDetailWorkDate" style="font-size: 0.95rem;">2026-05-18</strong>
+                        </div>
+                    </div>
+                    <hr style="border-color: rgba(226, 232, 240, 0.8); margin: 12px 0;">
+                    <div class="mt-3" style="margin-top: 16px;">
+                        <span class="text-muted d-block small"
+                            style="font-size: 0.75rem; color: #64748b; text-transform: uppercase;">Lý do</span>
+                        <div id="desiredDetailReason" class="p-2 bg-light rounded mt-1"
+                            style="min-height: 50px; font-style: italic; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px; font-size: 0.9rem; color: #334155;">
+                            Không có lý do.</div>
+                    </div>
+                    <div class="mt-3 d-flex align-items-center gap-2"
+                        style="margin-top: 16px; display: flex; align-items: center; gap: 8px;">
+                        <span class="text-muted small" style="font-size: 0.85rem; color: #64748b;">Trạng thái:</span>
+                        <span id="desiredDetailStatusBadge" class="badge badge-primary">PENDING</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Create Shift Swap / Give-Away Modal -->
+    <div id="shiftSwapModal" class="modal-overlay">
+        <div class="modal-container" style="max-width: 550px; width: 90%;">
+            <div class="modal-header">
+                <h2>Tạo yêu cầu Đổi ca / Nhường ca</h2>
+                <button class="close-modal">&times;</button>
+            </div>
+            <form id="shiftSwapForm">
+                <div class="form-group mb-3">
+                    <label for="swapTypeSelect">Loại yêu cầu</label>
+                    <select id="swapTypeSelect" required class="form-control">
+                        <option value="GIVE">Give Away (Nhường ca - Nhờ người khác làm hộ)</option>
+                        <option value="SWAP">Swap (Đổi ca - Đổi chéo ca làm với người khác)</option>
+                    </select>
+                </div>
+
+                <div class="form-group mb-3">
+                    <label for="swapRequesterAssignmentSelect">Ca làm việc muốn Nhường/Đổi</label>
+                    <select id="swapRequesterAssignmentSelect" required class="form-control">
+                        <option value="">-- Đang tải ca làm việc của bạn... --</option>
+                    </select>
+                </div>
+
+                <!-- Desired Shift group (only visible when type is SWAP) -->
+                <div id="desiredShiftGroup" style="display: none;">
+                    <div class="form-group mb-3">
+                        <label for="swapDesiredShiftSelect">Ca muốn nhận</label>
+                        <select id="swapDesiredShiftSelect" class="form-control">
+                            <option value="">-- Chọn ca làm việc --</option>
+                        </select>
+                    </div>
+                    <div class="form-group mb-3">
+                        <label for="swapDesiredWorkDate">Ngày làm việc của ca muốn nhận</label>
+                        <input type="date" id="swapDesiredWorkDate" class="form-control">
+                    </div>
+                </div>
+
+                <div class="form-group mb-3">
+                    <label for="swapReason">Lý do</label>
+                    <textarea id="swapReason" rows="3" placeholder="Giải thích lý do bạn muốn đổi/nhường ca..."
+                        class="form-control"></textarea>
+                </div>
+
+
+
+                <div class="modal-footer mt-4 pt-3 border-top">
+                    <button type="submit" class="btn btn-primary w-100">Gửi yêu cầu</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Main Logic Script -->
+    <script type="module" src="../js/app.staff.js"></script>
+</body>
+
+</html>

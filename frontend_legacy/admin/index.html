@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quản trị Hệ thống WFM</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../css/app.css">
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+
+<body class="light-theme">
+    <!-- Login Overlay -->
+    <div id="loginOverlay" class="admin-login-overlay">
+        <div class="admin-login-card">
+            <h2>Đăng nhập Quản trị viên</h2>
+            <form id="loginForm">
+                <div class="form-group">
+                    <label for="loginUsername">Tên đăng nhập</label>
+                    <input type="text" id="loginUsername" required placeholder="Nhập tên đăng nhập">
+                </div>
+                <div class="form-group">
+                    <label for="loginPassword">Mật khẩu</label>
+                    <input type="password" id="loginPassword" required placeholder="Nhập mật khẩu">
+                </div>
+                <button type="submit" class="btn btn-primary w-100">Đăng nhập</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Admin Layout (Initially Hidden) -->
+    <div id="adminLayout" class="admin-layout hidden">
+        <!-- Sidebar -->
+        <aside class="admin-sidebar">
+            <div class="sidebar-logo">
+                <h1>TH WORLD WFM</h1>
+            </div>
+            <nav class="admin-nav">
+                <div class="nav-item active" data-pane="usersPane">
+                    <i data-lucide="user" class="icon"></i>
+                    <span>Tài khoản</span>
+                </div>
+                <div class="nav-item" data-pane="groupsPane">
+                    <i data-lucide="users-round" class="icon"></i>
+                    <span>Nhóm quyền</span>
+                </div>
+                <div class="nav-item" data-pane="apiPane">
+                    <i data-lucide="shield-check" class="icon"></i>
+                    <span>Kết nối API</span>
+                </div>
+                <div class="nav-item" data-pane="branchPane">
+                    <i data-lucide="building-2" class="icon"></i>
+                    <span>Chi nhánh</span>
+                </div>
+                <div class="nav-item" data-pane="locationPane">
+                    <i data-lucide="map-pin" class="icon"></i>
+                    <span>Địa điểm</span>
+                </div>
+            </nav>
+            <div class="user-profile mt-3">
+                <div id="userAvatar" class="user-avatar-sm">Q</div>
+                <div class="user-info">
+                    <span id="displayUsername" class="username">Quản trị viên</span>
+                </div>
+                <button id="logoutBtn" class="logout-btn" title="Đăng xuất">
+                    <i data-lucide="log-out" class="icon-sm"></i>
+                    <span class="logout-text">Đăng xuất</span>
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="admin-main">
+            <!-- Users Manager Pane -->
+            <section id="usersPane" class="admin-pane active">
+                <div class="admin-header">
+                    <h2>Quản lý Người dùng</h2>
+                </div>
+
+                <!-- Users Search Panel -->
+                <div class="glass-panel search-panel mb-3">
+                    <div class="search-grid">
+                        <div class="form-group">
+                            <label for="filterUsername">Tên đăng nhập</label>
+                            <input type="text" id="filterUsername" placeholder="Tìm theo tên đăng nhập...">
+                        </div>
+                        <div class="form-group">
+                            <label for="filterEmail">Email</label>
+                            <input type="text" id="filterEmail" placeholder="Tìm theo email...">
+                        </div>
+                        <div class="form-group">
+                            <label for="filterBranchCode">Mã chi nhánh</label>
+                            <input type="text" id="filterBranchCode" placeholder="Tìm theo mã chi nhánh...">
+                        </div>
+                        <div class="form-group flex-end">
+                            <button id="userSearchBtn" class="btn btn-primary w-100">Tìm kiếm</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="button-panel">
+                    <button id="openAddUserBtn" class="btn btn-primary">Thêm người dùng</button>
+                </div>
+                <!-- Users Table -->
+                <div class="glass-panel">
+                    <div class="table-container">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th></th>
+                                    <th>Tên đăng nhập</th>
+                                    <th>Họ và tên</th>
+                                    <th>Email</th>
+                                    <th>Số điện thoại</th>
+                                    <th>Trạng thái</th>
+                                    <th>Ngày tạo</th>
+                                    <th>Thao tác</th>
+                                </tr>
+                            </thead>
+                            <tbody id="userTableBody">
+                                <!-- Data injected via JS -->
+                                <tr>
+                                    <td colspan="8" class="empty-state">Đang tải danh sách người dùng...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div id="userPagination" class="pagination-bar mt-3"></div>
+                </div>
+            </section>
+
+            <!-- Other Panes (Placeholders) -->
+            <!-- Groups Manager Pane -->
+            <section id="groupsPane" class="admin-pane">
+                <div class="admin-header">
+                    <h2>Quản lý Nhóm quyền</h2>
+                </div>
+
+                <!-- Groups Search Panel -->
+                <div class="glass-panel search-panel mb-3">
+                    <div class="search-grid">
+                        <div class="form-group">
+                            <label for="filterGroupCode">Mã nhóm</label>
+                            <input type="text" id="filterGroupCode" placeholder="Tìm theo mã nhóm...">
+                        </div>
+                        <div class="form-group">
+                            <label for="filterGroupName">Tên nhóm</label>
+                            <input type="text" id="filterGroupName" placeholder="Tìm theo tên nhóm...">
+                        </div>
+                        <div class="form-group">
+                            <label for="filterGroupStatus">Trạng thái</label>
+                            <select id="filterGroupStatus" class="form-control">
+                                <option value="">Tất cả trạng thái</option>
+                                <option value="A">Hoạt động</option>
+                                <option value="D">Ngừng hoạt động</option>
+                            </select>
+                        </div>
+                        <div class="form-group flex-end">
+                            <button id="groupSearchBtn" class="btn btn-primary w-100">Tìm kiếm</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="button-panel">
+                    <button id="openAddGroupBtn" class="btn btn-primary">Thêm nhóm quyền</button>
+                </div>
+                <!-- Groups Table -->
+                <div class="glass-panel">
+                    <div class="table-container">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Mã nhóm</th>
+                                    <th>Tên nhóm</th>
+                                    <th>Trạng thái</th>
+                                    <th>Ngày tạo</th>
+                                    <th>Thao tác</th>
+                                </tr>
+                            </thead>
+                            <tbody id="groupTableBody">
+                                <tr>
+                                    <td colspan="5" class="empty-state">Đang tải danh sách nhóm quyền...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div id="groupPagination" class="pagination-bar mt-3"></div>
+                </div>
+            </section>
+
+            <!-- API Connections Manager Pane -->
+            <section id="apiPane" class="admin-pane">
+                <div class="admin-header">
+                    <h2>Quản lý Kết nối API</h2>
+                </div>
+
+                <!-- API Search Panel -->
+                <div class="glass-panel search-panel mb-3">
+                    <div class="search-grid">
+                        <div class="form-group">
+                            <label for="filterApiService">Dịch vụ</label>
+                            <input type="text" id="filterApiService" placeholder="Tìm theo dịch vụ...">
+                        </div>
+                        <div class="form-group">
+                            <label for="filterApiController">Bộ điều khiển</label>
+                            <input type="text" id="filterApiController" placeholder="Tìm theo bộ điều khiển...">
+                        </div>
+                        <div class="form-group">
+                            <label for="filterApiEndpoint">Đường dẫn API</label>
+                            <input type="text" id="filterApiEndpoint" placeholder="Tìm theo đường dẫn API...">
+                        </div>
+                        <div class="form-group">
+                            <label for="filterApiMethod">Phương thức</label>
+                            <select id="filterApiMethod" class="form-control">
+                                <option value="">Tất cả phương thức</option>
+                                <option value="GET">GET</option>
+                                <option value="POST">POST</option>
+                                <option value="PUT">PUT</option>
+                                <option value="PATCH">PATCH</option>
+                                <option value="DELETE">DELETE</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="filterApiAccess">Cấp độ truy cập</label>
+                            <select id="filterApiAccess" class="form-control">
+                                <option value="">Tất cả cấp độ</option>
+                                <option value="P0">Công khai (PUBLIC)</option>
+                                <option value="P1">Đăng nhập không yêu cầu vai trò (AUTH WITHOUT ROLE)</option>
+                                <option value="P2">Đăng nhập yêu cầu vai trò (AUTH WITH ROLE)</option>
+                            </select>
+                        </div>
+                        <div class="form-group flex-end">
+                            <button id="apiSearchBtn" class="btn btn-primary w-100">Tìm kiếm</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="button-panel">
+                    <button id="openAddApiBtn" class="btn btn-primary">Thêm kết nối API</button>
+                </div>
+                <!-- API Connections Table -->
+                <div class="glass-panel">
+                    <div class="table-container">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Dịch vụ</th>
+                                    <th>Bộ điều khiển</th>
+                                    <th>Đường dẫn API</th>
+                                    <th>Phương thức</th>
+                                    <th>Cấp độ truy cập</th>
+                                    <th>Thao tác</th>
+                                </tr>
+                            </thead>
+                            <tbody id="apiTableBody">
+                                <tr>
+                                    <td colspan="6" class="empty-state">Đang tải kết nối API...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div id="apiPagination" class="pagination-bar mt-3"></div>
+                </div>
+            </section>
+
+            <section id="branchPane" class="admin-pane">
+                <div class="admin-header">
+                    <h2>Quản lý Chi nhánh</h2>
+                </div>
+
+                <div class="glass-panel search-panel mb-3">
+                    <div class="search-grid">
+                        <div class="form-group">
+                            <label for="filterBranchCode">Mã chi nhánh</label>
+                            <input type="text" id="filterBranchCode" placeholder="Tìm theo mã chi nhánh...">
+                        </div>
+                        <div class="form-group">
+                            <label for="filterBranchName">Tên chi nhánh</label>
+                            <input type="text" id="filterBranchName" placeholder="Tìm theo tên chi nhánh...">
+                        </div>
+                        <div class="form-group">
+                            <label for="filterBranchStatus">Trạng thái</label>
+                            <select id="filterBranchStatus" class="form-control">
+                                <option value="">Tất cả trạng thái</option>
+                                <option value="A">Hoạt động</option>
+                                <option value="D">Ngừng hoạt động</option>
+                            </select>
+                        </div>
+                        <div class="form-group flex-end">
+                            <button id="branchSearchBtn" class="btn btn-primary w-100">Tìm kiếm</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="button-panel">
+                    <button id="openAddBranchBtn" class="btn btn-primary">Thêm chi nhánh</button>
+                </div>
+
+                <div class="glass-panel">
+                    <div class="table-container">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Mã chi nhánh</th>
+                                    <th>Tên chi nhánh</th>
+                                    <th>Cấp bậc</th>
+                                    <th>Địa điểm</th>
+                                    <th>Trạng thái</th>
+                                    <th>Thao tác</th>
+                                </tr>
+                            </thead>
+                            <tbody id="branchTableBody">
+                                <tr>
+                                    <td colspan="6" class="empty-state">Đang tải danh sách chi nhánh...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div id="branchPagination" class="pagination-bar mt-3"></div>
+                </div>
+            </section>
+            <section id="locationPane" class="admin-pane">
+                <div class="admin-header">
+                    <h2>Quản lý Địa điểm</h2>
+                </div>
+
+                <div class="glass-panel mb-4">
+                    <div class="search-grid">
+                        <div class="form-group">
+                            <label for="locationSearchName">Tên địa điểm (tiếng Việt)</label>
+                            <input type="text" id="locationSearchName" placeholder="Tìm theo tên...">
+                        </div>
+                        <div class="form-group">
+                            <label for="locationSearchLevel">Cấp hành chính</label>
+                            <select id="locationSearchLevel" class="form-control">
+                                <option value="">Tất cả cấp</option>
+                                <option value="CTR">Quốc gia (CTR)</option>
+                                <option value="PRO">Tỉnh/Thành phố (PRO)</option>
+                                <option value="CTY">Thành phố trực thuộc (CTY)</option>
+                                <option value="DIS">Quận/Huyện (DIS)</option>
+                                <option value="WAR">Phường/Xã (WAR)</option>
+                                <option value="STR">Đường phố (STR)</option>
+                                <option value="HOU">Địa chỉ chi tiết (HOU)</option>
+                            </select>
+                        </div>
+                        <div class="form-group flex-end">
+                            <button id="locationSearchBtn" class="btn btn-primary w-100">Tìm kiếm</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="button-panel">
+                    <button id="openAddLocationBtn" class="btn btn-primary">Thêm địa điểm</button>
+                </div>
+
+                <div class="glass-panel">
+                    <div class="table-container">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Tên (tiếng Việt)</th>
+                                    <th>Tên (tiếng Anh)</th>
+                                    <th>Cấp hành chính</th>
+                                    <th>Ngày tạo</th>
+                                    <th>Thao tác</th>
+                                </tr>
+                            </thead>
+                            <tbody id="locationTableBody">
+                                <tr>
+                                    <td colspan="5" class="empty-state">Đang tải danh sách địa điểm...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div id="locationPagination" class="pagination-bar mt-3"></div>
+                </div>
+            </section>
+        </main>
+    </div>
+    <!-- User Form Modal -->
+    <div id="userModal" class="modal-overlay">
+        <div class="modal-container">
+            <div class="modal-header">
+                <h2 id="userModalTitle">Tạo người dùng</h2>
+                <button class="close-modal">&times;</button>
+            </div>
+            <form id="userForm">
+                <div class="form-group">
+                    <label for="userUsername">Tên đăng nhập</label>
+                    <input type="text" id="userUsername" required placeholder="Nhập tên đăng nhập">
+                </div>
+                <div class="form-group">
+                    <label for="userEmail">Email</label>
+                    <input type="email" id="userEmail" required placeholder="Nhập email">
+                </div>
+                <div id="passwordGroup" class="form-group">
+                    <label for="userPassword">Mật khẩu</label>
+                    <input type="password" id="userPassword" placeholder="Nhập mật khẩu">
+                    <small class="text-muted">Bắt buộc đối với tài khoản mới.</small>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="userFullName">Họ và tên</label>
+                        <input type="text" id="userFullName" placeholder="Nhập họ và tên">
+                    </div>
+                    <div class="form-group">
+                        <label for="userPhone">Số điện thoại</label>
+                        <input type="text" id="userPhone" placeholder="Nhập số điện thoại">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="userAvatarUrl">Đường dẫn ảnh đại diện (Avatar URL)</label>
+                    <input type="text" id="userAvatarUrl" placeholder="Nhập Avatar URL">
+                </div>
+                <div id="userStatusGroup" class="form-group hidden">
+                    <label for="userStatus">Trạng thái</label>
+                    <select id="userStatus" class="form-control">
+                        <option value="A">Hoạt động</option>
+                        <option value="D">Ngừng hoạt động</option>
+                    </select>
+                </div>
+                <div class="modal-footer mt-4 pt-3 border-top">
+                    <button type="submit" class="btn btn-primary w-100">Lưu tài khoản</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Group Form Modal -->
+    <div id="groupModal" class="modal-overlay">
+        <div class="modal-container">
+            <div class="modal-header">
+                <h2 id="groupModalTitle">Tạo nhóm quyền</h2>
+                <button class="close-modal">&times;</button>
+            </div>
+            <div class="modal-tabs mb-4">
+                <div class="modal-tab active" data-tab="groupGeneralTab">Thông tin chung</div>
+                <div id="groupUsersTabBtn" class="modal-tab hidden" data-tab="groupUsersTab">Thành viên</div>
+                <div id="groupApisTabBtn" class="modal-tab hidden" data-tab="groupApisTab">Phân quyền API</div>
+            </div>
+            <form id="groupForm">
+                <div id="groupGeneralTab" class="modal-tab-pane active">
+                    <div class="form-group">
+                        <label for="groupCode">Mã nhóm</label>
+                        <input type="text" id="groupCode" required placeholder="Nhập mã nhóm">
+                    </div>
+                    <div class="form-group">
+                        <label for="groupName">Tên nhóm</label>
+                        <input type="text" id="groupName" required placeholder="Nhập tên nhóm">
+                    </div>
+                    <div class="form-group">
+                        <label for="groupDescription">Mô tả</label>
+                        <textarea id="groupDescription" class="form-control" placeholder="Nhập mô tả"
+                            rows="3"></textarea>
+                    </div>
+                    <div id="groupStatusGroup" class="form-row">
+                        <div class="form-group">
+                            <label for="groupStatus">Trạng thái</label>
+                            <select id="groupStatus" class="form-control">
+                                <option value="A">Hoạt động</option>
+                                <option value="D">Ngừng hoạt động</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="groupUsersTab" class="modal-tab-pane">
+                    <div class="flex-between mb-3">
+                        <h4 class="mb-0">Thành viên nhóm</h4>
+                        <button type="button" id="openAddUserToGroupBtn" class="btn btn-primary btn-sm">+ Thêm thành viên</button>
+                    </div>
+                    <div class="table-container compact" style="max-height: 300px;">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Tên đăng nhập</th>
+                                    <th>Họ và tên</th>
+                                    <th>Thao tác</th>
+                                </tr>
+                            </thead>
+                            <tbody id="groupUsersTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div id="groupApisTab" class="modal-tab-pane">
+                    <div class="flex-between mb-3">
+                        <h4 class="mb-0">Phân quyền API</h4>
+                    </div>
+                    <div id="groupApisTreeContainer" class="tree-container" style="max-height: 400px; overflow-y: auto;"></div>
+                </div>
+
+                <div class="modal-footer mt-4 pt-3 border-top">
+                    <button type="submit" class="btn btn-primary w-100">Lưu nhóm quyền</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- API Connection Form Modal -->
+    <div id="apiModal" class="modal-overlay">
+        <div class="modal-container">
+            <div class="modal-header">
+                <h2 id="apiModalTitle">Tạo kết nối API</h2>
+                <button class="close-modal">&times;</button>
+            </div>
+            <div class="modal-tabs mb-4">
+                <div class="modal-tab active" data-tab="apiGeneralTab">Thông tin chung</div>
+                <div id="apiGroupsTabBtn" class="modal-tab hidden" data-tab="apiGroupsTab">Nhóm được phép truy cập</div>
+            </div>
+            <form id="apiForm">
+                <div id="apiGeneralTab" class="modal-tab-pane active">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="apiService">Dịch vụ</label>
+                            <input type="text" id="apiService" required placeholder="Nhập tên dịch vụ (vd: auth-service)">
+                        </div>
+                        <div class="form-group">
+                            <label for="apiController">Bộ điều khiển</label>
+                            <input type="text" id="apiController" required placeholder="Nhập tên bộ điều khiển (vd: GroupController)">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="apiEndpoint">Đường dẫn API (Endpoint)</label>
+                        <input type="text" id="apiEndpoint" required
+                            placeholder="Nhập đường dẫn API (vd: /api/v1/users/**)">
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="apiMethod">Phương thức</label>
+                            <select id="apiMethod" class="form-control" required>
+                                <option value="GET">GET</option>
+                                <option value="POST">POST</option>
+                                <option value="PUT">PUT</option>
+                                <option value="PATCH">PATCH</option>
+                                <option value="DELETE">DELETE</option>
+                                <option value="ALL">ALL</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="apiAccessLevel">Cấp độ truy cập</label>
+                            <select id="apiAccessLevel" class="form-control" required>
+                                <option value="P0">Công khai (PUBLIC)</option>
+                                <option value="P1">Đăng nhập không yêu cầu vai trò (AUTH WITHOUT ROLE)</option>
+                                <option value="P2">Đăng nhập yêu cầu vai trò (AUTH WITH ROLE)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="apiDescription">Mô tả</label>
+                        <textarea id="apiDescription" class="form-control" placeholder="Nhập mô tả"
+                            rows="3"></textarea>
+                    </div>
+                </div>
+
+                <div id="apiGroupsTab" class="modal-tab-pane">
+                    <div class="flex-between mb-3">
+                        <h4 class="mb-0">Nhóm được phép truy cập</h4>
+                    </div>
+                    <div class="table-container compact" style="max-height: 300px;">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Mã nhóm</th>
+                                    <th>Tên nhóm</th>
+                                    <th>Trạng thái</th>
+                                </tr>
+                            </thead>
+                            <tbody id="apiGroupsTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="modal-footer mt-4 pt-3 border-top">
+                    <button type="submit" class="btn btn-primary w-100">Lưu kết nối</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Branch Modal -->
+    <div id="branchModal" class="modal-overlay">
+        <div class="modal-container">
+            <div class="modal-header">
+                <h2 id="branchModalTitle">Tạo chi nhánh</h2>
+                <button class="close-modal">&times;</button>
+            </div>
+            <div class="modal-tabs mb-4">
+                <div class="modal-tab active" data-tab="branchGeneralTab">Thông tin chung</div>
+                <div id="branchShiftsTabBtn" class="modal-tab hidden" data-tab="branchShiftsTab">Ca làm việc</div>
+                <div id="branchZonesTabBtn" class="modal-tab hidden" data-tab="branchZonesTab">Khu vực</div>
+            </div>
+            <form id="branchForm">
+                <div id="branchGeneralTab" class="modal-tab-pane active">
+                    <div class="form-group">
+                        <label for="branchCode">Mã chi nhánh</label>
+                        <input type="text" id="branchCode" required placeholder="Nhập mã chi nhánh">
+                    </div>
+                    <div class="form-group">
+                        <label for="branchName">Tên chi nhánh</label>
+                        <input type="text" id="branchName" required placeholder="Nhập tên chi nhánh">
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="branchLevel">Cấp bậc</label>
+                            <select id="branchLevel" class="form-control" required>
+                                <option value="HQT">Trụ sở chính</option>
+                                <option value="REG">Khu vực</option>
+                                <option value="BRA">Chi nhánh</option>
+                                <option value="DEP">Phòng ban</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="selectBranchLocation">Địa điểm</label>
+                            <select id="selectBranchLocation" class="form-control" required></select>
+                        </div>
+                    </div>
+                    <div id="branchStatusGroup" class="form-row">
+                        <div class="form-group">
+                            <label for="branchStatus">Trạng thái</label>
+                            <select id="branchStatus" class="form-control">
+                                <option value="A">Hoạt động</option>
+                                <option value="D">Ngừng hoạt động</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="branchShiftsTab" class="modal-tab-pane">
+                    <div class="flex-between mb-3 mt-2">
+                        <h4 style="margin: 0; color: var(--th-primary);">Ca làm việc của chi nhánh</h4>
+                        <button type="button" id="openAddBranchShiftBtn" class="btn btn-primary btn-sm">Thêm ca làm việc</button>
+                    </div>
+                    <div class="table-container compact">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Mã ca</th>
+                                    <th>Tên ca</th>
+                                    <th>Khoảng thời gian</th>
+                                    <th>Nghỉ giữa ca</th>
+                                    <th>Trạng thái</th>
+                                    <th>Thao tác</th>
+                                </tr>
+                            </thead>
+                            <tbody id="branchShiftsTableBody"></tbody>
+                        </table>
+                    </div>
+                    <div id="branchShiftsPagination" class="pagination-bar mt-3"></div>
+                </div>
+
+                <div id="branchZonesTab" class="modal-tab-pane">
+                    <div class="flex-between mb-3 mt-2">
+                        <h4 style="margin: 0; color: var(--th-primary);">Khu vực thuộc chi nhánh</h4>
+                        <button type="button" id="openAddBranchZoneBtn" class="btn btn-primary btn-sm">Thêm khu vực</button>
+                    </div>
+                    <div class="table-container compact">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Mã khu vực</th>
+                                    <th>Tên khu vực</th>
+                                    <th>Khu vực cha</th>
+                                    <th>Sức chứa</th>
+                                    <th>Trạng thái</th>
+                                    <th>Thao tác</th>
+                                </tr>
+                            </thead>
+                            <tbody id="branchZonesTableBody"></tbody>
+                        </table>
+                    </div>
+                    <div id="branchZonesPagination" class="pagination-bar mt-3"></div>
+                </div>
+
+                <div class="modal-footer mt-4 pt-3 border-top">
+                    <button type="submit" class="btn btn-primary w-100">Lưu chi nhánh</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Add User to Group Modal -->
+    <div id="addUserToGroupModal" class="modal-overlay" style="z-index: 10000;">
+        <div class="modal-container" style="max-width: 400px;">
+            <div class="modal-header">
+                <h2>Thêm thành viên vào nhóm</h2>
+                <button class="close-modal">&times;</button>
+            </div>
+            <form id="addUserToGroupForm">
+                <div class="form-group">
+                    <label for="selectGroupUser">Chọn tài khoản</label>
+                    <select id="selectGroupUser" class="form-control" required></select>
+                </div>
+                <div class="modal-footer mt-4 pt-3 border-top">
+                    <button type="submit" class="btn btn-primary w-100">Thêm vào nhóm</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Add API to Group Modal -->
+    <div id="addApiToGroupModal" class="modal-overlay" style="z-index: 10000;">
+        <div class="modal-container" style="max-width: 400px;">
+            <div class="modal-header">
+                <h2>Thêm kết nối API vào nhóm</h2>
+                <button class="close-modal">&times;</button>
+            </div>
+            <form id="addApiToGroupForm">
+                <div class="glass-panel mb-3" style="padding: 1rem; background: rgba(255,255,255,0.02);">
+                    <div class="form-group mb-2">
+                        <label for="filterGroupApiEndpoint">Lọc theo Endpoint</label>
+                        <input type="text" id="filterGroupApiEndpoint" class="form-control" placeholder="Tìm kiếm endpoint...">
+                    </div>
+                    <div class="form-group mb-0">
+                        <label for="filterGroupApiMethod">Lọc theo Phương thức</label>
+                        <select id="filterGroupApiMethod" class="form-control">
+                            <option value="">Tất cả phương thức</option>
+                            <option value="GET">GET</option>
+                            <option value="POST">POST</option>
+                            <option value="PUT">PUT</option>
+                            <option value="PATCH">PATCH</option>
+                            <option value="DELETE">DELETE</option>
+                            <option value="ALL">ALL</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="selectGroupApi">Chọn kết nối API</label>
+                    <select id="selectGroupApi" class="form-control" required></select>
+                </div>
+                <div class="modal-footer mt-4 pt-3 border-top">
+                    <button type="submit" class="btn btn-primary w-100">Thêm vào nhóm</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Location Form Modal -->
+    <div id="locationModal" class="modal-overlay">
+        <div class="modal-container">
+            <div class="modal-header">
+                <h2 id="locationModalTitle">Tạo địa điểm</h2>
+                <button class="close-modal">&times;</button>
+            </div>
+            <form id="locationForm">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="locationNameVn">Tên (VN)</label>
+                        <input type="text" id="locationNameVn" required placeholder="Nhập tên tiếng Việt">
+                    </div>
+                    <div class="form-group">
+                        <label for="locationNameEn">Tên (EN)</label>
+                        <input type="text" id="locationNameEn" required placeholder="Nhập tên tiếng Anh">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="locationNameNormalized">Tên chuẩn hóa (không dấu)</label>
+                    <input type="text" id="locationNameNormalized" required
+                        placeholder="Nhập tên không dấu (vd: Ha Noi)">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="locationLevel">Cấp hành chính</label>
+                        <select id="locationLevel" class="form-control" required>
+                            <option value="CTR">Quốc gia (CTR)</option>
+                            <option value="PRO">Tỉnh/Thành phố (PRO)</option>
+                            <option value="CTY">Thành phố trực thuộc (CTY)</option>
+                            <option value="DIS">Quận/Huyện (DIS)</option>
+                            <option value="WAR">Phường/Xã (WAR)</option>
+                            <option value="STR">Đường phố (STR)</option>
+                            <option value="HOU">Địa chỉ chi tiết (HOU)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="locationParentId">Địa điểm cấp trên</label>
+                        <select id="locationParentId" class="form-control">
+                            <option value="">Không có</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer mt-4 pt-3 border-top">
+                    <button type="submit" class="btn btn-primary w-100">Lưu địa điểm</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Branch Shift Modal -->
+    <div id="branchShiftModal" class="modal-overlay" style="z-index: 10000;">
+        <div class="modal-container">
+            <div class="modal-header">
+                <h2 id="branchShiftModalTitle">Tạo ca làm việc</h2>
+                <button class="close-modal" type="button">&times;</button>
+            </div>
+            <form id="branchShiftForm" class="p-4">
+                <div class="form-group">
+                    <label for="shiftCode">Mã ca làm việc</label>
+                    <input type="text" id="shiftCode" required class="form-control" placeholder="vd: CA_SANG">
+                </div>
+                <div class="form-group">
+                    <label for="shiftName">Tên ca làm việc</label>
+                    <input type="text" id="shiftName" required class="form-control" placeholder="vd: Ca sáng">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="shiftStartTime">Giờ bắt đầu</label>
+                        <input type="time" id="shiftStartTime" required class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label for="shiftEndTime">Giờ kết thúc</label>
+                        <input type="time" id="shiftEndTime" required class="form-control">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="shiftTypeSelect">Loại ca</label>
+                    <select id="shiftTypeSelect" required class="form-control">
+                        <option value="MORNING">Ca sáng</option>
+                        <option value="AFTERNOON">Ca chiều</option>
+                        <option value="EVENING">Ca tối</option>
+                        <option value="NIGHT">Ca đêm</option>
+                        <option value="FULL_DAY">Cả ngày</option>
+                        <option value="REGULAR">Ca hành chính</option>
+                        <option value="FLEXIBLE">Ca linh hoạt</option>
+                    </select>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="shiftBreak">Nghỉ giữa ca (Phút)</label>
+                        <input type="number" id="shiftBreak" class="form-control" min="0" placeholder="0">
+                    </div>
+                    <div class="form-group">
+                        <label for="shiftColor">Màu sắc hiển thị</label>
+                        <input type="color" id="shiftColor" class="form-control" value="#3b82f6"
+                            style="height: 42px; padding: 4px;">
+                    </div>
+                </div>
+                <div class="form-group" id="shiftStatusGroup" style="display: none;">
+                    <label for="shiftStatus">Trạng thái</label>
+                    <select id="shiftStatus" class="form-control">
+                        <option value="A">Hoạt động</option>
+                        <option value="D">Ngừng hoạt động</option>
+                    </select>
+                </div>
+
+                <div class="modal-footer mt-4 pt-3 border-top">
+                    <button type="submit" class="btn btn-primary w-100">Lưu ca làm việc</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Branch Zone Modal -->
+    <div id="branchZoneModal" class="modal-overlay" style="z-index: 10000;">
+        <div class="modal-container">
+            <div class="modal-header">
+                <h2 id="branchZoneModalTitle">Tạo khu vực</h2>
+                <button class="close-modal" type="button">&times;</button>
+            </div>
+            <form id="branchZoneForm" class="p-4">
+                <div class="form-group">
+                    <label for="zoneCode">Mã khu vực</label>
+                    <input type="text" id="zoneCode" required class="form-control" placeholder="vd: KHU_VUC_A">
+                </div>
+                <div class="form-group">
+                    <label for="zoneName">Tên khu vực</label>
+                    <input type="text" id="zoneName" required class="form-control" placeholder="vd: Khu vực bếp">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="zoneParent">Khu vực cha</label>
+                        <select id="zoneParent" class="form-control">
+                            <option value="">Không có</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="zoneCapacity">Định biên / Sức chứa</label>
+                        <input type="number" id="zoneCapacity" class="form-control" min="0">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="zoneDescription">Mô tả chi tiết</label>
+                    <textarea id="zoneDescription" class="form-control" rows="2"></textarea>
+                </div>
+                <div class="form-group" id="zoneStatusGroup" style="display: none;">
+                    <label for="zoneStatus">Trạng thái</label>
+                    <select id="zoneStatus" class="form-control">
+                        <option value="A">Hoạt động</option>
+                        <option value="D">Ngừng hoạt động</option>
+                    </select>
+                </div>
+
+                <div class="modal-footer mt-4 pt-3 border-top">
+                    <button type="submit" class="btn btn-primary w-100">Lưu khu vực</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Toast Notification System -->
+    <div id="toastContainer" class="toast-container"></div>
+
+    <script src="../js/app.admin.js"></script>
+</body>
+
+</html>
