@@ -63,6 +63,21 @@ services:
     networks:
       - thworld-net
 
+  api-gateway:
+    image: thworld-gateway-service-image:v1.0.0
+    container_name: thw-gateway
+    build:
+      context: ./gateway-service
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      <<: *service-registry-env
+    networks:
+      - thworld-net
+    depends_on:
+      - service-registry
+
   auth-service:
     image: thworld-auth-service-image:v1.0.0
     container_name: thw-auth-service
@@ -94,6 +109,7 @@ services:
         - *service-registry-env
         - *database-env
         - *grpc-auth-service-env
+        - *redis-env
       DB_NAME: thworld-common-db
     ports:
       - "8082:8082"
