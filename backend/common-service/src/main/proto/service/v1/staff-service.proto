@@ -36,6 +36,20 @@ message GetStaffByAccountIdRequest {
   bool with_skills = 4;
 }
 
+message GetStaffsByIdListRequest {
+  repeated UUID ids = 1;
+  bool with_position = 2;
+  bool with_contract = 3;
+  bool with_skills = 4;
+}
+
+message GetStaffsByCodeListRequest {
+  repeated string codes = 1;
+  bool with_position = 2;
+  bool with_contract = 3;
+  bool with_skills = 4;
+}
+
 message StaffResponse {
   entity.v1.Staff staff = 1;
   bool success = 4;
@@ -53,4 +67,6 @@ service StaffService {
   rpc GetStaffByCode(GetStaffByCodeRequest) returns (StaffResponse);
   rpc GetStaffByAccountId(GetStaffByAccountIdRequest) returns (StaffResponse);
   rpc GetStaffsByBranchId(GetStaffsByBranchIdRequest) returns (StaffListResponse);
+  rpc GetStaffsByIdList(GetStaffsByIdListRequest) returns (StaffListResponse);
+  rpc GetStaffsByCodeList(GetStaffsByCodeListRequest) returns (StaffListResponse);
 }

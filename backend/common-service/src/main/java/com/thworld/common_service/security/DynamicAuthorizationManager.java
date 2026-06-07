@@ -16,7 +16,6 @@ import java.util.Objects;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 /**
  * Trình quản lý phân quyền động cho các request HTTP.
@@ -80,7 +79,17 @@ public class DynamicAuthorizationManager implements AuthorizationManager<Request
 
         // 4. Kiểm tra quyền của người dùng có khớp với bất kỳ quyền nào được yêu cầu không
         // Quyền của người dùng được lấy từ JWT token
-        boolean hasAccess = roles.stream().anyMatch(apiAllowedRoles::contains);
+        boolean hasAccess = roles.stream().anyMatch(role ->
+                apiAllowedRoles.getFirst().equals("ROLE_ANONYMOUS")
+                        || apiAllowedRoles.getFirst().equals("PERMIT_ALL")
+                        || apiAllowedRoles.getFirst().equals("ROLE_ALL_GROUP")
+                        || apiAllowedRoles.contains(role));
+        if (hasAccess) {
+            log.info("Access GRANTED to user {} for URI: {}", currentAuth.getName(), context.getRequest().getRequestURI());
+        } else {
+            log.warn("Access DENIED to user {} for URI: {}. Required roles: {}, User roles: {}",
+                    currentAuth.getName(), context.getRequest().getRequestURI(), apiAllowedRoles, roles);
+        }
 
         return new AuthorizationDecision(hasAccess);
     }

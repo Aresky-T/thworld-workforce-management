@@ -11,6 +11,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -52,4 +53,8 @@ public interface StaffRepository extends JpaRepository<Staff, UUID>, JpaSpecific
     int findMaxSuffix(@Param("prefix") String prefix);
 
     Page<Staff> findAllByPositionId(UUID positionId, Pageable pageable);
+
+    List<Staff> findAllByIdInAndStatus(Collection<UUID> ids, ActiveStatus status);
+
+    List<Staff> findAllByCodeInAndStatus(Collection<String> codes, ActiveStatus status);
 }

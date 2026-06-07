@@ -20,4 +20,6 @@ message ApiConnection {
   OptionalApiMethod method = 4;
   OptionalString description = 5;
   repeated Group groups = 6;
+  string service = 7;
+  string controller = 8;
 }

@@ -17,6 +17,7 @@ public class StaffResponse {
     private String id;
     private String code;
     private String fullName;
+    private String fullNameNormalized;
     private String avatarUrl;
     private String gender;
     private LocalDate dateOfBirth;
@@ -38,6 +39,7 @@ public class StaffResponse {
                 .id(staff.getId().toString())
                 .code(staff.getCode())
                 .fullName(staff.getFullName())
+                .fullNameNormalized(staff.getFullNameNormalized())
                 .avatarUrl(staff.getAvatarUrl())
                 .gender(staff.getGender() != null ? staff.getGender().getId() : null)
                 .dateOfBirth(staff.getDateOfBirth())

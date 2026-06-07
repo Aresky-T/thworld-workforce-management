@@ -5,6 +5,7 @@ import com.thworld.common_service.exception.CommonException;
 import com.thworld.grpc.entity.v1.ApiConnection;
 import com.thworld.grpc.service.v1.apiconnection.ApiConnectionListResponse;
 import com.thworld.grpc.service.v1.apiconnection.ApiConnectionServiceGrpc;
+import com.thworld.grpc.service.v1.apiconnection.GetAllApiConnectionsByServiceRequest;
 import com.thworld.grpc.service.v1.apiconnection.GetAllApiConnectionsRequest;
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
@@ -51,7 +52,23 @@ public class ApiConnectionGrpcServiceImp implements ApiConnectionGrpcService {
             return response.getApiConnectionList();
         } catch (Exception e) {
             log.error("[ApiConnection gRPC] getAll failed: {}", e.getMessage(), e);
-            // throw new CommonException("[ApiConnection gRPC] getAll failed: " + e.getMessage());
+            return Collections.emptyList();
+        }
+    }
+
+    @Override
+    public List<ApiConnection> getAllByService(String service) {
+        try {
+            GetAllApiConnectionsByServiceRequest request = GetAllApiConnectionsByServiceRequest
+                    .newBuilder().setService(service).build();
+            ApiConnectionListResponse response = getApiConnectionServiceBlockingStub()
+                    .getAllApiConnectionsByService(request);
+            if (!response.getSuccess()) {
+                throw new CommonException(response.getMessage());
+            }
+            return response.getApiConnectionList();
+        } catch (Exception e) {
+            log.error("[ApiConnection gRPC] getAllByService failed: {}", e.getMessage(), e);
             return Collections.emptyList();
         }
     }
