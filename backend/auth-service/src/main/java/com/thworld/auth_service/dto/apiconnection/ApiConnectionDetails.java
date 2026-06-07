@@ -15,19 +15,25 @@ import java.util.List;
 @AllArgsConstructor
 public class ApiConnectionDetails {
     private String id;
+    private String service;
+    private String controller;
     private String endpoint;
     private String accessLevel;
     private String method;
     private String description;
+    private String activeStatus;
     private List<GroupInfo> groups;
 
     public static ApiConnectionDetails toDTO(ApiConnection apiConnection) {
         return ApiConnectionDetails.builder()
                 .id(apiConnection.getId().toString())
+                .service(apiConnection.getService())
+                .controller(apiConnection.getController())
                 .endpoint(apiConnection.getEndpoint())
                 .accessLevel(apiConnection.getAccessLevel().getId())
                 .method(apiConnection.getMethod() != null ? apiConnection.getMethod().getId() : null)
                 .description(apiConnection.getDescription())
+                .activeStatus(apiConnection.getActiveStatus().getId())
                 .groups(apiConnection.getRoleApiPermissions() != null
                     ? apiConnection.getRoleApiPermissions().stream().map(GroupInfo::fromEntity).toList()
                     : List.of())

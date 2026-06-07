@@ -23,7 +23,6 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -425,6 +424,8 @@ public class ApiConnectionServiceTest {
     private ApiConnection buildTestApiConnection(UUID id, String endpoint, ApiAccessLevel accessLevel, ApiMethod method, String description) {
         return ApiConnection.builder()
                 .id(id)
+                .service("test-service")
+                .controller("TestController")
                 .endpoint(endpoint)
                 .accessLevel(accessLevel)
                 .method(method)

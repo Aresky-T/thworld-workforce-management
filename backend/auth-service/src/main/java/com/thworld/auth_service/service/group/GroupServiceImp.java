@@ -1,14 +1,13 @@
 package com.thworld.auth_service.service.group;
 
-import com.thworld.auth_service.dto.group.GroupCreateForm;
-import com.thworld.auth_service.dto.group.GroupFilter;
-import com.thworld.auth_service.dto.group.GroupUpdateForm;
-import com.thworld.auth_service.dto.group.GroupDetails;
-import com.thworld.auth_service.dto.group.GroupResponse;
+import com.thworld.auth_service.dto.group.*;
 import com.thworld.auth_service.entity.*;
 import com.thworld.auth_service.enumerate.ActiveStatus;
+import com.thworld.auth_service.event.PermissionUpdateEvent;
+import com.thworld.auth_service.event.publisher.RoleApiPermissionEventPublisher;
 import com.thworld.auth_service.exception.AuthException;
 import com.thworld.auth_service.repository.*;
+import com.thworld.auth_service.security.DynamicSecurityService;
 import com.thworld.auth_service.util.GeneralResources;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -20,9 +19,13 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -36,6 +39,8 @@ public class GroupServiceImp implements GroupService {
     private final UserGroupMappingRepository userGroupMappingRepository;
     private final RoleApiPermissionRepository roleApiPermissionRepository;
     private final RoleViewFuncPermissionRepository roleViewFuncPermissionRepository;
+    private final DynamicSecurityService dynamicSecurityService;
+    private final RoleApiPermissionEventPublisher roleApiPermissionEventPublisher;
 
     @Override
     public Page<GroupResponse> getAll(Pageable pageable, GroupFilter filter) {
@@ -45,53 +50,22 @@ public class GroupServiceImp implements GroupService {
         return pageResult.map(GroupResponse::toDTO);
     }
 
-    private Specification<Group> buildSpecification(GroupFilter filter) {
-        return (root, query, criteriaBuilder) -> {
-            if (filter == null) {
-                return criteriaBuilder.conjunction();
-            }
-
-            List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();
-
-            if (StringUtils.hasText(filter.getCode())) {
-                predicates.add(criteriaBuilder.like(
-                        criteriaBuilder.lower(root.get("code")),
-                        "%" + filter.getCode().toLowerCase() + "%"
-                ));
-            }
-
-            if (StringUtils.hasText(filter.getName())) {
-                predicates.add(criteriaBuilder.like(
-                        criteriaBuilder.lower(root.get("name")),
-                        "%" + filter.getName().toLowerCase() + "%"
-                ));
-            }
-
-            if (StringUtils.hasText(filter.getStatus())) {
-                predicates.add(criteriaBuilder.equal(
-                        root.get("status"),
-                        filter.getStatus()
-                ));
-            }
-
-            return criteriaBuilder.and(predicates.toArray(new jakarta.persistence.criteria.Predicate[0]));
-        };
-    }
-
+    @Transactional
     @Override
     public GroupDetails getById(UUID id) {
         log.info("Getting group by id: {}", id);
         Group group = groupRepository.findById(id)
                 .orElseThrow(() -> new AuthException("Group not found with id: " + id));
-        return GroupDetails.toDTO(group);
+        return GroupDetails.toDTO(group, getGroupApiPermissions(group));
     }
 
+    @Transactional
     @Override
     public GroupDetails getByCode(String code) {
         log.info("Getting group by code: {}", code);
         Group group = groupRepository.findByCode(code)
                 .orElseThrow(() -> new AuthException("Group not found with code: " + code));
-        return GroupDetails.toDTO(group);
+        return GroupDetails.toDTO(group, getGroupApiPermissions(group));
     }
 
     @Transactional
@@ -159,7 +133,55 @@ public class GroupServiceImp implements GroupService {
 
         group.setFullAccessApi(form.isFullAccessApi());
         group.setFullAccessView(form.isFullAccessView());
+
+        var roleApiPermissions = group.getRoleApiPermissions();
+        if (roleApiPermissions == null) {
+            roleApiPermissions = new ArrayList<>();
+            group.setRoleApiPermissions(roleApiPermissions);
+        }
+
+        var mappedApiIds = roleApiPermissions.stream()
+                .map(rap -> rap.getId().getApiConnectionId())
+                .collect(Collectors.toSet());
+
+        if (form.getPermissionTrees() != null) {
+            Set<UUID> idsToAdd = new LinkedHashSet<>();
+            Set<UUID> idsToRemove = new LinkedHashSet<>();
+
+            for (var api : form.getPermissionTrees()) {
+                String apiIdStr = api.getId() != null ? api.getId() : api.getApiConnectionId();
+                if (apiIdStr == null) continue;
+                try {
+                    UUID apiId = UUID.fromString(apiIdStr);
+                    if (api.isMapped()) {
+                        if (!mappedApiIds.contains(apiId)) {
+                            idsToAdd.add(apiId);
+                        }
+                    } else {
+                        if (mappedApiIds.contains(apiId)) {
+                            idsToRemove.add(apiId);
+                        }
+                    }
+                } catch (IllegalArgumentException e) {
+                    log.warn("Invalid UUID format for apiConnectionId: {}", apiIdStr);
+                }
+            }
+
+            if (!idsToRemove.isEmpty()) {
+                roleApiPermissions.removeIf(rap -> idsToRemove.contains(rap.getId().getApiConnectionId()));
+            }
+
+            if (!idsToAdd.isEmpty()) {
+                List<ApiConnection> apiConnections = apiConnectionRepository.findAllById(idsToAdd);
+                for (ApiConnection apiConnection : apiConnections) {
+                    roleApiPermissions.add(buildRoleApiPermission(apiConnection, group));
+                }
+            }
+        }
+
         Group saved = groupRepository.save(group);
+        dynamicSecurityService.refreshPermissionCache();
+        roleApiPermissionEventPublisher.publish(new PermissionUpdateEvent("ALL", "", ""));
         return GroupResponse.toDTO(saved);
     }
 
@@ -240,6 +262,55 @@ public class GroupServiceImp implements GroupService {
         group.getRoleViewFuncPermissions().removeIf(vfp -> Objects.equals(vfp.getId().getGroupId(), groupId)
                 && Objects.equals(vfp.getId().getViewFuncId(), viewFunctionId));
         return GroupResponse.toDTO(groupRepository.save(group));
+    }
+
+    private List<GroupApiPermission> getGroupApiPermissions(Group group) {
+        var allActiveApiConnections = apiConnectionRepository.findAllByActiveStatus(ActiveStatus.ACTIVE);
+
+        var mappingApiConnectionsByIdMap = group.getApiConnections()
+                .stream().collect(Collectors.toMap(ApiConnection::getId, Function.identity()));
+
+        List<GroupApiPermission> apiPermissions = new ArrayList<>();
+        for (ApiConnection apiConnection : allActiveApiConnections) {
+            boolean isMapped = mappingApiConnectionsByIdMap.containsKey(apiConnection.getId());
+            GroupApiPermission permission = GroupApiPermission.of(apiConnection, isMapped);
+            apiPermissions.add(permission);
+        }
+
+        return apiPermissions;
+    }
+
+    private Specification<Group> buildSpecification(GroupFilter filter) {
+        return (root, query, criteriaBuilder) -> {
+            if (filter == null) {
+                return criteriaBuilder.conjunction();
+            }
+
+            List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();
+
+            if (StringUtils.hasText(filter.getCode())) {
+                predicates.add(criteriaBuilder.like(
+                        criteriaBuilder.lower(root.get("code")),
+                        "%" + filter.getCode().toLowerCase() + "%"
+                ));
+            }
+
+            if (StringUtils.hasText(filter.getName())) {
+                predicates.add(criteriaBuilder.like(
+                        criteriaBuilder.lower(root.get("name")),
+                        "%" + filter.getName().toLowerCase() + "%"
+                ));
+            }
+
+            if (StringUtils.hasText(filter.getStatus())) {
+                predicates.add(criteriaBuilder.equal(
+                        root.get("status"),
+                        filter.getStatus()
+                ));
+            }
+
+            return criteriaBuilder.and(predicates.toArray(new jakarta.persistence.criteria.Predicate[0]));
+        };
     }
 
     private Group getGroupById(UUID groupId) throws AuthException {

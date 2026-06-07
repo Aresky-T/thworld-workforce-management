@@ -27,6 +27,7 @@ public class GroupDetails {
     private String modifiedAt;
     private String modifiedBy;
     private List<UserInfo> users;
+    private List<GroupApiPermission> permissionTrees;
     private List<ApiConnectionInfo> apiConnections;
     private List<ViewFunctionInfo> viewFunctions;
 
@@ -47,6 +48,27 @@ public class GroupDetails {
                 .apiConnections(group.getRoleApiPermissions() != null
                     ? group.getRoleApiPermissions().stream().map(ApiConnectionInfo::fromEntity).toList()
                     : List.of())
+                .viewFunctions(group.getRoleViewFuncPermissions() != null
+                    ? group.getRoleViewFuncPermissions().stream().map(ViewFunctionInfo::fromEntity).toList()
+                    : List.of())
+                .build();
+    }
+
+    public static GroupDetails toDTO(Group group, List<GroupApiPermission> apiPermissions) {
+        return GroupDetails.builder()
+                .id(group.getId().toString())
+                .code(group.getCode())
+                .name(group.getName())
+                .description(group.getDescription())
+                .status(group.getStatus().getId())
+                .createdAt(DateUtils.formatDateTime(group.getCreatedAt()))
+                .createdBy(group.getCreatedBy())
+                .modifiedAt(DateUtils.formatDateTime(group.getModifiedAt()))
+                .modifiedBy(group.getModifiedBy())
+                .users(group.getUserGroupMappings() != null
+                    ? group.getUserGroupMappings().stream().map(UserInfo::fromEntity).toList()
+                    : List.of())
+                .permissionTrees(apiPermissions)
                 .viewFunctions(group.getRoleViewFuncPermissions() != null
                     ? group.getRoleViewFuncPermissions().stream().map(ViewFunctionInfo::fromEntity).toList()
                     : List.of())

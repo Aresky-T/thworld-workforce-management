@@ -15,8 +15,8 @@ spring:
     redis:
       host: ${REDIS_SERVER_HOST:localhost}
       port: ${REDIS_SERVER_PORT:6379}
-      username: ${REDIS_SERVER_USER:admin}
-      password: ${REDIS_SERVER_PASS:admin}
+      username: ${REDIS_SERVER_USER:superadmin}
+      password: ${REDIS_SERVER_PASS:Thworld123!@#sa}
       timeout: 5000ms
       connect-timeout: 5000ms
       client-type: lettuce

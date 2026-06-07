@@ -7,11 +7,9 @@ import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.authorization.AuthorizationResult;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.stereotype.Component;
 
-import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Supplier;
@@ -63,7 +61,11 @@ public class DynamicAuthorizationManager implements AuthorizationManager<Request
             return new AuthorizationDecision(false);
         }
 
-        boolean hasAccess = roles.stream().anyMatch(apiAllowedRoles::contains);
+        boolean hasAccess = roles.stream().anyMatch(role ->
+                apiAllowedRoles.getFirst().equals("ROLE_ANONYMOUS")
+                        || apiAllowedRoles.getFirst().equals("PERMIT_ALL")
+                        || apiAllowedRoles.getFirst().equals("ROLE_ALL_GROUP")
+                        || apiAllowedRoles.contains(role));
         
         if (hasAccess) {
             log.info("Access GRANTED to user {} for URI: {}", currentAuth.getName(), context.getRequest().getRequestURI());

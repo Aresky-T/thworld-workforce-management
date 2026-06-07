@@ -6,8 +6,12 @@ import com.thworld.auth_service.dto.apiconnection.ApiConnectionUpdateForm;
 import com.thworld.auth_service.dto.apiconnection.ApiConnectionDetails;
 import com.thworld.auth_service.dto.apiconnection.ApiConnectionResponse;
 import com.thworld.auth_service.entity.ApiConnection;
+import com.thworld.auth_service.enumerate.ActiveStatus;
+import com.thworld.auth_service.event.PermissionUpdateEvent;
+import com.thworld.auth_service.event.publisher.RoleApiPermissionEventPublisher;
 import com.thworld.auth_service.exception.AuthException;
 import com.thworld.auth_service.repository.ApiConnectionRepository;
+import com.thworld.auth_service.security.DynamicSecurityService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -26,6 +30,8 @@ import java.util.UUID;
 public class ApiConnectionServiceImp implements ApiConnectionService {
 
     private final ApiConnectionRepository apiConnectionRepository;
+    private final DynamicSecurityService dynamicSecurityService;
+    private final RoleApiPermissionEventPublisher roleApiPermissionEventPublisher;
 
     @Override
     public Page<ApiConnectionResponse> getAll(Pageable pageable, ApiConnectionFilter filter) {
@@ -42,6 +48,20 @@ public class ApiConnectionServiceImp implements ApiConnectionService {
             }
 
             List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();
+
+            if (StringUtils.hasText(filter.getService())) {
+                predicates.add(criteriaBuilder.like(
+                        criteriaBuilder.lower(root.get("service")),
+                        "%" + filter.getService().toLowerCase() + "%"
+                ));
+            }
+
+            if (StringUtils.hasText(filter.getController())) {
+                predicates.add(criteriaBuilder.like(
+                        criteriaBuilder.lower(root.get("controller")),
+                        "%" + filter.getController().toLowerCase() + "%"
+                ));
+            }
 
             if (StringUtils.hasText(filter.getEndpoint())) {
                 predicates.add(criteriaBuilder.like(
@@ -64,6 +84,13 @@ public class ApiConnectionServiceImp implements ApiConnectionService {
                 ));
             }
 
+            if (StringUtils.hasText(filter.getActiveStatus())) {
+                predicates.add(criteriaBuilder.equal(
+                        root.get("activeStatus"),
+                        filter.getActiveStatus()
+                ));
+            }
+
             return criteriaBuilder.and(predicates.toArray(new jakarta.persistence.criteria.Predicate[0]));
         };
     }
@@ -81,6 +108,7 @@ public class ApiConnectionServiceImp implements ApiConnectionService {
         log.info("Creating api connection with endpoint: {}", form.getEndpoint());
         ApiConnection apiConnection = ApiConnectionCreateForm.toEntity(form);
         ApiConnection saved = apiConnectionRepository.save(apiConnection);
+        refreshRolePermissions();
         return ApiConnectionResponse.toDTO(saved);
     }
 
@@ -90,6 +118,12 @@ public class ApiConnectionServiceImp implements ApiConnectionService {
         ApiConnection apiConnection = apiConnectionRepository.findById(id)
                 .orElseThrow(() -> new AuthException("ApiConnection not found with id: " + id));
 
+        if (form.getService() != null) {
+            apiConnection.setService(form.getService());
+        }
+        if (form.getController() != null) {
+            apiConnection.setController(form.getController());
+        }
         if (form.getEndpoint() != null) {
             apiConnection.setEndpoint(form.getEndpoint());
         }
@@ -102,8 +136,13 @@ public class ApiConnectionServiceImp implements ApiConnectionService {
         if (form.getDescription() != null) {
             apiConnection.setDescription(form.getDescription());
         }
+        ActiveStatus activeStatus = ActiveStatus.fromId(form.getActiveStatus());
+        if (activeStatus != null) {
+            apiConnection.setActiveStatus(activeStatus);
+        }
 
         ApiConnection saved = apiConnectionRepository.save(apiConnection);
+        refreshRolePermissions();
         return ApiConnectionResponse.toDTO(saved);
     }
 
@@ -114,5 +153,10 @@ public class ApiConnectionServiceImp implements ApiConnectionService {
             throw new AuthException("ApiConnection not found with id: " + id);
         }
         apiConnectionRepository.deleteById(id);
+    }
+
+    private void refreshRolePermissions() {
+        dynamicSecurityService.refreshPermissionCache();
+        roleApiPermissionEventPublisher.publish(new PermissionUpdateEvent("ALL", "", ""));
     }
 }

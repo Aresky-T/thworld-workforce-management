@@ -3,6 +3,8 @@ package com.thworld.auth_service.dto.group;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.util.List;
+
 @Data
 @NoArgsConstructor
 public class GroupUpdateForm {
@@ -11,4 +13,5 @@ public class GroupUpdateForm {
     private boolean fullAccessApi;
     private boolean fullAccessView;
     private String status;
+    private List<GroupApiPermission> permissionTrees;
 }

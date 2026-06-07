@@ -11,6 +11,10 @@ message GetAllApiConnectionsRequest {
   // empty request
 }
 
+message GetAllApiConnectionsByServiceRequest {
+  string service = 1;
+}
+
 message ApiConnectionListResponse {
   repeated entity.v1.ApiConnection api_connection = 1;
   bool success = 2;
@@ -19,4 +23,5 @@ message ApiConnectionListResponse {
 
 service ApiConnectionService {
   rpc GetAllApiConnections(GetAllApiConnectionsRequest) returns (ApiConnectionListResponse);
+  rpc GetAllApiConnectionsByService(GetAllApiConnectionsByServiceRequest) returns (ApiConnectionListResponse);
 }

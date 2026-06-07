@@ -1,5 +1,6 @@
 package com.thworld.auth_service.entity;
 
+import com.thworld.auth_service.enumerate.ActiveStatus;
 import com.thworld.auth_service.enumerate.ApiAccessLevel;
 import com.thworld.auth_service.enumerate.ApiMethod;
 import jakarta.persistence.*;
@@ -26,6 +27,12 @@ public class ApiConnection implements Serializable {
     @Column(name = "id", columnDefinition = "uuid")
     private UUID id;
 
+    @Column(name = "service", nullable = false, length = 100)
+    private String service;
+
+    @Column(name = "controller", nullable = false, length = 100)
+    private String controller;
+
     @Column(name = "endpoint", nullable = false, unique = true)
     private String endpoint;
 
@@ -37,6 +44,9 @@ public class ApiConnection implements Serializable {
 
     @Column(name = "description", length = 500)
     private String description;
+
+    @Column(name = "active_status", length = 50)
+    private ActiveStatus activeStatus;
 
     @ToString.Exclude
     @EqualsAndHashCode.Exclude

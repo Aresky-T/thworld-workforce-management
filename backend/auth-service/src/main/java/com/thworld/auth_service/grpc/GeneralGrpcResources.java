@@ -195,6 +195,8 @@ public class GeneralGrpcResources {
                 .setMethod(buildOptionalApiMethod(apiConnection.getMethod()))
                 .setDescription(buildOptionalString(apiConnection.getDescription()))
                 .addAllGroups(apiConnection.getGroups().stream().map(GeneralGrpcResources::convertGroupToProto).toList())
+                .setService(apiConnection.getService() != null ? apiConnection.getService() : "")
+                .setController(apiConnection.getController() != null ? apiConnection.getController() : "")
                 .build();
     }
 }

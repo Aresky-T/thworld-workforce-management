@@ -2,6 +2,7 @@ package com.thworld.auth_service.security;
 
 import com.thworld.auth_service.entity.ApiConnection;
 import com.thworld.auth_service.entity.RoleApiPermission;
+import com.thworld.auth_service.enumerate.ActiveStatus;
 import com.thworld.auth_service.repository.ApiConnectionRepository;
 import com.thworld.auth_service.repository.GroupRepository;
 import lombok.RequiredArgsConstructor;
@@ -15,9 +16,7 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Collections;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
@@ -42,7 +41,9 @@ public class DynamicSecurityService {
         permissionCache.clear();
 
         // Lấy danh sách tất cả api
-        List<ApiConnection> apiConnections = apiConnectionRepository.findAll();
+        List<ApiConnection> apiConnections = apiConnectionRepository
+                .findAllByServiceAndActiveStatus("AUTH_SERVICE", ActiveStatus.ACTIVE);
+
         for (ApiConnection api : apiConnections) {
             String pattern = api.getEndpoint();
             String method = api.getMethod() != null ? api.getMethod().name() : null;
@@ -56,11 +57,17 @@ public class DynamicSecurityService {
                 }
 
                 // Lấy danh sách nhóm NSD được phép truy cập ứng với từng api
-                List<String> allowedRoles = api.getRoleApiPermissions().stream()
-                        .map(RoleApiPermission::getGroup)
-                        .map(group -> "ROLE_" + group.getCode().toUpperCase())
-                        .distinct()
-                        .collect(Collectors.toList());
+                // Lấy danh sách nhóm NSD được phép truy cập ứng với từng api
+                List<String> allowedRoles = new ArrayList<>();
+                switch (api.getAccessLevel()) {
+                    case PUBLIC -> allowedRoles.add("ROLE_ANONYMOUS");
+                    case AUTHENTICATED -> allowedRoles.add("ROLE_ALL_GROUP");
+                    case BASED_ROLE -> allowedRoles = api.getRoleApiPermissions().stream()
+                            .map(RoleApiPermission::getGroup)
+                            .map(group -> "ROLE_" + group.getCode().toUpperCase())
+                            .distinct()
+                            .collect(Collectors.toList());
+                }
 
                 permissionCache.put(matcher, allowedRoles);
                 log.debug("Put endpoint [{} - {}] to permission cache success!", method, pattern);
