@@ -9,4 +9,6 @@ public interface ApiConnectionGrpcService {
 
     List<ApiConnection> getAll();
 
+    List<ApiConnection> getAllByService(String service);
+
 }

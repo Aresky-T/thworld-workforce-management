@@ -1,5 +1,6 @@
 package com.thworld.scheduling_service.dto.schedule;
 
+import com.thworld.scheduling_service.solver.domain.ScheduleRequirement;
 import com.thworld.scheduling_service.solver.domain.Shift;
 import com.thworld.scheduling_service.solver.domain.Staff;
 import com.thworld.scheduling_service.solver.domain.Zone;
@@ -23,5 +24,5 @@ public class BranchSchedule {
     private List<Staff> staffs;
     private List<Shift> shifts;
     private List<Zone> zones;
-    // private List<ScheduleRequirement> requirements;
+    private List<ScheduleRequirement> requirements;
 }

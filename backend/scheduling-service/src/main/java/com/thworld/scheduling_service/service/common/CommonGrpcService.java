@@ -3,6 +3,7 @@ package com.thworld.scheduling_service.service.common;
 import com.thworld.grpc.entity.v1.*;
 
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 public interface CommonGrpcService {
@@ -12,6 +13,8 @@ public interface CommonGrpcService {
     Branch getBranchByCode(String branchCode);
 
     Branch getBranchByCode(String branchCode, boolean withStaffs, boolean withShifts, boolean withZone);
+
+    Staff getStaffById(UUID staffId, boolean withPosition, boolean withContract, boolean withSkills);
 
     Staff getStaffByAccountId(UUID accountId, boolean withPosition, boolean withContract, boolean withSkills);
 
@@ -30,6 +33,10 @@ public interface CommonGrpcService {
     Position getPositionById(UUID positionId, boolean withSkills);
 
     Position getPositionByCode(String positionCode, boolean withSkills);
+
+    List<Staff> getStaffsByIds(Set<UUID> ids, boolean withPosition, boolean withContract, boolean withSkills);
+
+    List<Staff> getStaffsByCodes(List<String> codes, boolean withPosition, boolean withContract, boolean withSkills);
 
     List<Staff> getStaffsByBranchId(UUID branchId, boolean withPosition, boolean withContract, boolean withSkills);
 

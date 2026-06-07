@@ -2,8 +2,6 @@ package com.thworld.scheduling_service.repository;
 
 import com.thworld.scheduling_service.entity.LeaveRequest;
 import com.thworld.scheduling_service.enumerate.ApproveStatus;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;

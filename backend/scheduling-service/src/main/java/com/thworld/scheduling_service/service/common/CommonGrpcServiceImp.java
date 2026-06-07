@@ -13,9 +13,7 @@ import com.thworld.grpc.service.v1.shift.GetShiftByIdRequest;
 import com.thworld.grpc.service.v1.shift.GetShiftsByBranchIdRequest;
 import com.thworld.grpc.service.v1.shift.ShiftServiceGrpc;
 import com.thworld.grpc.service.v1.skill.*;
-import com.thworld.grpc.service.v1.staff.GetStaffByAccountIdRequest;
-import com.thworld.grpc.service.v1.staff.GetStaffsByBranchIdRequest;
-import com.thworld.grpc.service.v1.staff.StaffServiceGrpc;
+import com.thworld.grpc.service.v1.staff.*;
 import com.thworld.grpc.service.v1.zone.GetZoneByCodeRequest;
 import com.thworld.grpc.service.v1.zone.GetZoneByIdRequest;
 import com.thworld.grpc.service.v1.zone.GetZonesByBranchIdRequest;
@@ -31,7 +29,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -132,6 +130,29 @@ public class CommonGrpcServiceImp implements CommonGrpcService {
     }
 
     @Override
+    public Staff getStaffById(UUID staffId, boolean withPosition, boolean withContract, boolean withSkills) {
+        try {
+            log.info("getStaffById from common-service started!");
+            GetStaffByIdRequest request = GetStaffByIdRequest.newBuilder()
+                    .setId(Uuid.UUID.newBuilder().setValue(staffId.toString()).build())
+                    .setWithPosition(withPosition)
+                    .setWithContract(withContract)
+                    .setWithSkills(withSkills)
+                    .build();
+            var response = getStaffServiceBlockingStub().getStaffById(request);
+            if (!response.hasStaff()) {
+                log.error("getStaffById failed, response={}", response.getMessage());
+                return null;
+            }
+            log.info("getStaffById from common-service success!");
+            return response.getStaff();
+        } catch (Exception e) {
+            log.error("getStaffById failed", e);
+            return null;
+        }
+    }
+
+    @Override
     public Staff getStaffByAccountId(UUID accountId, boolean withPosition, boolean withContract, boolean withSkills) {
         try {
             log.info("getStaffByUserId from common-service started!");
@@ -188,6 +209,51 @@ public class CommonGrpcServiceImp implements CommonGrpcService {
     @Override
     public List<Staff> getStaffsByBranchId(UUID branchId) {
         return getStaffsByBranchId(branchId, false, false, false);
+    }
+
+    @Override
+    public List<Staff> getStaffsByIds(Set<UUID> ids, boolean withPosition, boolean withContract, boolean withSkills) {
+        try {
+            log.info("getStaffsByIds from common-service started!");
+            Set<Uuid.UUID> protoIds = ids.stream()
+                    .map(id -> Uuid.UUID.newBuilder().setValue(id.toString()).build())
+                    .collect(Collectors.toSet());
+
+            GetStaffsByIdListRequest request = GetStaffsByIdListRequest.newBuilder()
+                    .addAllIds(protoIds)
+                    .build();
+
+            var response = getStaffServiceBlockingStub().getStaffsByIdList(request);
+            if (!response.getSuccess()) {
+                log.error("getStaffsByIds failed, response={}", response.getMessage());
+                return Collections.emptyList();
+            }
+            log.info("getStaffsByIds from common-service success!");
+            return response.getStaffsList();
+        } catch (Exception e) {
+            log.error("getStaffsByIds failed", e);
+            return Collections.emptyList();
+        }
+    }
+
+    @Override
+    public List<Staff> getStaffsByCodes(List<String> codes, boolean withPosition, boolean withContract, boolean withSkills) {
+        try {
+            log.info("getStaffsByCodes from common-service started!");
+            GetStaffsByCodeListRequest request = GetStaffsByCodeListRequest.newBuilder()
+                    .addAllCodes(codes)
+                    .build();
+            var response = getStaffServiceBlockingStub().getStaffsByCodeList(request);
+            if (!response.getSuccess()) {
+                log.error("getStaffsByCodes failed, response={}", response.getMessage());
+                return Collections.emptyList();
+            }
+            log.info("getStaffsByCodes from common-service success!");
+            return response.getStaffsList();
+        } catch (Exception e) {
+            log.error("getStaffsByCodes failed", e);
+            return Collections.emptyList();
+        }
     }
 
     @Override
@@ -444,7 +510,7 @@ public class CommonGrpcServiceImp implements CommonGrpcService {
                 return false;
             }
 
-            Branch branch = response.getBranch();
+            // Branch branch = response.getBranch();
             //branchByIdMap.put(branchId, branch);
             log.info("existsBranchById from common-service success!");
             return true;

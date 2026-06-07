@@ -4,19 +4,20 @@ import ai.timefold.solver.core.api.score.analysis.ScoreAnalysis;
 import ai.timefold.solver.core.api.score.buildin.hardsoft.HardSoftScore;
 import ai.timefold.solver.core.api.solver.ScoreAnalysisFetchPolicy;
 import ai.timefold.solver.core.api.solver.SolverStatus;
+import com.thworld.grpc.entity.v1.Staff;
 import com.thworld.scheduling_service.dto.ApiResponse;
-import com.thworld.scheduling_service.dto.schedule.AutoScheduleRequest;
-import com.thworld.scheduling_service.dto.schedule.AutoScheduleResponse;
-import com.thworld.scheduling_service.dto.schedule.BranchSchedule;
-import com.thworld.scheduling_service.dto.schedule.ScheduleDetails;
+import com.thworld.scheduling_service.dto.schedule.*;
 import com.thworld.scheduling_service.entity.Schedule;
+import com.thworld.scheduling_service.enumerate.ActiveStatus;
 import com.thworld.scheduling_service.enumerate.ApproveStatus;
 import com.thworld.scheduling_service.exception.SchedulingException;
+import com.thworld.scheduling_service.security.SecurityUser;
 import com.thworld.scheduling_service.service.common.CommonGrpcService;
 import com.thworld.scheduling_service.service.desiredshift.DesiredShiftService;
 import com.thworld.scheduling_service.service.leaverequest.LeaveRequestService;
 import com.thworld.scheduling_service.service.schedule.AutoScheduleService;
 import com.thworld.scheduling_service.service.schedule.ScheduleService;
+import com.thworld.scheduling_service.service.schedulerequirement.ScheduleRequirementService;
 import com.thworld.scheduling_service.solver.domain.DesiredShift;
 import com.thworld.scheduling_service.solver.domain.SchedulePlan;
 import com.thworld.scheduling_service.solver.mapper.ScheduleDomainMapper;
@@ -25,6 +26,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
@@ -43,7 +46,7 @@ public class ScheduleController {
     private final CommonGrpcService commonGrpcService;
     private final LeaveRequestService leaveRequestService;
     private final DesiredShiftService desiredShiftService;
-    // private final ScheduleRequirementService scheduleRequirementService;
+    private final ScheduleRequirementService scheduleRequirementService;
 
     // ─────────────────────────────────────────────
     // 1. GET /api/v1/schedules — List kê tất cả job IDs
@@ -133,6 +136,12 @@ public class ScheduleController {
         return ResponseEntity.ok(ApiResponse.success("Cleared %d jobs".formatted(count)));
     }
 
+    @PostMapping("/{scheduleId}/publish")
+    public ResponseEntity<ApiResponse<Void>> publishSchedule(@PathVariable String scheduleId) {
+        scheduleService.publishScheduleById(UUID.fromString(scheduleId));
+        return ResponseEntity.ok(ApiResponse.success("Published schedule successfully!"));
+    }
+
     @GetMapping("/branch/{branchId}")
     public ResponseEntity<ApiResponse<?>> getBranchScheduleByBranchIdAndWeekStart(
             @PathVariable String branchId, @RequestParam LocalDate weekStart, @RequestParam LocalDate weekEnd
@@ -209,6 +218,12 @@ public class ScheduleController {
 
         Schedule schedule = scheduleService.getByBranchIdAndWeekStart(branchUuid, weekStart).orElse(null);
 
+        List<com.thworld.scheduling_service.solver.domain.ScheduleRequirement> solverRequirements = scheduleRequirementService
+                .findAllEffectiveByBranchId(branchUuid, weekStart, weekEnd, ActiveStatus.ACTIVE)
+                .stream()
+                .map(ScheduleDomainMapper::convertToScheduleRequirement)
+                .toList();
+
         BranchSchedule branchSchedule = BranchSchedule.builder()
                 .branchId(branchId)
                 .weekStart(weekStart)
@@ -217,55 +232,99 @@ public class ScheduleController {
                 .shifts(solverShifts)
                 .zones(solverZones)
                 .staffs(solverStaffs)
+                .requirements(solverRequirements)
                 .build();
 
         return ResponseEntity.ok().body(ApiResponse.data(branchSchedule));
     }
 
-    /**
-     * @GetMapping("/status")
-     * public ResponseEntity<ApiResponse<?>> getScheduleStatus(
-     *
-     * @RequestParam UUID branchId, @RequestParam LocalDate weekStart
-     * ) {
-     * return
-     * ResponseEntity.ok().body(ApiResponse.data(scheduleService.getStatus(branchId,
-     * weekStart)));
-     * }
-     *
-     * @GetMapping("/details")
-     * public ResponseEntity<ApiResponse<?>> getScheduleByBranchIdAndWeekStart(
-     *
-     * @RequestParam UUID branchId, @RequestParam LocalDate weekStart
-     * ) {
-     * var schedule = scheduleService.getByBranchIdAndWeekStart(branchId,
-     * weekStart);
-     * return ResponseEntity.ok().body(ApiResponse.data(schedule));
-     * }
-     *
-     * @DeleteMapping("/{id}")
-     * public ResponseEntity<ApiResponse<?>> deleteSchedule(@PathVariable UUID id) {
-     * scheduleService.delete(id);
-     * return ResponseEntity.ok().body(ApiResponse.success("Schedule deleted"));
-     * }
-     */
+    @GetMapping("/staff/{staffId}")
+    public ResponseEntity<ApiResponse<StaffSchedule>> getStaffSchedule(
+            @PathVariable String staffId, @RequestParam LocalDate startDate, @RequestParam LocalDate endDate
+    ) {
+        UUID staffUuid = UUID.fromString(staffId);
 
-    /**
-     * @GetMapping("/{scheduleId}/status")
-     * public ResponseEntity<ScheduleStatusResponse> getScheduleStatus(@PathVariable
-     * UUID scheduleId) {
-     *
-     * }
-     *
-     * @PostMapping("/{scheduleId}/publish")
-     * public ResponseEntity<Void> publishSchedule(@PathVariable UUID scheduleId) {
-     *
-     * }
-     *
-     * @GetMapping("/{scheduleId}/score")
-     * public ResponseEntity<ScheduleScoreResponse> getScheduleScore(@PathVariable
-     * UUID scheduleId) {
-     *
-     * }
-     */
+        var staff = commonGrpcService.getStaffById(staffUuid, false, false, false);
+        if (staff == null) {
+            throw new SchedulingException("Staff not found with id: " + staffId);
+        }
+
+        List<StaffSchedule.ScheduleAssignmentInfo> scheduleAssignments = scheduleService
+                .getByStaffIdAndDateRange(staffUuid, startDate, endDate).stream()
+                .map(StaffSchedule.ScheduleAssignmentInfo::fromEntity).toList();
+
+        UUID branchId = staff.getBranchId().hasValue() ? UUID.fromString(staff.getBranchId().getValue().getValue()) : null;
+        List<com.thworld.scheduling_service.solver.domain.Zone> solverZones = new ArrayList<>();
+        List<com.thworld.scheduling_service.solver.domain.Shift> solverShifts = new ArrayList<>();
+
+        if (!scheduleAssignments.isEmpty()) {
+            solverZones = commonGrpcService.getZonesByBranchId(branchId).stream()
+                    .filter(z -> Objects.equals(z.getStatus(), com.thworld.grpc.enumerate.ActiveStatus.ACTIVE))
+                    .map(ScheduleDomainMapper::convertToSolverZone).toList();
+
+            solverShifts = commonGrpcService.getShiftsByBranchId(branchId).stream()
+                    .filter(s -> Objects.equals(s.getStatus(), com.thworld.grpc.enumerate.ActiveStatus.ACTIVE))
+                    .map(ScheduleDomainMapper::convertToSolverShift).toList();
+        }
+
+
+        /*Map<UUID, com.thworld.scheduling_service.solver.domain.Shift> shiftByIdMap = solverShifts.stream()
+                .collect(Collectors.toMap(com.thworld.scheduling_service.solver.domain.Shift::getId, Function.identity()));
+
+        Map<UUID, List<com.thworld.scheduling_service.solver.domain.UnavailableShift>> unavailableShiftsMap = Stream
+                .concat(
+                        leaveRequestService.findAllDailyRequestByStaffIdInWeek(
+                                Collections.singletonList(staffUuid), startDate, endDate, ApproveStatus.APPROVED).stream(),
+                        leaveRequestService.findAllShiftRequestByStaffIdInWeek(
+                                Collections.singletonList(staffUuid), startDate, endDate, ApproveStatus.APPROVED).stream()
+                )
+                .map(leaveReq -> {
+                    if (leaveReq.getShiftId() == null) {
+                        return ScheduleDomainMapper.convertToSolverUnavailableShift(leaveReq);
+                    }
+                    return ScheduleDomainMapper.convertToSolverUnavailableShift(leaveReq, shiftByIdMap.get(leaveReq.getShiftId()));
+                })
+                .collect(Collectors.groupingBy(com.thworld.scheduling_service.solver.domain.UnavailableShift::getStaffId));
+
+        List<com.thworld.scheduling_service.entity.DesiredShift> desiredShifts = desiredShiftService
+                .findAllByStaffIdAndWorkDateBetweenAndApproveStatus(staffUuid, startDate, endDate, ApproveStatus.APPROVED);
+
+        Map<UUID, List<com.thworld.scheduling_service.solver.domain.DesiredShift>> desiredShiftsMap = desiredShifts.stream()
+                .map(shiftPre -> ScheduleDomainMapper.convertToSolverDesiredShift(shiftPre, shiftByIdMap.get(shiftPre.getShiftId())))
+                .collect(Collectors.groupingBy(DesiredShift::getStaffId));*/
+
+        StaffSchedule staffSchedule = StaffSchedule.builder()
+                .staffCode(staff.getCode())
+                .staffName(staff.getFullName())
+                .startDate(startDate)
+                .endDate(endDate)
+                .assignments(scheduleAssignments)
+                .shifts(solverShifts)
+                .zones(solverZones)
+                .build();
+
+        return ResponseEntity.ok().body(ApiResponse.data(staffSchedule));
+    }
+
+    @PatchMapping("/{scheduleId}")
+    public ResponseEntity<ApiResponse<?>> updateBranchSchedule(
+            Authentication authentication, @PathVariable String scheduleId, @RequestBody @Valid ScheduleUpdateForm form
+    ) {
+        Staff manager = getStaffFromAuthentication(authentication);
+        UUID managerId = UUID.fromString(manager.getId().getValue());
+        Schedule schedule = scheduleService.update(UUID.fromString(scheduleId), managerId, form);
+        return ResponseEntity.ok(ApiResponse.data(ScheduleDetails.fromEntity(schedule)));
+    }
+
+    public Staff getStaffFromAuthentication(Authentication auth) {
+        SecurityUser authUser = (SecurityUser) auth.getPrincipal();
+        if (authUser == null || authUser.getId() == null) {
+            throw new BadCredentialsException("Invalid credentials!");
+        }
+        var staff = commonGrpcService.getStaffByAccountId(authUser.getId(), false, false, false);
+        if (staff == null) {
+            throw new SchedulingException("NOT_FOUND", "Staff info not found for user!");
+        }
+        return staff;
+    }
 }

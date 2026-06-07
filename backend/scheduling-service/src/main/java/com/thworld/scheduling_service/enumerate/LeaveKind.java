@@ -1,13 +1,19 @@
 package com.thworld.scheduling_service.enumerate;
 
 public enum LeaveKind implements EnumClass<String> {
-    DAILY("DAILY"),
-    SHIFT("SHIFT");
+    DAILY("DAILY", "Nghỉ phép ngày"),
+    SHIFT("SHIFT", "Nghỉ phép ca");
 
     private final String id;
+    private final String nameVi;
 
-    LeaveKind(String id) {
+    LeaveKind(String id, String nameVi) {
         this.id = id;
+        this.nameVi = nameVi;
+    }
+
+    public String getNameVi() {
+        return nameVi;
     }
 
     @Override

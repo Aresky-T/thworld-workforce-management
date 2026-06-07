@@ -13,6 +13,7 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -44,7 +45,7 @@ public class DynamicSecurityService {
         permissionCache.clear();
 
         // Lấy danh sách tất cả api
-        List<ApiConnection> apiConnections = apiConnectionGrpcService.getAll();
+        List<ApiConnection> apiConnections = apiConnectionGrpcService.getAllByService("SCHEDULING_SERVICE");
         for (ApiConnection api : apiConnections) {
             String pattern = api.getEndpoint();
             String method = api.hasMethod() ? api.getMethod().getValue().name() : "NULL";
@@ -59,11 +60,17 @@ public class DynamicSecurityService {
                 }
 
                 // Lấy danh sách nhóm NSD được phép truy cập ứng với từng api
-                List<String> allowedRoles = api.getGroupsList()
-                        .stream()
-                        .map(group -> "ROLE_" + group.getCode().toUpperCase())
-                        .distinct()
-                        .collect(Collectors.toList());
+                List<String> allowedRoles = new ArrayList<>();
+                switch (api.getAccessLevel()) {
+                    case PUBLIC -> allowedRoles.add("ROLE_ANONYMOUS");
+                    case AUTHENTICATED -> allowedRoles.add("ROLE_ALL_GROUP");
+                    case BASED_ROLE -> allowedRoles = api.getGroupsList()
+                            .stream()
+                            .map(group -> "ROLE_" + group.getCode().toUpperCase())
+                            .distinct()
+                            .collect(Collectors.toList());
+                    default -> {}
+                }
 
                 permissionCache.put(matcher, allowedRoles);
                 log.debug("Put endpoint [{} - {}] to permission cache success!", method, pattern);

@@ -1,31 +1,34 @@
 package com.thworld.scheduling_service.dto.shiftswap;
 
 import jakarta.validation.constraints.NotNull;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import lombok.*;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.UUID;
 
-@Data
+@Getter
+@Setter
+@Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@Builder
 public class ShiftSwapCreateForm {
-    @NotNull(message = "Requester ID is required")
-    private UUID requesterId;
-
-    @NotNull(message = "Target ID is required")
-    private UUID targetId;
-
-    @NotNull(message = "Requester assignment ID is required")
+    @NotNull
     private UUID requesterAssignmentId;
 
-    private UUID targetAssignmentId;
+    @NotNull
+    private String swapType; // "SWAP" | "GIVE"
 
-    @NotNull(message = "Swap type is required")
-    private String swapType;
+    @NotNull
+    private LocalDate startDate;
+    @NotNull
+    private LocalDate endDate;
+
+    // Required for SWAP type - the shift A wants to receive
+    private UUID desiredShiftId;
+    private LocalDate desiredWorkDate;
+
 
     private String reason;
+    private LocalDateTime expiresAt;
 }

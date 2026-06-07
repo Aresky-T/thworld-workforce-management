@@ -6,7 +6,6 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDate;
-import java.time.LocalTime;
 import java.util.UUID;
 
 @Data
@@ -14,14 +13,10 @@ import java.util.UUID;
 @AllArgsConstructor
 @Builder
 public class ScheduleAssignmentUpdateForm {
-    private UUID scheduleId;
+    private UUID id;
     private LocalDate workDate;
     private UUID staffId;
     private UUID shiftId;
     private UUID zoneId;
-    private LocalTime actualStart;
-    private LocalTime actualEnd;
-    private Boolean isAutoAssigned;
     private String notes;
-    private String publishedStatus;
 }

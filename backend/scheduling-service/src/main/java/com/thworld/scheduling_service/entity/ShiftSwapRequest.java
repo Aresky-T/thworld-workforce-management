@@ -2,6 +2,7 @@ package com.thworld.scheduling_service.entity;
 
 import com.thworld.scheduling_service.entity.auditor.AuditableEntity;
 import com.thworld.scheduling_service.enumerate.ApproveStatus;
+import com.thworld.scheduling_service.enumerate.ShiftSwapStatus;
 import com.thworld.scheduling_service.enumerate.ShiftSwapType;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
@@ -10,6 +11,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.experimental.SuperBuilder;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -27,20 +29,34 @@ public class ShiftSwapRequest extends AuditableEntity {
     @Column(name = "id", updatable = false, nullable = false)
     private UUID id;
 
+    @Column(name = "branch_id", nullable = false)
+    private UUID branchId;
+
     @Column(name = "requester_id", nullable = false)
     private UUID requesterId;
 
-    @Column(name = "target_id", nullable = false)
+    @Column(name = "target_id")
     private UUID targetId;
 
-    @Column(name = "requester_assignment_id", nullable = false)
-    private UUID requesterAssignmentId;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "requester_assignment_id", nullable = false)
+    private ScheduleAssignment requesterAssignment;
 
-    @Column(name = "target_assignment_id")
-    private UUID targetAssignmentId;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "target_assignment_id")
+    private ScheduleAssignment targetAssignment;
 
     @Column(name = "swap_type", nullable = false, length = 20)
     private ShiftSwapType swapType;
+
+    @Column(name = "status", nullable = false, length = 20)
+    private ShiftSwapStatus status;
+
+    @Column(name = "desired_shift_id")
+    private UUID desiredShiftId;
+
+    @Column(name = "desired_work_date")
+    private LocalDate desiredWorkDate;
 
     @Column(name = "reason", columnDefinition = "TEXT")
     private String reason;
@@ -57,4 +73,9 @@ public class ShiftSwapRequest extends AuditableEntity {
     @Column(name = "approved_at")
     private LocalDateTime approvedAt;
 
+    @Column(name = "responded_at")
+    private LocalDateTime respondedAt;
+
+    @Column(name = "expires_at")
+    private LocalDateTime expiresAt;
 }

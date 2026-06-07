@@ -80,4 +80,12 @@ public class GeneralResources {
         if (value == null) return;
         map.put(key, value);
     }
+
+    public static boolean isNullOrEmpty(String string) {
+        return string == null || string.isEmpty();
+    }
+
+    public static boolean isNullOrEmpty(Collection<?> collection) {
+        return collection == null || collection.isEmpty();
+    }
 }

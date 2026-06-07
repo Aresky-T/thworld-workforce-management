@@ -53,10 +53,10 @@ thworld:
   config:
     grpc:
       auth-service:
-        host: ${GRPC_AUTH_SERVICE_HOST:172.20.0.6}
+        host: ${GRPC_AUTH_SERVICE_HOST:172.20.0.5}
         port: ${GRPC_AUTH_SERVICE_PORT:50083}
       common-service:
-        host: ${GRPC_COMMON_SERVICE_HOST:172.20.0.7}
+        host: ${GRPC_COMMON_SERVICE_HOST:127.0.0.1}
         port: ${GRPC_COMMON_SERVICE_PORT:50082}
 # ---------------
 # Timefold config

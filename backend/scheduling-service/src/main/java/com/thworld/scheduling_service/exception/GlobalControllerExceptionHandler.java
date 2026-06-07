@@ -2,6 +2,7 @@ package com.thworld.scheduling_service.exception;
 
 import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
 import com.thworld.scheduling_service.dto.ApiResponse;
+import com.thworld.scheduling_service.utils.GeneralResources;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.validation.ValidationException;
 import org.slf4j.Logger;
@@ -29,7 +30,8 @@ public class GlobalControllerExceptionHandler {
     @ExceptionHandler(SchedulingException.class)
     public ResponseEntity<ApiResponse<Void>> handlingSchedulingException(SchedulingException ex) {
         log.error("SchedulingException: {}", ex.getMessage());
-        return ResponseEntity.badRequest().body(ApiResponse.failure("BAD_REQUEST", ex.getMessage()));
+        String errorCode = GeneralResources.isNullOrEmpty(ex.getCode()) ? "BAD_REQUEST" : ex.getCode();
+        return ResponseEntity.badRequest().body(ApiResponse.failure(errorCode, ex.getMessage()));
     }
 
     @ExceptionHandler(BadSqlGrammarException.class)

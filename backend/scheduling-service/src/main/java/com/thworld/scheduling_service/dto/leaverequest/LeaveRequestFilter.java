@@ -14,7 +14,6 @@ import java.util.UUID;
 @AllArgsConstructor
 public class LeaveRequestFilter {
     private UUID branchId;
-    private UUID staffId;
     private UUID shiftId;
     private String leaveType;
     private String leaveKind;

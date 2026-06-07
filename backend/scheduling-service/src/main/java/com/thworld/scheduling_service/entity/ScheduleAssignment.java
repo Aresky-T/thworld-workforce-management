@@ -1,7 +1,6 @@
 package com.thworld.scheduling_service.entity;
 
 import com.thworld.scheduling_service.entity.auditor.AuditableEntity;
-import com.thworld.scheduling_service.enumerate.ScheduleStatus;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -44,7 +43,7 @@ public class ScheduleAssignment extends AuditableEntity {
     @Column(name = "zone_id")
     private UUID zoneId;
 
-    @Column(name = "staff_id", nullable = false)
+    @Column(name = "staff_id")
     private UUID staffId;
 
     @Column(name = "actual_start")

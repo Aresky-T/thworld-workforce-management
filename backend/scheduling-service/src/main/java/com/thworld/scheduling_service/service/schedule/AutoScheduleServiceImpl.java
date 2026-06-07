@@ -43,7 +43,7 @@ public class AutoScheduleServiceImpl implements AutoScheduleService {
 
     private final CommonGrpcService commonGrpcService;
     private final ScheduleRepository scheduleRepository;
-    private final ScheduleAssignmentRepository scheduleAssignmentRepository;
+    // private final ScheduleAssignmentRepository scheduleAssignmentRepository;
     private final LeaveRequestRepository leaveRequestRepository;
     private final DesiredShiftRepository desiredShiftRepository;
     private final ScheduleRequirementRepository scheduleRequirementRepository;

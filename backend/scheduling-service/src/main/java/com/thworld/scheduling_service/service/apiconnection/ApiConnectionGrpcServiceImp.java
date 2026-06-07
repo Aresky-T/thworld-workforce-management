@@ -1,5 +1,6 @@
 package com.thworld.scheduling_service.service.apiconnection;
 
+import com.thworld.grpc.service.v1.apiconnection.GetAllApiConnectionsByServiceRequest;
 import com.thworld.scheduling_service.config.GrpcConfig;
 import com.thworld.scheduling_service.exception.SchedulingException;
 import com.thworld.grpc.entity.v1.ApiConnection;
@@ -52,6 +53,23 @@ public class ApiConnectionGrpcServiceImp implements ApiConnectionGrpcService {
         } catch (Exception e) {
             log.error("[ApiConnection gRPC] getAll failed: {}", e.getMessage(), e);
             // throw new CommonException("[ApiConnection gRPC] getAll failed: " + e.getMessage());
+            return Collections.emptyList();
+        }
+    }
+
+    @Override
+    public List<ApiConnection> getAllByService(String service) {
+        try {
+            GetAllApiConnectionsByServiceRequest request = GetAllApiConnectionsByServiceRequest
+                    .newBuilder().setService(service).build();
+            ApiConnectionListResponse response = getApiConnectionServiceBlockingStub()
+                    .getAllApiConnectionsByService(request);
+            if (!response.getSuccess()) {
+                throw new SchedulingException(response.getMessage());
+            }
+            return response.getApiConnectionList();
+        } catch (Exception e) {
+            log.error("[ApiConnection gRPC] getAllByService failed: {}", e.getMessage(), e);
             return Collections.emptyList();
         }
     }

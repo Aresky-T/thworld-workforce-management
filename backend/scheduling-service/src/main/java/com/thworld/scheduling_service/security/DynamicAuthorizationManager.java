@@ -65,8 +65,12 @@ public class DynamicAuthorizationManager implements AuthorizationManager<Request
             return new AuthorizationDecision(false);
         }
 
-        boolean hasAccess = roles.stream().anyMatch(apiAllowedRoles::contains);
-        
+        boolean hasAccess = roles.stream().anyMatch(role ->
+                apiAllowedRoles.getFirst().equals("ROLE_ANONYMOUS")
+                        || apiAllowedRoles.getFirst().equals("PERMIT_ALL")
+                        || apiAllowedRoles.getFirst().equals("ROLE_ALL_GROUP")
+                        || apiAllowedRoles.contains(role));
+
         if (hasAccess) {
             log.info("Access GRANTED to user {} for URI: {}", currentAuth.getName(), context.getRequest().getRequestURI());
         } else {
