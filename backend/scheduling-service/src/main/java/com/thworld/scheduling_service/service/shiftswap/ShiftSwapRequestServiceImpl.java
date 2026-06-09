@@ -8,6 +8,9 @@ import com.thworld.scheduling_service.enumerate.ApproveStatus;
 import com.thworld.scheduling_service.enumerate.ShiftSwapStatus;
 import com.thworld.scheduling_service.enumerate.ShiftSwapType;
 import com.thworld.scheduling_service.event.ShiftSwapAcceptedEvent;
+import com.thworld.scheduling_service.event.ShiftSwapApprovedEvent;
+import com.thworld.scheduling_service.event.ShiftSwapRejectedEvent;
+import com.thworld.scheduling_service.event.ShiftSwapSentEvent;
 import com.thworld.scheduling_service.event.publisher.RedisEventPublisher;
 import com.thworld.scheduling_service.exception.SchedulingException;
 import com.thworld.scheduling_service.repository.ShiftSwapRequestRepository;
@@ -182,7 +185,21 @@ public class ShiftSwapRequestServiceImpl implements ShiftSwapRequestService {
                 .expiresAt(form.getExpiresAt() != null ? form.getExpiresAt() : defaultExpiry)
                 .build();
 
-        return shiftSwapRequestRepository.save(request);
+        ShiftSwapRequest createdReq = shiftSwapRequestRepository.save(request);
+        redisEventPublisher.publish(
+                ShiftSwapSentEvent.builder()
+                        .requestId(createdReq.getId())
+                        .branchId(createdReq.getBranchId())
+                        .requesterId(createdReq.getRequesterId())
+                        .swapType(createdReq.getSwapType().getId())
+                        .requesterShiftId(requesterSchedule.getShiftId())
+                        .requesterWorkDate(requesterSchedule.getWorkDate())
+                        .desiredShiftId(createdReq.getDesiredShiftId())
+                        .desiredWorkDate(createdReq.getDesiredWorkDate())
+                        .build()
+        );
+
+        return createdReq;
     }
 
     @Override
@@ -272,13 +289,15 @@ public class ShiftSwapRequestServiceImpl implements ShiftSwapRequestService {
         ShiftSwapRequest acceptedReq = shiftSwapRequestRepository.save(request);
         redisEventPublisher.publish(
                 ShiftSwapAcceptedEvent.builder()
-                        .shiftSwapRequestId(acceptedReq.getId())
+                        .requestId(acceptedReq.getId())
+                        .branchId(branchId)
                         .requesterId(requestId)
                         .targetId(accepterId)
-                        .branchId(branchId)
                         .swapType(acceptedReq.getSwapType().getId())
-                        .shiftId(requesterAssignment.getShiftId())
-                        .workDate(requesterAssignment.getWorkDate())
+                        .requesterShiftId(requesterAssignment.getShiftId())
+                        .requesterWorkDate(requesterAssignment.getWorkDate())
+                        .desiredShiftId(acceptedReq.getDesiredShiftId())
+                        .desiredWorkDate(acceptedReq.getDesiredWorkDate())
                         .build()
         );
     }
@@ -304,7 +323,7 @@ public class ShiftSwapRequestServiceImpl implements ShiftSwapRequestService {
 
     @Override
     @Transactional
-    public void approve(UUID requestId, String approvedBy) {
+    public void approve(UUID requestId, UUID managerId, String approvedBy) {
         ShiftSwapRequest request = shiftSwapRequestRepository.findByIdForUpdate(requestId)
                 .orElseThrow(() -> new SchedulingException("Shift swap request not found: " + requestId));
 
@@ -341,21 +360,23 @@ public class ShiftSwapRequestServiceImpl implements ShiftSwapRequestService {
 
         ShiftSwapRequest approvedReq = shiftSwapRequestRepository.save(request);
         redisEventPublisher.publish(
-                ShiftSwapAcceptedEvent.builder()
-                        .shiftSwapRequestId(approvedReq.getId())
-                        .requesterId(approvedReq.getRequesterId())
+                ShiftSwapApprovedEvent.builder()
+                        .requestId(approvedReq.getId())
+                        .requesterId(requestId)
                         .targetId(approvedReq.getTargetId())
-                        //.branchId()
+                        .managerId(managerId)
                         .swapType(approvedReq.getSwapType().getId())
-                        .shiftId(requesterAssignment.getShiftId())
-                        .workDate(requesterAssignment.getWorkDate())
+                        .requesterShiftId(requesterAssignment.getShiftId())
+                        .requesterWorkDate(requesterAssignment.getWorkDate())
+                        .desiredShiftId(approvedReq.getDesiredShiftId())
+                        .desiredWorkDate(approvedReq.getDesiredWorkDate())
                         .build()
         );
     }
 
     @Override
     @Transactional
-    public void reject(UUID requestId, String rejectedBy) {
+    public void reject(UUID requestId, UUID managerId, String rejectedBy) {
         ShiftSwapRequest request = shiftSwapRequestRepository.findByIdForUpdate(requestId)
                 .orElseThrow(() -> new SchedulingException("Shift swap request not found: " + requestId));
 
@@ -370,14 +391,16 @@ public class ShiftSwapRequestServiceImpl implements ShiftSwapRequestService {
 
         ShiftSwapRequest rejectedReq = shiftSwapRequestRepository.save(request);
         redisEventPublisher.publish(
-                ShiftSwapAcceptedEvent.builder()
-                        .shiftSwapRequestId(rejectedReq.getId())
-                        .requesterId(rejectedReq.getRequesterId())
+                ShiftSwapRejectedEvent.builder()
+                        .requestId(rejectedReq.getId())
+                        .requesterId(requestId)
                         .targetId(rejectedReq.getTargetId())
-                        //.branchId()
+                        .managerId(managerId)
                         .swapType(rejectedReq.getSwapType().getId())
-                        .shiftId(request.getRequesterAssignment().getShiftId())
-                        .workDate(request.getRequesterAssignment().getWorkDate())
+                        .requesterShiftId(rejectedReq.getRequesterAssignment().getShiftId())
+                        .requesterWorkDate(rejectedReq.getRequesterAssignment().getWorkDate())
+                        .desiredShiftId(rejectedReq.getDesiredShiftId())
+                        .desiredWorkDate(rejectedReq.getDesiredWorkDate())
                         .build()
         );
     }

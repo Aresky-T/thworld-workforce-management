@@ -19,7 +19,7 @@ public interface ShiftSwapRequestService {
     ShiftSwapRequest create(UUID branchId, UUID staffId, ShiftSwapCreateForm form);
     void accept(UUID requestId, UUID staffId);
     void cancel(UUID requestId, UUID staffId);
-    void approve(UUID requestId, String approvedBy);
-    void reject(UUID requestId, String rejectedBy);
+    void approve(UUID requestId, UUID managerId, String approvedBy);
+    void reject(UUID requestId, UUID managerId, String rejectedBy);
     void delete(UUID requestId);
 }

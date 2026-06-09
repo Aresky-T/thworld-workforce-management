@@ -5,6 +5,8 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.time.LocalDate;
+
 /**
  * Event khi yêu cầu đổi/nhường ca được tạo thành công <br/>
  * 1. Người nhận: Các nhân viên cùng chi nhánh với nhân viên tạo yêu cầu đó <br/>
@@ -16,13 +18,14 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class ShiftSwapSentEvent implements RedisPublishableEvent {
-    private java.util.UUID shiftSwapRequestId;
-    private java.util.UUID requesterId;
-    private java.util.UUID targetId;
+    private java.util.UUID requestId;
     private java.util.UUID branchId;
-    private String swapType;
-    private java.time.LocalDate workDate;
-    private String shiftName;
+    private java.util.UUID requesterId;
+    private java.lang.String swapType;
+    private java.util.UUID requesterShiftId;
+    private java.time.LocalDate requesterWorkDate;
+    private java.util.UUID desiredShiftId;
+    private java.time.LocalDate desiredWorkDate;
 
     @Override
     public String getChannel() {

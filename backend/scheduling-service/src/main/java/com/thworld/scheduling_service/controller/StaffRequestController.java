@@ -296,7 +296,9 @@ public class StaffRequestController {
         if (authUser == null || authUser.getId() == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
-        shiftSwapRequestService.approve(UUID.fromString(requestId), authUser.getUsername());
+        var staff = getStaffFromAuthentication(authentication);
+        UUID managerId = UUID.fromString(staff.getId().getValue());
+        shiftSwapRequestService.approve(UUID.fromString(requestId), managerId, authUser.getUsername());
         return ResponseEntity.ok(ApiResponse.success("Approved successfully."));
     }
 
@@ -308,7 +310,9 @@ public class StaffRequestController {
         if (authUser == null || authUser.getId() == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
-        shiftSwapRequestService.reject(UUID.fromString(requestId), authUser.getUsername());
+        var staff = getStaffFromAuthentication(authentication);
+        UUID managerId = UUID.fromString(staff.getId().getValue());
+        shiftSwapRequestService.reject(UUID.fromString(requestId), managerId, authUser.getUsername());
         return ResponseEntity.ok(ApiResponse.success("Rejected successfully."));
     }
     //endregion
