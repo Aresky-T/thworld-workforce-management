@@ -16,6 +16,9 @@ const ApiConnectionPage = lazy(() => import('@/features/admin/pages/ApiConnectio
 const BranchManagementPage = lazy(() => import('@/features/admin/pages/BranchManagementPage').then(m => ({ default: m.BranchManagementPage })));
 const LocationManagementPage = lazy(() => import('@/features/admin/pages/LocationManagementPage').then(m => ({ default: m.LocationManagementPage })));
 const NotificationTemplateManagementPage = lazy(() => import('@/features/admin/pages/NotificationTemplateManagementPage').then(m => ({ default: m.NotificationTemplateManagementPage })));
+const StaffManagementPageAdmin = lazy(() => import('@/features/admin/pages/StaffManagementPage').then(m => ({ default: m.StaffManagementPage })));
+const PositionManagementPageAdmin = lazy(() => import('@/features/admin/pages/PositionManagementPage').then(m => ({ default: m.PositionManagementPage })));
+const SkillManagementPageAdmin = lazy(() => import('@/features/admin/pages/SkillManagementPage').then(m => ({ default: m.SkillManagementPage })));
 
 // Manager Pages
 const ScheduleManagementPage = lazy(() => import('@/features/manager/pages/ScheduleManagementPage').then(m => ({ default: m.ScheduleManagementPage })));
@@ -93,6 +96,9 @@ export const AppRoutes = () => {
         <Route path="branches" element={<BranchManagementPage />} />
         <Route path="locations" element={<LocationManagementPage />} />
         <Route path="notification-templates" element={<NotificationTemplateManagementPage />} />
+        <Route path="staffs" element={<StaffManagementPageAdmin />} />
+        <Route path="positions" element={<PositionManagementPageAdmin />} />
+        <Route path="skills" element={<SkillManagementPageAdmin />} />
       </Route>
 
       {/* Manager Portal (Protected) */}

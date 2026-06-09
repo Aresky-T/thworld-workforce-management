@@ -1,20 +1,17 @@
 import { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '@/store/useAuthStore';
 import api from '@/apis';
-import toast from 'react-hot-toast';
-import { Plus, Edit2, Trash2, Layers } from 'lucide-react';
-import { showConfirm } from '@/components/common/ConfirmModal';
+import { Layers } from 'lucide-react';
 import Pagination from '@/components/common/Pagination';
 import { formatDateTimeVi } from '@/utils/dateHelper';
 
 export const ZoneManagementPage = () => {
   const { activeBranchId } = useAuthStore();
-  const queryClient = useQueryClient();
 
   // Filters & Pagination
   const [page, setPage] = useState(0);
-  const [size, setSize] = useState(5);
+  const [size, setSize] = useState(10);
 
   // Local input states
   const [inputCode, setInputCode] = useState('');
@@ -35,7 +32,6 @@ export const ZoneManagementPage = () => {
 
   // Modals state
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingZone, setEditingZone] = useState<any>(null);
 
   // Form states
   const [code, setCode] = useState('');
@@ -74,59 +70,7 @@ export const ZoneManagementPage = () => {
     totalElements: zonesResData?.totalElements || 0,
   };
 
-  // Mutations
-  const createMutation = useMutation({
-    mutationFn: api.common.createZone,
-    onSuccess: () => {
-      toast.success('Thêm khu vực làm việc thành công!');
-      queryClient.invalidateQueries({ queryKey: ['branchZonesManager'] });
-      handleCloseModal();
-    },
-    onError: (err: any) => {
-      const errorMsg = err.response?.data?.error?.message || err.message || 'Không thể tạo khu vực';
-      toast.error(`Thao tác thất bại: ${errorMsg}`);
-    },
-  });
-
-  const updateMutation = useMutation({
-    mutationFn: ({ id, payload }: { id: string; payload: any }) =>
-      api.common.updateZone(id, payload),
-    onSuccess: () => {
-      toast.success('Cập nhật khu vực làm việc thành công!');
-      queryClient.invalidateQueries({ queryKey: ['branchZonesManager'] });
-      handleCloseModal();
-    },
-    onError: (err: any) => {
-      const errorMsg = err.response?.data?.error?.message || err.message || 'Không thể cập nhật';
-      toast.error(`Thao tác thất bại: ${errorMsg}`);
-    },
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: api.common.deleteZone,
-    onSuccess: () => {
-      toast.success('Xóa khu vực làm việc thành công!');
-      queryClient.invalidateQueries({ queryKey: ['branchZonesManager'] });
-    },
-    onError: (err: any) => {
-      const errorMsg = err.response?.data?.error?.message || err.message || 'Không thể xóa';
-      toast.error(`Thao tác thất bại: ${errorMsg}`);
-    },
-  });
-
-  // Handlers
-  const handleOpenCreate = () => {
-    setEditingZone(null);
-    setCode('');
-    setName('');
-    setCapacity(10);
-    setDescription('');
-    setStatus('A');
-    setIsModalOpen(true);
-  };
-
   const handleOpenEdit = (zone: any) => {
-    setEditingZone(zone);
     setCode(zone.code || '');
     setName(zone.name || '');
     setCapacity(zone.capacity || 10);
@@ -139,46 +83,6 @@ export const ZoneManagementPage = () => {
     setIsModalOpen(false);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!code || !name) {
-      toast.error('Vui lòng nhập mã và tên khu vực');
-      return;
-    }
-
-    if (!activeBranchId) {
-      toast.error('Thiếu mã chi nhánh hoạt động');
-      return;
-    }
-
-    const payload = {
-      code,
-      name,
-      capacity: Number(capacity),
-      description,
-      status,
-      branchId: activeBranchId,
-    };
-
-    if (editingZone) {
-      updateMutation.mutate({ id: editingZone.id, payload });
-    } else {
-      createMutation.mutate(payload);
-    }
-  };
-
-  const handleDelete = async (id: string, zcode: string) => {
-    const confirm = await showConfirm(`Bạn có chắc chắn muốn xóa khu vực làm việc "${zcode}"?`, {
-      title: 'Xóa khu vực làm việc',
-      confirmText: 'Xác nhận xóa',
-      cancelText: 'Quay lại',
-      type: 'danger',
-    });
-    if (confirm) {
-      deleteMutation.mutate(id);
-    }
-  };
-
   return (
     <div className="tab-pane active">
       {/* Top action bar */}
@@ -187,12 +91,6 @@ export const ZoneManagementPage = () => {
         style={{ padding: '1rem 1.5rem' }}
       >
         <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0 }}>Quản lý Khu vực (Zones)</h3>
-        <button
-          onClick={handleOpenCreate}
-          className="btn btn-primary btn-sm d-flex align-items-center gap-2"
-        >
-          <Plus size={16} /> <span>Tạo khu vực mới</span>
-        </button>
       </div>
 
       {/* Filter panel */}
@@ -311,16 +209,9 @@ export const ZoneManagementPage = () => {
                           <button
                             onClick={() => handleOpenEdit(zone)}
                             className="btn btn-outline btn-sm"
-                            title="Sửa khu vực"
+                            title="Chi tiết khu vực"
                           >
-                            <Edit2 size={12} /> Sửa
-                          </button>
-                          <button
-                            onClick={() => zone.id && handleDelete(zone.id, zone.code || '')}
-                            className="btn btn-danger btn-sm"
-                            title="Xóa khu vực"
-                          >
-                            <Trash2 size={12} /> Xóa
+                            Chi tiết
                           </button>
                         </div>
                       </td>
@@ -350,77 +241,78 @@ export const ZoneManagementPage = () => {
         <div className="modal-overlay show" onClick={handleCloseModal}>
           <div className="modal-container" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h2>{editingZone ? 'Chỉnh sửa khu vực làm việc' : 'Tạo khu vực làm việc mới'}</h2>
+              <h2>Chi tiết khu vực làm việc: {name}</h2>
               <button className="close-modal" onClick={handleCloseModal}>
                 &times;
               </button>
             </div>
-            <form onSubmit={handleSubmit}>
-              <div className="form-group">
-                <label>Mã khu vực (Ví dụ: Z_A, ZONE_1)</label>
-                <input
-                  type="text"
-                  required
-                  disabled={!!editingZone}
-                  value={code}
-                  onChange={(e) => setCode(e.target.value.toUpperCase())}
-                  placeholder="Mã vùng..."
-                />
-              </div>
+            <form onSubmit={(e) => e.preventDefault()}>
+              <fieldset disabled style={{ border: 'none', padding: 0, margin: 0 }}>
+                <div className="form-group">
+                  <label>Mã khu vực (Ví dụ: Z_A, ZONE_1)</label>
+                  <input
+                    type="text"
+                    required
+                    value={code}
+                    onChange={(e) => setCode(e.target.value.toUpperCase())}
+                    placeholder="Mã vùng..."
+                  />
+                </div>
 
-              <div className="form-group">
-                <label>Tên khu vực</label>
-                <input
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Ví dụ: Phân xưởng A, Kho hàng..."
-                />
-              </div>
+                <div className="form-group">
+                  <label>Tên khu vực</label>
+                  <input
+                    type="text"
+                    required
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Ví dụ: Phân xưởng A, Kho hàng..."
+                  />
+                </div>
 
-              <div className="form-group">
-                <label>Sức chứa nhân viên tối đa / ca trực</label>
-                <input
-                  type="number"
-                  required
-                  min={1}
-                  value={capacity}
-                  onChange={(e) => setCapacity(Number(e.target.value))}
-                  placeholder="Nhập số lượng người tối đa..."
-                />
-              </div>
+                <div className="form-group">
+                  <label>Sức chứa nhân viên tối đa / ca trực</label>
+                  <input
+                    type="number"
+                    required
+                    min={1}
+                    value={capacity}
+                    onChange={(e) => setCapacity(Number(e.target.value))}
+                    placeholder="Nhập số lượng người tối đa..."
+                  />
+                </div>
 
-              <div className="form-group">
-                <label>Mô tả chi tiết</label>
-                <textarea
-                  className="form-control"
-                  rows={3}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Vị trí địa lý, nhiệm vụ..."
-                />
-              </div>
+                <div className="form-group">
+                  <label>Mô tả chi tiết</label>
+                  <textarea
+                    className="form-control"
+                    rows={3}
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="Vị trí địa lý, nhiệm vụ..."
+                  />
+                </div>
 
-              <div className="form-group">
-                <label>Trạng thái hoạt động</label>
-                <select
-                  className="form-control"
-                  value={status}
-                  onChange={(e) => setStatus(e.target.value as any)}
-                >
-                  <option value="A">Hoạt động</option>
-                  <option value="D">Ngừng hoạt động</option>
-                </select>
-              </div>
+                <div className="form-group">
+                  <label>Trạng thái hoạt động</label>
+                  <select
+                    className="form-control"
+                    value={status}
+                    onChange={(e) => setStatus(e.target.value as any)}
+                  >
+                    <option value="A">Hoạt động</option>
+                    <option value="D">Ngừng hoạt động</option>
+                  </select>
+                </div>
+              </fieldset>
 
               <div className="modal-footer mt-4 pt-3 border-top">
                 <button
-                  type="submit"
-                  disabled={createMutation.isPending || updateMutation.isPending}
-                  className="btn btn-primary w-100"
+                  type="button"
+                  onClick={handleCloseModal}
+                  className="btn btn-outline w-100"
                 >
-                  Lưu Khu vực
+                  Đóng
                 </button>
               </div>
             </form>

@@ -36,6 +36,7 @@ export class SSEManager {
     private connections = new Map<string, SseConnection>();
     private reconnectAttempts = new Map<string, number>();
     private heartbeatTimers = new Map<string, NodeJS.Timeout>();
+    private reconnectTimers = new Map<string, NodeJS.Timeout>();
 
     private readonly maxReconnectAttempts = 5;
     private readonly reconnectBaseInterval = 5000; // 5s base
@@ -84,6 +85,8 @@ export class SSEManager {
 
             this.logger.log(`🔌 Connecting SSE [${connectionId}] → ${fullUrl}`);
 
+            this._clearReconnectTimer(connectionId);
+
             const eventSource = createEventSource({
                 url: fullUrl,
                 method: "GET",
@@ -110,6 +113,9 @@ export class SSEManager {
                         const { type, data: payload } = parsed;
                         this.logger.log(`📩 [${connectionId}] Received event: ${type}`);
                         switch (type) {
+                            case SSE_EVENT_TYPE.CONNECTION:
+                                this.logger.log(`✅ [${connectionId}] Connection event received`, payload);
+                                break;
                             case SSE_EVENT_TYPE.NOTIFICATION:
                                 if (onMessage) onMessage(payload);
                                 break;
@@ -131,8 +137,15 @@ export class SSEManager {
                 },
 
                 onDisconnect: () => {
-                    this.logger.warn(`❌ SSE disconnected [${connectionId}]`, event);
+                    this.logger.warn(`❌ SSE disconnected [${connectionId}]`);
                     this._clearHeartbeatTimer(connectionId);
+
+                    const conn = this.connections.get(connectionId);
+                    if (conn) {
+                        conn.eventSource?.close();
+                        this.connections.delete(connectionId);
+                    }
+
                     this._scheduleReconnect(connectionId, endpoint, options);
                     if (onError) onError(new Error(`SSE disconnected [${connectionId}]`));
                 },
@@ -175,11 +188,16 @@ export class SSEManager {
         endpoint: string,
         options: SseOptions
     ): void {
+        this._clearReconnectTimer(connectionId);
         const attempts = this.reconnectAttempts.get(connectionId) ?? 0;
 
         if (attempts >= this.maxReconnectAttempts) {
             this.logger.error(`🚫 [${connectionId}] Max reconnect attempts reached. Giving up.`);
-            this.connections.delete(connectionId);
+            const conn = this.connections.get(connectionId);
+            if (conn) {
+                conn.eventSource?.close();
+                this.connections.delete(connectionId);
+            }
             this.reconnectAttempts.delete(connectionId);
             if (options.onClose) options.onClose();
             return;
@@ -192,11 +210,13 @@ export class SSEManager {
         this.logger.log(`🔄 [${connectionId}] Reconnecting in ${Math.round(delay)}ms (attempt ${attempts + 1}/${this.maxReconnectAttempts})`);
         this.reconnectAttempts.set(connectionId, attempts + 1);
 
-        setTimeout(() => {
+        const timer = setTimeout(() => {
+            this.reconnectTimers.delete(connectionId);
             if (!this.connections.has(connectionId)) {
                 this.connect(endpoint, { ...options, connectionId });
             }
         }, delay);
+        this.reconnectTimers.set(connectionId, timer);
     }
 
     private _resetHeartbeatTimer(
@@ -218,6 +238,14 @@ export class SSEManager {
         if (timer) {
             clearTimeout(timer);
             this.heartbeatTimers.delete(connectionId);
+        }
+    }
+
+    private _clearReconnectTimer(connectionId: string): void {
+        const timer = this.reconnectTimers.get(connectionId);
+        if (timer) {
+            clearTimeout(timer);
+            this.reconnectTimers.delete(connectionId);
         }
     }
 
@@ -249,6 +277,7 @@ export class SSEManager {
 
     public disconnect(connectionId: string): void {
         this._clearHeartbeatTimer(connectionId);
+        this._clearReconnectTimer(connectionId);
         const conn = this.connections.get(connectionId);
         if (conn) {
             conn.eventSource?.close();

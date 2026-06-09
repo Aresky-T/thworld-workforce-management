@@ -97,6 +97,27 @@ export const Sidebar = () => {
               <span>Chi nhánh</span>
             </NavLink>
             <NavLink
+              to="/admin/staffs"
+              className={({ isActive }) => `tab-btn ${isActive ? 'active' : ''}`}
+            >
+              <Users className="icon-sm" />
+              <span>Nhân sự</span>
+            </NavLink>
+            <NavLink
+              to="/admin/positions"
+              className={({ isActive }) => `tab-btn ${isActive ? 'active' : ''}`}
+            >
+              <Briefcase className="icon-sm" />
+              <span>Chức vụ</span>
+            </NavLink>
+            <NavLink
+              to="/admin/skills"
+              className={({ isActive }) => `tab-btn ${isActive ? 'active' : ''}`}
+            >
+              <Award className="icon-sm" />
+              <span>Kỹ năng</span>
+            </NavLink>
+            <NavLink
               to="/admin/locations"
               className={({ isActive }) => `tab-btn ${isActive ? 'active' : ''}`}
             >

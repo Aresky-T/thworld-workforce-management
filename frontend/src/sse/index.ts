@@ -1,6 +1,7 @@
 import { sseManager } from "./manager";
 
 export const SSE_EVENT_TYPE = {
+    CONNECTION: "CONNECTION",
     NOTIFICATION: "NOTIFICATION",
     HEARTBEAT: "HEARTBEAT",
     ERROR: "ERROR",

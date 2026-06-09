@@ -109,7 +109,6 @@ export const NotificationPage: React.FC = () => {
 
           <div
             style={{
-              marginTop: 'auto',
               paddingTop: '20px',
               borderTop: '1px solid var(--surface-border)',
             }}

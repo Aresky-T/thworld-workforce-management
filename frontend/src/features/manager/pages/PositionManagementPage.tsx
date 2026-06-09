@@ -1,9 +1,7 @@
 import { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import api from '@/apis';
 import toast from 'react-hot-toast';
-import { Plus, Edit2, Trash2 } from 'lucide-react';
-import { showConfirm } from '@/components/common/ConfirmModal';
 import Pagination from '@/components/common/Pagination';
 import { formatDateTimeVi } from '@/utils/dateHelper';
 
@@ -13,8 +11,6 @@ interface SelectedSkillRow {
 }
 
 export const PositionManagementPage = () => {
-  const queryClient = useQueryClient();
-
   // Filters & Pagination state
   const [page, setPage] = useState(0);
   const [size, setSize] = useState(10);
@@ -29,7 +25,6 @@ export const PositionManagementPage = () => {
 
   // Modal State
   const [isOpen, setIsOpen] = useState(false);
-  const [editingPosition, setEditingPosition] = useState<any>(null);
   const [isDetailLoading, setIsDetailLoading] = useState(false);
 
   // Form input states
@@ -63,43 +58,6 @@ export const PositionManagementPage = () => {
   });
   const activeSkillsList = allSkillsRes?.data?.data?.content || [];
 
-  // Mutations
-  const createMutation = useMutation({
-    mutationFn: api.common.createPosition,
-    onSuccess: () => {
-      toast.success('Thêm chức vụ mới thành công!');
-      queryClient.invalidateQueries({ queryKey: ['positionsManagerList'] });
-      handleClose();
-    },
-    onError: (err: any) => {
-      toast.error(err.response?.data?.error?.message || err.message || 'Lỗi thêm chức vụ');
-    },
-  });
-
-  const updateMutation = useMutation({
-    mutationFn: ({ id, payload }: { id: string; payload: any }) =>
-      api.common.updatePosition(id, payload),
-    onSuccess: () => {
-      toast.success('Cập nhật thông tin chức vụ thành công!');
-      queryClient.invalidateQueries({ queryKey: ['positionsManagerList'] });
-      handleClose();
-    },
-    onError: (err: any) => {
-      toast.error(err.response?.data?.error?.message || err.message || 'Lỗi cập nhật chức vụ');
-    },
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: api.common.deletePosition,
-    onSuccess: () => {
-      toast.success('Đã xóa chức vụ thành công!');
-      queryClient.invalidateQueries({ queryKey: ['positionsManagerList'] });
-    },
-    onError: (err: any) => {
-      toast.error(err.response?.data?.error?.message || err.message || 'Lỗi xóa chức vụ');
-    },
-  });
-
   // Action handlers
   const handleSearch = () => {
     setFilterCode(inputCode);
@@ -107,19 +65,9 @@ export const PositionManagementPage = () => {
     setPage(0);
   };
 
-  const handleOpenCreate = () => {
-    setEditingPosition(null);
-    setPosCode('');
-    setPosName('');
-    setPosDesc('');
-    setSelectedSkills([]);
-    setIsOpen(true);
-  };
-
   const handleOpenEdit = async (position: any) => {
     setIsOpen(true);
     setIsDetailLoading(true);
-    setEditingPosition(position);
     setPosCode(position.code || '');
     setPosName(position.name || '');
     setPosDesc(position.description || '');
@@ -143,35 +91,12 @@ export const PositionManagementPage = () => {
     }
   };
 
-  const handleDelete = async (id: string, name: string) => {
-    const confirm = await showConfirm(`Bạn có chắc chắn muốn xóa chức vụ "${name}"?`, {
-      title: 'Xóa chức vụ',
-      confirmText: 'Xác nhận xóa',
-      cancelText: 'Quay lại',
-      type: 'danger',
-    });
-    if (confirm) {
-      deleteMutation.mutate(id);
-    }
-  };
-
   const handleClose = () => {
     setIsOpen(false);
-    setEditingPosition(null);
     setSelectedSkills([]);
   };
 
   // Skill row modifiers
-  const handleAddSkillRow = () => {
-    setSelectedSkills([...selectedSkills, { code: '', mandatory: true }]);
-  };
-
-  const handleRemoveSkillRow = (index: number) => {
-    const next = [...selectedSkills];
-    next.splice(index, 1);
-    setSelectedSkills(next);
-  };
-
   const handleSkillCodeChange = (index: number, code: string) => {
     const next = [...selectedSkills];
     next[index].code = code;
@@ -184,29 +109,6 @@ export const PositionManagementPage = () => {
     setSelectedSkills(next);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const skillsPayload = selectedSkills.filter((s) => s.code);
-
-    if (editingPosition) {
-      updateMutation.mutate({
-        id: editingPosition.id,
-        payload: {
-          name: posName,
-          description: posDesc || undefined,
-          skills: skillsPayload,
-        },
-      });
-    } else {
-      createMutation.mutate({
-        code: posCode,
-        name: posName,
-        description: posDesc || undefined,
-        skills: skillsPayload,
-      });
-    }
-  };
-
   return (
     <div className="tab-pane active">
       {/* Header bar */}
@@ -217,12 +119,6 @@ export const PositionManagementPage = () => {
         <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0 }}>
           Quản lý Chức vụ (Positions)
         </h3>
-        <button
-          onClick={handleOpenCreate}
-          className="btn btn-primary btn-sm d-flex align-items-center gap-1"
-        >
-          <Plus size={16} /> <span>Thêm chức vụ</span>
-        </button>
       </div>
 
       {/* Search filters panel */}
@@ -299,16 +195,9 @@ export const PositionManagementPage = () => {
                           <button
                             onClick={() => handleOpenEdit(pos)}
                             className="btn btn-outline btn-sm"
-                            title="Sửa"
+                            title="Chi tiết"
                           >
-                            <Edit2 size={14} /> Sửa
-                          </button>
-                          <button
-                            onClick={() => pos.id && handleDelete(pos.id, pos.name || '')}
-                            className="btn btn-danger btn-sm"
-                            title="Xóa"
-                          >
-                            <Trash2 size={14} /> Xóa
+                            Chi tiết
                           </button>
                         </td>
                       </tr>
@@ -342,7 +231,7 @@ export const PositionManagementPage = () => {
             style={{ maxWidth: '600px' }}
           >
             <div className="modal-header">
-              <h2>{editingPosition ? 'Chỉnh sửa Chức vụ' : 'Thêm mới Chức vụ'}</h2>
+              <h2>Chi tiết Chức vụ: {posName}</h2>
               <button className="close-modal" onClick={handleClose}>
                 &times;
               </button>
@@ -352,130 +241,115 @@ export const PositionManagementPage = () => {
                 Đang truy vấn kỹ năng chức vụ từ máy chủ...
               </div>
             ) : (
-              <form onSubmit={handleSubmit}>
-                <div className="form-group">
-                  <label htmlFor="posFormCode">Mã chức vụ</label>
-                  <input
-                    type="text"
-                    id="posFormCode"
-                    required
-                    disabled={!!editingPosition}
-                    placeholder="Ví dụ: SR_COOK"
-                    value={posCode}
-                    onChange={(e) => setPosCode(e.target.value)}
-                  />
-                </div>
+              <form onSubmit={(e) => e.preventDefault()}>
+                <fieldset disabled style={{ border: 'none', padding: 0, margin: 0 }}>
+                  <div className="form-group">
+                    <label htmlFor="posFormCode">Mã chức vụ</label>
+                    <input
+                      type="text"
+                      id="posFormCode"
+                      required
+                      placeholder="Ví dụ: SR_COOK"
+                      value={posCode}
+                      onChange={(e) => setPosCode(e.target.value)}
+                    />
+                  </div>
 
-                <div className="form-group">
-                  <label htmlFor="posFormName">Tên chức vụ</label>
-                  <input
-                    type="text"
-                    id="posFormName"
-                    required
-                    placeholder="Ví dụ: Đầu bếp chính"
-                    value={posName}
-                    onChange={(e) => setPosName(e.target.value)}
-                  />
-                </div>
+                  <div className="form-group">
+                    <label htmlFor="posFormName">Tên chức vụ</label>
+                    <input
+                      type="text"
+                      id="posFormName"
+                      required
+                      placeholder="Ví dụ: Đầu bếp chính"
+                      value={posName}
+                      onChange={(e) => setPosName(e.target.value)}
+                    />
+                  </div>
 
-                <div className="form-group">
-                  <label htmlFor="posFormDesc">Mô tả</label>
-                  <textarea
-                    id="posFormDesc"
-                    rows={2}
-                    placeholder="Mô tả công việc chức vụ..."
-                    value={posDesc}
-                    onChange={(e) => setPosDesc(e.target.value)}
-                    className="form-control"
-                    style={{
-                      width: '100%',
-                      padding: '0.5rem',
-                      borderRadius: '8px',
-                      border: '1px solid var(--surface-border)',
-                      background: 'rgba(255,255,255,0.03)',
-                      color: 'var(--text-main)',
-                    }}
-                  />
-                </div>
+                  <div className="form-group">
+                    <label htmlFor="posFormDesc">Mô tả</label>
+                    <textarea
+                      id="posFormDesc"
+                      rows={2}
+                      placeholder="Mô tả công việc chức vụ..."
+                      value={posDesc}
+                      onChange={(e) => setPosDesc(e.target.value)}
+                      className="form-control"
+                      style={{
+                        width: '100%',
+                        padding: '0.5rem',
+                        borderRadius: '8px',
+                        border: '1px solid var(--surface-border)',
+                        background: 'rgba(255,255,255,0.03)',
+                        color: 'var(--text-main)',
+                      }}
+                    />
+                  </div>
 
-                {/* Required Skills list */}
-                <div className="skill-selection-section mt-4">
-                  <div className="d-flex justify-content-between align-items-center mb-2">
-                    <label className="fw-semibold">Kỹ năng bắt buộc (Required Skills)</label>
-                    <button
-                      type="button"
-                      onClick={handleAddSkillRow}
-                      className="btn btn-outline btn-sm py-1 px-2"
-                      style={{ fontSize: '0.8rem' }}
+                  {/* Required Skills list */}
+                  <div className="skill-selection-section mt-4">
+                    <div className="d-flex justify-content-between align-items-center mb-2">
+                      <label className="fw-semibold">Kỹ năng bắt buộc (Required Skills)</label>
+                    </div>
+
+                    <div
+                      className="d-flex flex-column gap-2 max-height-container"
+                      style={{ maxHeight: '200px', overflowY: 'auto' }}
                     >
-                      + Thêm Kỹ năng
-                    </button>
+                      {selectedSkills.length === 0 ? (
+                        <p className="text-muted text-sm text-center my-2">
+                          Không yêu cầu kỹ năng cụ thể nào.
+                        </p>
+                      ) : (
+                        selectedSkills.map((row, index) => (
+                          <div
+                            key={index}
+                            className="d-flex align-items-center gap-2"
+                            style={{
+                              background: 'rgba(255,255,255,0.02)',
+                              padding: '6px',
+                              borderRadius: '8px',
+                              border: '1px solid var(--surface-border)',
+                            }}
+                          >
+                            <select
+                              required
+                              className="form-control mb-0 py-1"
+                              style={{ flex: 2, height: 'auto' }}
+                              value={row.code}
+                              onChange={(e) => handleSkillCodeChange(index, e.target.value)}
+                            >
+                              <option value="">-- Chọn kỹ năng --</option>
+                              {activeSkillsList.map((skill: any) => (
+                                <option key={skill.id} value={skill.code}>
+                                  {skill.code} - {skill.name}
+                                </option>
+                              ))}
+                            </select>
+
+                            <label
+                              className="d-flex align-items-center gap-1 mb-0"
+                              style={{ cursor: 'pointer', fontSize: '0.85rem' }}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={row.mandatory}
+                                onChange={(e) => handleSkillMandatoryChange(index, e.target.checked)}
+                                style={{ width: '16px', height: '16px', margin: 0 }}
+                              />
+                              <span>Bắt buộc</span>
+                            </label>
+                          </div>
+                        ))
+                      )}
+                    </div>
                   </div>
-
-                  <div
-                    className="d-flex flex-column gap-2 max-height-container"
-                    style={{ maxHeight: '200px', overflowY: 'auto' }}
-                  >
-                    {selectedSkills.length === 0 ? (
-                      <p className="text-muted text-sm text-center my-2">
-                        Không yêu cầu kỹ năng cụ thể nào.
-                      </p>
-                    ) : (
-                      selectedSkills.map((row, index) => (
-                        <div
-                          key={index}
-                          className="d-flex align-items-center gap-2"
-                          style={{
-                            background: 'rgba(255,255,255,0.02)',
-                            padding: '6px',
-                            borderRadius: '8px',
-                            border: '1px solid var(--surface-border)',
-                          }}
-                        >
-                          <select
-                            required
-                            className="form-control mb-0 py-1"
-                            style={{ flex: 2, height: 'auto' }}
-                            value={row.code}
-                            onChange={(e) => handleSkillCodeChange(index, e.target.value)}
-                          >
-                            <option value="">-- Chọn kỹ năng --</option>
-                            {activeSkillsList.map((skill: any) => (
-                              <option key={skill.id} value={skill.code}>
-                                {skill.code} - {skill.name}
-                              </option>
-                            ))}
-                          </select>
-
-                          <label
-                            className="d-flex align-items-center gap-1 mb-0"
-                            style={{ cursor: 'pointer', fontSize: '0.85rem' }}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={row.mandatory}
-                              onChange={(e) => handleSkillMandatoryChange(index, e.target.checked)}
-                              style={{ width: '16px', height: '16px', margin: 0 }}
-                            />
-                            <span>Bắt buộc</span>
-                          </label>
-
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveSkillRow(index)}
-                            className="btn btn-danger btn-icon btn-sm py-1 px-2"
-                          >
-                            <Trash2 size={12} />
-                          </button>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
+                </fieldset>
 
                 <div className="modal-footer mt-4 pt-3 border-top">
-                  <button type="submit" className="btn btn-primary w-100">
-                    {editingPosition ? 'Lưu thay đổi' : 'Tạo chức vụ'}
+                  <button type="button" onClick={handleClose} className="btn btn-outline w-100">
+                    Đóng
                   </button>
                 </div>
               </form>

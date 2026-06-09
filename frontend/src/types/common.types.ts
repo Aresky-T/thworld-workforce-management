@@ -3,6 +3,9 @@
 // BRANCH
 // ==========================================
 
+import type { ActiveStatus, BranchLevel } from "./enumerate.types";
+import type { Nullable } from "./generic.type";
+
 export interface BranchCreateForm {
     code: string;
     name: string;
@@ -18,17 +21,17 @@ export interface BranchUpdateForm {
 }
 
 export interface BranchResponse {
-    id?: string;
-    code?: string;
-    name?: string;
-    level?: string;
-    locationId?: string;
-    locationName?: string;
-    status?: string;
-    createdAt?: string; // ISO LocalDateTime string
-    createdBy?: string;
-    modifiedAt?: string;
-    modifiedBy?: string;
+    id: string;
+    code: string;
+    name: string;
+    level: BranchLevel;
+    locationId: Nullable<string>;
+    locationName: Nullable<string>;
+    status: ActiveStatus;
+    createdAt: string; // ISO LocalDateTime string
+    createdBy: string;
+    modifiedAt: Nullable<string>;
+    modifiedBy: Nullable<string>;
 }
 
 export interface BranchDetailsLocationInfo {
@@ -110,19 +113,19 @@ export interface ZoneUpdateForm {
 }
 
 export interface ZoneResponse {
-    id?: string;
-    code?: string;
-    name?: string;
-    branchId?: string;
-    branchName?: string;
-    parentId?: string;
-    parentName?: string;
-    capacity?: number;
-    status?: string;
-    createdAt?: string;
-    createdBy?: string;
-    modifiedAt?: string;
-    modifiedBy?: string;
+    id: string;
+    code: string;
+    name: string;
+    branchId: string;
+    branchName: string;
+    parentId: Nullable<string>;
+    parentName: Nullable<string>;
+    capacity: Nullable<number>;
+    status: string;
+    createdAt: string;
+    createdBy: string;
+    modifiedAt: Nullable<string>;
+    modifiedBy: Nullable<string>;
 }
 
 export interface ZoneDetailsBranchInfo {
@@ -326,22 +329,22 @@ export interface ShiftUpdateForm {
 }
 
 export interface ShiftResponse {
-    id?: string;
-    code?: string;
-    name?: string;
-    startTime?: string;
-    endTime?: string;
-    durationHours?: number;
-    shiftType?: string;
-    breakMinutes?: number;
-    branchId?: string;
-    branchName?: string;
-    colorCode?: string;
-    status?: string;
-    createdAt?: string;
-    createdBy?: string;
-    modifiedAt?: string;
-    modifiedBy?: string;
+    id: string;
+    code: string;
+    name: string;
+    startTime: string;
+    endTime: string;
+    durationHours: Nullable<number>;
+    shiftType: string;
+    breakMinutes: Nullable<number>;
+    branchId: string;
+    branchName: string;
+    colorCode: string;
+    status: ActiveStatus;
+    createdAt: string;
+    createdBy: string;
+    modifiedAt: Nullable<string>;
+    modifiedBy: Nullable<string>;
 }
 
 export interface ShiftDetails {
