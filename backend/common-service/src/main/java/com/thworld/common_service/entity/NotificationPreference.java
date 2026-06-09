@@ -9,6 +9,10 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
+/**
+ * Cấu hình tùy chọn thông báo của từng user.
+ * Cho phép user tự quyết định nhận loại thông báo nào, qua kênh nào hay không.
+ * */
 @Getter
 @Setter
 @Builder
@@ -53,7 +57,7 @@ public class NotificationPreference implements Serializable {
         @Column(name = "template_id", nullable = false)
         private UUID templateId;
 
-        @Column(nullable = false, length = 20)
+        @Column(name = "channel", nullable = false, length = 20)
         @Enumerated(EnumType.STRING)
         private Channel channel;
     }

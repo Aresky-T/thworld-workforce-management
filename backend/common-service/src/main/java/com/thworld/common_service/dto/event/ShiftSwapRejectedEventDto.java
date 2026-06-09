@@ -6,12 +6,14 @@ import java.time.LocalDate;
 
 @Data
 public class ShiftSwapRejectedEventDto {
-    private UUID shiftSwapRequestId;
-    private UUID requesterId;
-    private UUID targetId;
-    private UUID managerId;
+    private java.util.UUID requestId;
+    private java.util.UUID requesterId;
+    private java.util.UUID targetId;
+    private java.util.UUID managerId;
     private String swapType;
-    private LocalDate workDate;
-    private String shiftName;
-    private String rejectionReason;
+
+    private java.util.UUID requesterShiftId;
+    private java.time.LocalDate requesterWorkDate;
+    private java.util.UUID desiredShiftId;
+    private java.time.LocalDate desiredWorkDate;
 }

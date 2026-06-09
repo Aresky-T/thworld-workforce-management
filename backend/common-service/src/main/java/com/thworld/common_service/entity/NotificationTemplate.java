@@ -8,6 +8,9 @@ import lombok.experimental.SuperBuilder;
 
 import java.util.UUID;
 
+/**
+ * Quản lý mẫu thông báo
+ * */
 @Getter
 @Setter
 @SuperBuilder

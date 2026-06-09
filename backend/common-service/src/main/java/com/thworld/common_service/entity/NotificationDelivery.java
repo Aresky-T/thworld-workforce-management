@@ -10,6 +10,9 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
+/**
+ * Ghi lại trạng thái gửi thực tế của một thông báo qua một kênh cụ thể
+ * */
 @Getter
 @Setter
 @Builder
