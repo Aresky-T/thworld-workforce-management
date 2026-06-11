@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/apis';
 import toast from 'react-hot-toast';
-import { Plus, Edit2, Trash2, Shield } from 'lucide-react';
+import { Plus, Edit2, Trash2, Shield, SaveIcon, Search } from 'lucide-react';
 import { showConfirm } from '@/components/common/ConfirmModal';
 
 export const UserManagementPage = () => {
@@ -237,7 +237,7 @@ export const UserManagementPage = () => {
           </div>
           <div className="form-group mb-0 flex-end">
             <button type="button" className="btn btn-primary" onClick={handleSearch}>
-              Tìm kiếm
+              <Search size={18} /> Tìm kiếm
             </button>
           </div>
         </div>
@@ -466,9 +466,9 @@ export const UserManagementPage = () => {
                 <button
                   type="submit"
                   disabled={createMutation.isPending || updateMutation.isPending}
-                  className="btn btn-primary w-100"
+                  className="btn btn-primary"
                 >
-                  Lưu tài khoản
+                  <SaveIcon size={18} /> Lưu
                 </button>
               </div>
             </form>

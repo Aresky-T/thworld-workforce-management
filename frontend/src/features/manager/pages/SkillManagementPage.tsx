@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import api from '@/apis';
 import Pagination from '@/components/common/Pagination';
 import { formatDateTimeVi } from '@/utils/dateHelper';
+import { Search } from 'lucide-react';
 
 export const SkillManagementPage = () => {
   // Filters & Pagination state
@@ -120,7 +121,7 @@ export const SkillManagementPage = () => {
           </div>
           <div className="form-group flex-end">
             <button onClick={handleSearch} className="btn btn-primary">
-              Tìm kiếm
+              <Search size={18} /> Tìm kiếm
             </button>
           </div>
         </div>
@@ -281,7 +282,7 @@ export const SkillManagementPage = () => {
               </fieldset>
 
               <div className="modal-footer mt-4 pt-3 border-top">
-                <button type="button" onClick={handleClose} className="btn btn-outline w-100">
+                <button type="button" onClick={handleClose} className="btn btn-outline">
                   Đóng
                 </button>
               </div>

@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/apis';
 import toast from 'react-hot-toast';
-import { Plus, Edit2, Trash2, Search, Bell, Info } from 'lucide-react';
+import { Plus, Edit2, Trash2, Search, Bell, Info, SaveIcon } from 'lucide-react';
 import { showConfirm } from '@/components/common/ConfirmModal';
 import Pagination from '@/components/common/Pagination';
 import type {
@@ -598,11 +598,9 @@ export const NotificationTemplateManagementPage = () => {
                 <button
                   type="submit"
                   disabled={createMutation.isPending || updateMutation.isPending}
-                  className="btn btn-primary w-100"
+                  className="btn btn-primary"
                 >
-                  {createMutation.isPending || updateMutation.isPending
-                    ? 'Đang lưu...'
-                    : 'Lưu mẫu thông báo'}
+                  <SaveIcon size={18} /> Lưu
                 </button>
               </div>
             </form>

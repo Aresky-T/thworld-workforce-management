@@ -1,5 +1,6 @@
 import type { ActiveStatus } from '@/types/enumerate.types';
 import React, { useState } from 'react';
+import { Search } from 'lucide-react';
 
 type BranchShiftFilterProps = {
   onSubmit: (filterForm: {
@@ -99,7 +100,7 @@ const BranchShiftFilter: React.FC<BranchShiftFilterProps> = ({ onSubmit }) => {
         <div className="form-group mb-0">
           <button
             type="button"
-            className="btn btn-primary btn-sm w-100"
+            className="btn btn-primary btn-sm"
             onClick={() =>
               onSubmit({
                 shiftCode,
@@ -110,7 +111,7 @@ const BranchShiftFilter: React.FC<BranchShiftFilterProps> = ({ onSubmit }) => {
             }
             style={{ height: '32px' }}
           >
-            Tìm kiếm
+            <Search size={18} /> Tìm kiếm
           </button>
         </div>
       </div>

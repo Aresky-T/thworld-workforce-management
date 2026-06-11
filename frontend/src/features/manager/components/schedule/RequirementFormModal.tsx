@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, Trash2 } from 'lucide-react';
+import { X, Trash2, SaveIcon } from 'lucide-react';
 import type { ScheduleDataState } from '../../types/schedule.types';
 
 interface RequirementFormModalProps {
@@ -322,8 +322,8 @@ export const RequirementFormModal: React.FC<RequirementFormModalProps> = ({
           </div>
 
           <div className="modal-footer mt-4 pt-3 border-top">
-            <button type="submit" className="btn btn-primary w-100">
-              Lưu Ràng buộc
+            <button type="submit" className="btn btn-primary">
+              <SaveIcon size={18} /> Lưu
             </button>
           </div>
         </form>

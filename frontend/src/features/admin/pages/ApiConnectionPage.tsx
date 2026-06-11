@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/apis';
 import toast from 'react-hot-toast';
-import { Plus, Edit2, Trash2 } from 'lucide-react';
+import { Plus, Edit2, Trash2, Search, SaveIcon } from 'lucide-react';
 import { showConfirm } from '@/components/common/ConfirmModal';
 import Pagination from '@/components/common/Pagination';
 import type {
@@ -305,7 +305,7 @@ export const ApiConnectionPage = () => {
           </div>
           <div className="form-group mb-0 flex-end">
             <button type="button" className="btn btn-primary" onClick={handleSearch}>
-              Tìm kiếm
+              <Search size={18} /> Tìm kiếm
             </button>
           </div>
         </div>
@@ -506,7 +506,7 @@ export const ApiConnectionPage = () => {
                   disabled={createMutation.isPending || updateMutation.isPending}
                   className="btn btn-primary"
                 >
-                  Lưu API
+                  <SaveIcon size={18} /> Lưu
                 </button>
               </div>
             </form>

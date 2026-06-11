@@ -1,5 +1,6 @@
 import type { ShiftResponse } from '@/types/common.types';
 import React, { useEffect, useState } from 'react';
+import { SaveIcon } from 'lucide-react';
 
 type ShiftForm = {
   shiftCode: string;
@@ -172,8 +173,8 @@ const BranchShiftFormModal: React.FC<BranchShiftFormModalProps> = ({
           </div>
 
           <div className="modal-footer mt-4 pt-3 border-top">
-            <button type="submit" disabled={isPending} className="btn btn-primary w-100">
-              Lưu ca trực
+            <button type="submit" disabled={isPending} className="btn btn-primary">
+              <SaveIcon size={18} /> Lưu
             </button>
           </div>
         </form>

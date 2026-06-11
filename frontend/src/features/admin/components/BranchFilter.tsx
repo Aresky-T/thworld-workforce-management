@@ -1,5 +1,6 @@
 import type { ActiveStatus } from '@/types/enumerate.types';
 import React, { useState } from 'react';
+import { Search } from 'lucide-react';
 
 const BranchFilter: React.FC<{
   onSubmit: (form: { code: string; name: string; status: ActiveStatus | '' }) => void;
@@ -65,7 +66,7 @@ const BranchFilter: React.FC<{
               })
             }
           >
-            Tìm kiếm
+            <Search size={18} /> Tìm kiếm
           </button>
         </div>
       </div>

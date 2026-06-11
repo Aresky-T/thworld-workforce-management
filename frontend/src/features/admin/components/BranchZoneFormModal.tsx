@@ -1,6 +1,7 @@
 import type { ZoneResponse } from '@/types/common.types';
 import type { ActiveStatus } from '@/types/enumerate.types';
 import React, { useState } from 'react';
+import { SaveIcon } from 'lucide-react';
 
 type ZoneForm = {
   zoneCode: string;
@@ -114,8 +115,8 @@ const BranchZoneFormModal: React.FC<BranchZoneFormModalProps> = ({
           </div>
 
           <div className="modal-footer mt-4 pt-3 border-top">
-            <button type="submit" disabled={isPending} className="btn btn-primary w-100">
-              Lưu khu vực
+            <button type="submit" disabled={isPending} className="btn btn-primary">
+              <SaveIcon size={18} /> Lưu
             </button>
           </div>
         </form>

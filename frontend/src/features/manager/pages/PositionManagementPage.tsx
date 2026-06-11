@@ -4,6 +4,7 @@ import api from '@/apis';
 import toast from 'react-hot-toast';
 import Pagination from '@/components/common/Pagination';
 import { formatDateTimeVi } from '@/utils/dateHelper';
+import { Search } from 'lucide-react';
 
 interface SelectedSkillRow {
   code: string;
@@ -148,7 +149,7 @@ export const PositionManagementPage = () => {
           </div>
           <div className="form-group flex-end">
             <button onClick={handleSearch} className="btn btn-primary">
-              Tìm kiếm
+              <Search size={18} /> Tìm kiếm
             </button>
           </div>
         </div>
@@ -335,7 +336,9 @@ export const PositionManagementPage = () => {
                               <input
                                 type="checkbox"
                                 checked={row.mandatory}
-                                onChange={(e) => handleSkillMandatoryChange(index, e.target.checked)}
+                                onChange={(e) =>
+                                  handleSkillMandatoryChange(index, e.target.checked)
+                                }
                                 style={{ width: '16px', height: '16px', margin: 0 }}
                               />
                               <span>Bắt buộc</span>
@@ -348,7 +351,7 @@ export const PositionManagementPage = () => {
                 </fieldset>
 
                 <div className="modal-footer mt-4 pt-3 border-top">
-                  <button type="button" onClick={handleClose} className="btn btn-outline w-100">
+                  <button type="button" onClick={handleClose} className="btn btn-outline">
                     Đóng
                   </button>
                 </div>

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '@/store/useAuthStore';
 import api from '@/apis';
-import { Layers } from 'lucide-react';
+import { Layers, Search } from 'lucide-react';
 import Pagination from '@/components/common/Pagination';
 import { formatDateTimeVi } from '@/utils/dateHelper';
 
@@ -140,7 +140,7 @@ export const ZoneManagementPage = () => {
           </div>
           <div className="form-group mb-0 flex-end">
             <button type="button" className="btn btn-primary" onClick={handleSearch}>
-              Tìm kiếm
+              <Search size={18} /> Tìm kiếm
             </button>
           </div>
         </div>
@@ -307,11 +307,7 @@ export const ZoneManagementPage = () => {
               </fieldset>
 
               <div className="modal-footer mt-4 pt-3 border-top">
-                <button
-                  type="button"
-                  onClick={handleCloseModal}
-                  className="btn btn-outline w-100"
-                >
+                <button type="button" onClick={handleCloseModal} className="btn btn-outline">
                   Đóng
                 </button>
               </div>

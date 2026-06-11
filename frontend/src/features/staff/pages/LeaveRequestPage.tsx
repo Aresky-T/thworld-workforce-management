@@ -10,7 +10,7 @@ import {
 } from '@/utils/dateHelper';
 import { showConfirm } from '@/components/common/ConfirmModal';
 import toast from 'react-hot-toast';
-import { Plus, Eye, Trash2 } from 'lucide-react';
+import { Plus, Eye, Trash2, Search } from 'lucide-react';
 import type { LeaveRequestCreateForm } from '@/types/schedule.types';
 
 export const LeaveRequestPage = () => {
@@ -262,9 +262,8 @@ export const LeaveRequestPage = () => {
               id="leaveSearchBtn"
               onClick={handleSearch}
               className="btn btn-primary"
-              style={{ height: '38px' }}
             >
-              Tìm kiếm
+              <Search size={18} /> Tìm kiếm
             </button>
           </div>
         </div>
@@ -638,7 +637,7 @@ export const LeaveRequestPage = () => {
               </div>
             </div>
             <div className="modal-footer mt-4 pt-3 border-top">
-              <button onClick={() => setSelectedRequest(null)} className="btn btn-outline w-100">
+              <button onClick={() => setSelectedRequest(null)} className="btn btn-outline">
                 Đóng
               </button>
             </div>

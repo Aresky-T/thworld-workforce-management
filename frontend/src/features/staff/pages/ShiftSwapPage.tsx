@@ -1112,7 +1112,7 @@ export const ShiftSwapPage = () => {
               </div>
             </div>
             <div className="modal-footer mt-4 pt-3 border-top">
-              <button onClick={() => setSelectedRequest(null)} className="btn btn-outline w-100">
+              <button onClick={() => setSelectedRequest(null)} className="btn btn-outline">
                 Đóng
               </button>
             </div>

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/apis';
 import toast from 'react-hot-toast';
-import { Plus, Edit2, Trash2 } from 'lucide-react';
+import { Plus, Edit2, Trash2, SaveIcon, Search } from 'lucide-react';
 import { showConfirm } from '@/components/common/ConfirmModal';
 import Pagination from '@/components/common/Pagination';
 import { formatDateTimeVi } from '@/utils/dateHelper';
@@ -252,7 +252,7 @@ export const PositionManagementPage = () => {
           </div>
           <div className="form-group flex-end">
             <button onClick={handleSearch} className="btn btn-primary">
-              Tìm kiếm
+              <Search size={18} /> Tìm kiếm
             </button>
           </div>
         </div>
@@ -474,8 +474,8 @@ export const PositionManagementPage = () => {
                 </div>
 
                 <div className="modal-footer mt-4 pt-3 border-top">
-                  <button type="submit" className="btn btn-primary w-100">
-                    {editingPosition ? 'Lưu thay đổi' : 'Tạo chức vụ'}
+                  <button type="submit" className="btn btn-primary">
+                    <SaveIcon size={18} /> Lưu
                   </button>
                 </div>
               </form>

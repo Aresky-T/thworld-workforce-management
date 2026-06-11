@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Edit2, Trash2, Plus } from 'lucide-react';
+import { X, Edit2, Trash2, Plus, Search } from 'lucide-react';
 import type { WeekNavigation, ScheduleDataState, SolverJobState } from '../../types/schedule.types';
 import RequirementFormModal from './RequirementFormModal';
 import Pagination from '@/components/common/Pagination';
@@ -109,7 +109,7 @@ export const ScheduleConfigModal: React.FC<ScheduleConfigModalProps> = ({
                   type="submit"
                   id="generateBtn"
                   disabled={solver.startSolverMutation.isPending}
-                  className="btn btn-primary w-100"
+                  className="btn btn-primary"
                 >
                   {solver.startSolverMutation.isPending ? 'Đang kích hoạt...' : 'Tự động Lập lịch'}
                 </button>
@@ -183,7 +183,7 @@ export const ScheduleConfigModal: React.FC<ScheduleConfigModalProps> = ({
                     </div>
                     <div className="form-group flex-end">
                       <button onClick={req.handleReqSearch} className="btn btn-primary">
-                        Tìm kiếm
+                        <Search size={18} /> Tìm kiếm
                       </button>
                     </div>
                   </div>

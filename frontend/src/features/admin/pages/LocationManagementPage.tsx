@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/apis';
 import toast from 'react-hot-toast';
-import { Plus, Edit2, Trash2, MapPin } from 'lucide-react';
+import { Plus, Edit2, Trash2, MapPin, SaveIcon, Search } from 'lucide-react';
 import { showConfirm } from '@/components/common/ConfirmModal';
 import Pagination from '@/components/common/Pagination';
 
@@ -248,7 +248,7 @@ export const LocationManagementPage = () => {
           </div>
           <div className="form-group mb-0 flex-end">
             <button type="button" className="btn btn-primary" onClick={handleSearch}>
-              Tìm kiếm
+              <Search size={18} /> Tìm kiếm
             </button>
           </div>
         </div>
@@ -420,9 +420,9 @@ export const LocationManagementPage = () => {
                 <button
                   type="submit"
                   disabled={createMutation.isPending || updateMutation.isPending}
-                  className="btn btn-primary w-100"
+                  className="btn btn-primary"
                 >
-                  Lưu vị trí
+                  <SaveIcon size={18} /> Lưu
                 </button>
               </div>
             </form>

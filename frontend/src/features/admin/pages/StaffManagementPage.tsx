@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/apis';
 import toast from 'react-hot-toast';
-import { Plus, Edit2, Trash2 } from 'lucide-react';
+import { Plus, Edit2, Trash2, SaveIcon, Search } from 'lucide-react';
 import { showConfirm } from '@/components/common/ConfirmModal';
 import Pagination from '@/components/common/Pagination';
 import { formatDateTimeVi } from '@/utils/dateHelper';
@@ -47,7 +47,7 @@ export const StaffManagementPage = () => {
   // Modals state
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingStaff, setEditingStaff] = useState<any>(null);
-  const [activeModalTab, setActiveModalTab] = useState<'general' | 'contracts'>('general');
+  const [activeModalTab, setActiveModalTab] = useState<'general' | 'contracts' | 'account'>('general');
 
   // Sub-resource Modal states (for creating/editing contracts)
   const [isContractModalOpen, setIsContractModalOpen] = useState(false);
@@ -462,7 +462,7 @@ export const StaffManagementPage = () => {
           </div>
           <div className="form-group mb-0 flex-end">
             <button type="button" className="btn btn-primary" onClick={handleSearch}>
-              Tìm kiếm
+              <Search size={18} /> Tìm kiếm
             </button>
           </div>
         </div>
@@ -587,7 +587,9 @@ export const StaffManagementPage = () => {
         <div className="modal-overlay show" onClick={handleCloseModal}>
           <div className="modal-container" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h2>{editingStaff ? `Cấu hình nhân sự: ${fullName}` : 'Thêm nhân viên chi nhánh'}</h2>
+              <h2>
+                {editingStaff ? `Chỉnh sửa nhân sự: ${fullName}` : 'Thêm nhân viên chi nhánh'}
+              </h2>
               <button className="close-modal" onClick={handleCloseModal}>
                 &times;
               </button>
@@ -607,6 +609,12 @@ export const StaffManagementPage = () => {
                   onClick={() => setActiveModalTab('contracts')}
                 >
                   Hợp đồng lao động ({contracts.length})
+                </div>
+                <div
+                  className={`modal-tab${activeModalTab === 'account' ? ' active' : ''}`}
+                  onClick={() => setActiveModalTab('account')}
+                >
+                  Tài khoản hệ thống
                 </div>
               </div>
             )}
@@ -745,9 +753,9 @@ export const StaffManagementPage = () => {
                   <button
                     type="submit"
                     disabled={createMutation.isPending || updateMutation.isPending}
-                    className="btn btn-primary w-100"
+                    className="btn btn-primary"
                   >
-                    Lưu Nhân sự
+                    <SaveIcon size={18} /> Lưu
                   </button>
                 </div>
               </form>
@@ -920,9 +928,9 @@ export const StaffManagementPage = () => {
                 <button
                   type="submit"
                   disabled={createContractMutation.isPending || updateContractMutation.isPending}
-                  className="btn btn-primary w-100"
+                  className="btn btn-primary"
                 >
-                  Lưu Hợp đồng
+                  <SaveIcon size={18} /> Lưu
                 </button>
               </div>
             </form>

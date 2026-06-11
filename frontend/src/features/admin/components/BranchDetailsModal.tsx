@@ -9,7 +9,7 @@ import BranchShiftGrid from './BranchShiftGrid';
 import BranchZoneFilter from './BranchZoneFilter';
 import BranchZoneGrid from './BranchZoneGrid';
 import Pagination from '@/components/common/Pagination';
-import { Calendar, Layers } from 'lucide-react';
+import { Calendar, Layers, SaveIcon } from 'lucide-react';
 import type { BranchResponse } from '@/types/common.types';
 import type { ActiveStatus, BranchLevel } from '@/types/enumerate.types';
 
@@ -267,7 +267,7 @@ const BranchDetailsModal: React.FC<BranchDetailsModalProps> = ({
         style={{
           maxWidth: activeModalTab === 'general' ? '600px' : '900px',
           width: '100%',
-          transition: 'max-width 0.3s ease-in-out',
+          // transition: 'max-width 0.3s ease-in-out',
         }}
       >
         <div className="modal-header">
@@ -389,8 +389,8 @@ const BranchDetailsModal: React.FC<BranchDetailsModalProps> = ({
             </div>
 
             <div className="modal-footer mt-4 pt-3 border-top">
-              <button type="submit" disabled={saveButtonDisabled} className="btn btn-primary w-100">
-                Lưu chi nhánh
+              <button type="submit" disabled={saveButtonDisabled} className="btn btn-primary">
+                <SaveIcon size={18} /> Lưu
               </button>
             </div>
           </form>
