@@ -1,4 +1,5 @@
 import type { ActiveStatus } from './enumerate.types';
+import type { Nullable } from '@/types/generic.type.ts';
 
 // ==========================================
 // AUTH & SESSION
@@ -138,8 +139,8 @@ export interface GroupResponse {
     status: string;
     createdAt: string;
     createdBy: string;
-    modifiedAt: string | null;
-    modifiedBy: string | null;
+    modifiedAt: Nullable<string>;
+    modifiedBy: Nullable<string>;
 }
 
 export interface GroupDetailsUserInfo {
@@ -175,12 +176,12 @@ export interface GroupDetails {
     id: string;
     code: string;
     name: string;
-    description: string | null;
-    status?: string;
+    description: Nullable<string>;
+    status: ActiveStatus;
     createdAt: string;
     createdBy: string;
-    modifiedAt: string | null;
-    modifiedBy: string | null;
+    modifiedAt: Nullable<string>;
+    modifiedBy: Nullable<string>;
     users: GroupDetailsUserInfo[];
     apiConnections: GroupDetailsApiConnectionInfo[];
     viewFunctions: GroupDetailsViewFunctionInfo[];
@@ -192,10 +193,10 @@ export interface GroupApiPermission {
     apiConnectionId: null,
     endpoint: string;
     accessLevel: string;
-    method: string | null;
+    method: Nullable<string>;
     service: string,
     controller: string,
-    description: string | null;
+    description: Nullable<string>;
     mapped: boolean
 }
 

@@ -20,110 +20,138 @@ import type {
 } from "@/types/auth.types";
 
 export default class AuthServiceApi extends BaseServiceApi {
-    constructor() {
-        super();
-    }
+  constructor() {
+    super();
+  }
 
-    signin(payload: LoginForm): ApiPromise<string> {
-        return this.post('/api/v1/auth/signin', payload, {
-            withCredentials: true
-        });
-    }
+  signin(payload: LoginForm): ApiPromise<string> {
+    return this.post('/api/v1/auth/signin', payload, {
+      withCredentials: true,
+    });
+  }
 
-    logout(): ApiPromise<void> {
-        return this.post('/api/v1/auth/sign-out', null, {
-            withCredentials: true
-        });
-    }
+  logout(): ApiPromise<void> {
+    return this.post('/api/v1/auth/sign-out', null, {
+      withCredentials: true,
+    });
+  }
 
-    refreshToken(): ApiPromise<string> {
-        return this.post('/api/v1/auth/refresh-token', null, {
-            withCredentials: true
-        });
-    }
+  refreshToken(): ApiPromise<string> {
+    return this.post('/api/v1/auth/refresh-token', null, {
+      withCredentials: true,
+    });
+  }
 
-    // --- USERS ---
-    getUserByUsername(username: string): ApiPromise<UserDetails> {
-        return this.getWithAuth(`/api/v1/users/username/${username}`);
-    }
+  // --- USERS ---
+  getUserByUsername(username: string): ApiPromise<UserDetails> {
+    return this.getWithAuth(`/api/v1/users/username/${username}`);
+  }
 
-    getAllUsers(filters: UserFilter = {}, pageable?: PageableParams): ApiPromise<PaginatedResponse<UserResponse>> {
-        return this.getWithAuth(`/api/v1/users`, { params: { ...filters, ...pageable } });
-    }
+  getAllUsers(
+    filters: UserFilter = {},
+    pageable?: PageableParams
+  ): ApiPromise<PaginatedResponse<UserResponse>> {
+    return this.getWithAuth(`/api/v1/users`, { params: { ...filters, ...pageable } });
+  }
 
-    createUser(payload: UserCreateForm): ApiPromise<UserResponse> {
-        return this.postWithAuth('/api/v1/users', payload);
-    }
+  createUser(payload: UserCreateForm): ApiPromise<UserResponse> {
+    return this.postWithAuth('/api/v1/users', payload);
+  }
 
-    getUserById(id: string): ApiPromise<UserDetails> {
-        return this.getWithAuth(`/api/v1/users/${id}`);
-    }
+  getUserById(id: string): ApiPromise<UserDetails> {
+    return this.getWithAuth(`/api/v1/users/${id}`);
+  }
 
-    updateUser(id: string, payload: UserUpdateForm): ApiPromise<UserResponse> {
-        return this.putWithAuth(`/api/v1/users/${id}`, payload);
-    }
+  updateUser(id: string, payload: UserUpdateForm): ApiPromise<UserResponse> {
+    return this.putWithAuth(`/api/v1/users/${id}`, payload);
+  }
 
-    deleteUser(id: string): ApiPromise<void> {
-        return this.deleteWithAuth(`/api/v1/users/${id}`);
-    }
+  deleteUser(id: string): ApiPromise<void> {
+    return this.deleteWithAuth(`/api/v1/users/${id}`);
+  }
 
-    // --- GROUPS ---
-    getAllGroups(filters: GroupFilter = {}, pageable?: PageableParams): ApiPromise<PaginatedResponse<GroupResponse>> {
-        return this.getWithAuth(`/api/v1/groups`, { params: { ...filters, ...pageable } });
-    }
+  // --- GROUPS ---
+  getAllGroups(
+    filters: GroupFilter = {},
+    pageable?: PageableParams
+  ): ApiPromise<PaginatedResponse<GroupResponse>> {
+    return this.getWithAuth(`/api/v1/groups`, { params: { ...filters, ...pageable } });
+  }
 
-    createGroup(payload: GroupCreateForm): ApiPromise<GroupResponse> {
-        return this.postWithAuth('/api/v1/groups', payload);
-    }
+  createGroup(payload: GroupCreateForm): ApiPromise<GroupResponse> {
+    return this.postWithAuth('/api/v1/groups', payload);
+  }
 
-    getGroupById(id: string): ApiPromise<GroupDetails> {
-        return this.getWithAuth(`/api/v1/groups/${id}`);
-    }
+  getGroupById(id: string): ApiPromise<GroupDetails> {
+    return this.getWithAuth(`/api/v1/groups/${id}`);
+  }
 
-    updateGroup(id: string, payload: GroupUpdateForm): ApiPromise<GroupResponse> {
-        return this.putWithAuth(`/api/v1/groups/${id}`, payload);
-    }
+  updateGroup(id: string, payload: GroupUpdateForm): ApiPromise<GroupResponse> {
+    return this.putWithAuth(`/api/v1/groups/${id}`, payload);
+  }
 
-    deleteGroup(id: string): ApiPromise<void> {
-        return this.deleteWithAuth(`/api/v1/groups/${id}`);
-    }
+  deleteGroup(id: string): ApiPromise<void> {
+    return this.deleteWithAuth(`/api/v1/groups/${id}`);
+  }
 
-    assignUsersToGroup(groupId: string, userIds: string[]): ApiPromise<GroupResponse> {
-        return this.postWithAuth('/api/v1/groups/users', { groupId, userIds });
-    }
+  assignUserToGroup(groupId: string, userId: string): ApiPromise<GroupResponse> {
+    return this.postWithAuth('/api/v1/groups/users', { groupId, userId });
+  }
 
-    removeUsersFromGroup(groupId: string, userIds: string[]): ApiPromise<GroupResponse> {
-        return this.deleteWithAuth('/api/v1/groups/users', { data: { groupId, userIds } });
-    }
+  assignUsersToGroup(groupId: string, userIds: string[]): ApiPromise<GroupResponse> {
+    return this.postWithAuth('/api/v1/groups/users', { groupId, userIds });
+  }
 
-    assignApiConnectionsToGroup(groupId: string, apiConnectionIds: string[]): ApiPromise<GroupResponse> {
-        return this.postWithAuth('/api/v1/groups/api-connections', { groupId, apiConnectionIds });
-    }
+  removeUserFromGroup(groupId: string, userId: string): ApiPromise<GroupResponse> {
+    return this.deleteWithAuth('/api/v1/groups/users', { data: { groupId, userId } });
+  }
 
-    removeApiConnectionsFromGroup(groupId: string, apiConnectionIds: string[]): ApiPromise<GroupResponse> {
-        return this.deleteWithAuth('/api/v1/groups/api-connections', { data: { groupId, apiConnectionIds } });
-    }
+  removeUsersFromGroup(groupId: string, userIds: string[]): ApiPromise<GroupResponse> {
+    return this.deleteWithAuth('/api/v1/groups/users', { data: { groupId, userIds } });
+  }
 
-    // --- API CONNECTIONS ---
-    getApiConnectionById(connectionId: string): ApiPromise<ApiConnectionDetails> {
-        return this.getWithAuth(`/api/v1/api-connections/${connectionId}`);
-    }
+  assignApiConnectionsToGroup(
+    groupId: string,
+    apiConnectionIds: string[]
+  ): ApiPromise<GroupResponse> {
+    return this.postWithAuth('/api/v1/groups/api-connections', { groupId, apiConnectionIds });
+  }
 
-    getAllApiConnectionsWithFilter(filters: ApiConnectionFilter = {}, pageable?: PageableParams): ApiPromise<PaginatedResponse<ApiConnectionResponse>> {
-        return this.getWithAuth(`/api/v1/api-connections`, { params: { ...filters, ...pageable } });
-    }
+  removeApiConnectionsFromGroup(
+    groupId: string,
+    apiConnectionIds: string[]
+  ): ApiPromise<GroupResponse> {
+    return this.deleteWithAuth('/api/v1/groups/api-connections', {
+      data: { groupId, apiConnectionIds },
+    });
+  }
 
-    createApiConnection(data: ApiConnectionCreateForm): ApiPromise<ApiConnectionResponse> {
-        return this.postWithAuth('/api/v1/api-connections', data);
-    }
+  // --- API CONNECTIONS ---
+  getApiConnectionById(connectionId: string): ApiPromise<ApiConnectionDetails> {
+    return this.getWithAuth(`/api/v1/api-connections/${connectionId}`);
+  }
 
-    updateApiConnection(connectionId: string, data: ApiConnectionUpdateForm): ApiPromise<ApiConnectionResponse> {
-        return this.putWithAuth(`/api/v1/api-connections/${connectionId}`, data);
-    }
+  getAllApiConnectionsWithFilter(
+    filters: ApiConnectionFilter = {},
+    pageable?: PageableParams
+  ): ApiPromise<PaginatedResponse<ApiConnectionResponse>> {
+    return this.getWithAuth(`/api/v1/api-connections`, { params: { ...filters, ...pageable } });
+  }
 
-    deleteApiConnection(connectionId: string): ApiPromise<void> {
-        return this.deleteWithAuth(`/api/v1/api-connections/${connectionId}`);
-    }
+  createApiConnection(data: ApiConnectionCreateForm): ApiPromise<ApiConnectionResponse> {
+    return this.postWithAuth('/api/v1/api-connections', data);
+  }
+
+  updateApiConnection(
+    connectionId: string,
+    data: ApiConnectionUpdateForm
+  ): ApiPromise<ApiConnectionResponse> {
+    return this.putWithAuth(`/api/v1/api-connections/${connectionId}`, data);
+  }
+
+  deleteApiConnection(connectionId: string): ApiPromise<void> {
+    return this.deleteWithAuth(`/api/v1/api-connections/${connectionId}`);
+  }
 }
 
 export const authServiceApi = new AuthServiceApi();
