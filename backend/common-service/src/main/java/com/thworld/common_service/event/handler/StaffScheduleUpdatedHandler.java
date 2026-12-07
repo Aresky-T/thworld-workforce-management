@@ -4,6 +4,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.thworld.common_service.dto.event.StaffScheduleUpdatedEventDto;
 import com.thworld.common_service.dto.notification.RedisNotificationMessage;
 import com.thworld.common_service.entity.Staff;
+import com.thworld.common_service.enumerate.ActiveStatus;
+import com.thworld.common_service.enumerate.EntityType;
+import com.thworld.common_service.enumerate.SenderType;
 import com.thworld.common_service.repository.StaffRepository;
 import com.thworld.common_service.service.notification.NotificationService;
 import lombok.RequiredArgsConstructor;
@@ -31,33 +34,43 @@ public class StaffScheduleUpdatedHandler implements SchedulingEventHandler {
     @Async
     public void handle(byte[] body) throws Exception {
         StaffScheduleUpdatedEventDto event = objectMapper.readValue(body, StaffScheduleUpdatedEventDto.class);
+        log.debug("Received StaffScheduleUpdatedEvent event: {}", event);
 
         Staff staff = staffRepository.findById(event.getStaffId()).orElse(null);
-        if (staff == null || staff.getAccountId() == null) return;
+        if (!isValidStaff(staff)) {
+            log.warn("No recipient user (staff) to create STAFF_SCHEDULE_UPDATED notification");
+            return;
+        }
 
         Staff manager = staffRepository.findById(event.getManagerId()).orElse(null);
-        String managerName = manager != null ? manager.getFullName() : "Quản lý";
-        UUID managerAccountId = manager != null ? manager.getAccountId() : null;
+        if (!isValidStaff(manager)) {
+            log.warn("No sender user (manager) to create STAFF_SCHEDULE_UPDATED notification");
+            return;
+        }
 
-        Map<String, String> variables = Map.of(
-                "managerName", managerName,
-                "weekStart", event.getWeekStart() != null ? event.getWeekStart().toString() : "",
-                "weekEnd", event.getWeekEnd() != null ? event.getWeekEnd().toString() : "",
-                "scheduleName", event.getScheduleName() != null ? event.getScheduleName() : "",
-                "scheduleId", event.getScheduleId().toString()
+        notificationService.createNotificationsVer2(
+                RedisNotificationMessage.builder()
+                        .templateCode("STAFF_SCHEDULE_UPDATED")
+                        .sender(manager)
+                        .receivers(Collections.singletonList(staff))
+                        .senderType(SenderType.MANAGER.getId())
+                        .entityType(EntityType.SCHEDULE.getId())
+                        .entityId(event.getScheduleId())
+                        .templateVariables(Map.of(
+                                "managerName", manager.getFullName(),
+                                "weekStart", event.getWeekStart() != null ? event.getWeekStart().toString() : "",
+                                "weekEnd", event.getWeekEnd() != null ? event.getWeekEnd().toString() : "",
+                                "scheduleName", event.getScheduleName() != null ? event.getScheduleName() : "",
+                                "scheduleId", event.getScheduleId().toString()
+                        ))
+                        .priority(0)
+                        .build()
         );
+    }
 
-        RedisNotificationMessage message = RedisNotificationMessage.builder()
-                .templateCode("STAFF_SCHEDULE_UPDATED")
-                .recipientUserIds(List.of(staff.getAccountId()))
-                .senderId(managerAccountId)
-                .senderType("MANAGER")
-                .entityType("SCHEDULE")
-                .entityId(event.getScheduleId())
-                .templateVariables(variables)
-                .priority(1)
-                .build();
-
-        notificationService.createNotifications(message);
+    private boolean isValidStaff(Staff staff) {
+        return staff != null
+                && ActiveStatus.ACTIVE.equals(staff.getStatus())
+                && staff.getAccountId() != null;
     }
 }

@@ -5,6 +5,9 @@ import com.thworld.common_service.dto.event.LeaveRequestApprovedEventDto;
 import com.thworld.common_service.dto.notification.RedisNotificationMessage;
 import com.thworld.common_service.entity.Shift;
 import com.thworld.common_service.entity.Staff;
+import com.thworld.common_service.enumerate.ActiveStatus;
+import com.thworld.common_service.enumerate.EntityType;
+import com.thworld.common_service.enumerate.SenderType;
 import com.thworld.common_service.repository.ShiftRepository;
 import com.thworld.common_service.repository.StaffRepository;
 import com.thworld.common_service.service.notification.NotificationService;
@@ -36,20 +39,28 @@ public class LeaveRequestApprovedHandler implements SchedulingEventHandler {
     @Async
     public void handle(byte[] body) throws Exception {
         LeaveRequestApprovedEventDto event = objectMapper.readValue(body, LeaveRequestApprovedEventDto.class);
+        log.debug("Received LeaveRequestApprovedEvent event: {}", event);
 
-        Staff staff = staffRepository.findById(event.getStaffId()).orElse(null);
-        if (staff == null || staff.getAccountId() == null) return;
+        // Handle sender user (manager)
+        Staff sender = staffRepository.findById(event.getManagerId()).orElse(null);
+        if (!isValidStaff(sender)) {
+            log.info("No sender user (manager) to create LEAVE_REQUEST_APPROVED notification");
+            return;
+        }
 
-        Staff manager = staffRepository.findById(event.getManagerId()).orElse(null);
-        String managerName = manager != null ? manager.getFullName() : "Quản lý";
-        UUID managerAccountId = manager != null ? manager.getAccountId() : null;
+        // Handle recipient user (staff)
+        Staff receiver = staffRepository.findById(event.getStaffId()).orElse(null);
+        if (!isValidStaff(receiver)) {
+            log.info("No recipient user (staff) to create LEAVE_REQUEST_APPROVED notification");
+            return;
+        }
 
         String leavePeriodDesc = "";
 
         switch (event.getLeaveKind()) {
             case "DAILY" -> {
                 if (event.getStartDate().isEqual(event.getEndDate())) {
-                    leavePeriodDesc = "ngày" + DateUtils.formatDDMMYYYY(event.getStartDate());
+                    leavePeriodDesc = "ngày " + DateUtils.formatDDMMYYYY(event.getStartDate());
                 } else {
                     long leaveCount = ChronoUnit.DAYS.between(event.getStartDate(), event.getEndDate()) + 1;
                     leavePeriodDesc = leaveCount + " ngày từ " + event.getStartDate() + " đến " + event.getEndDate();
@@ -63,24 +74,28 @@ public class LeaveRequestApprovedHandler implements SchedulingEventHandler {
             }
         }
 
-        Map<String, String> variables = Map.of(
-                "managerName", managerName,
-                "leaveTypeName", Optional.ofNullable(event.getLeaveTypeNameVi()).orElse(""),
-                "leavePeriod", leavePeriodDesc,
-                "leaveRequestId", event.getLeaveRequestId().toString()
+        notificationService.createNotificationsVer2(
+                RedisNotificationMessage.builder()
+                        .templateCode("LEAVE_REQUEST_APPROVED")
+                        .sender(sender)
+                        .receivers(Collections.singletonList(receiver))
+                        .senderType(SenderType.MANAGER.getId())
+                        .entityType(EntityType.LEAVE_REQUEST.getId())
+                        .entityId(event.getLeaveRequestId())
+                        .templateVariables(Map.of(
+                                "managerName", sender.getFullName(),
+                                "leaveTypeName", Optional.ofNullable(event.getLeaveTypeNameVi()).orElse(""),
+                                "leavePeriod", leavePeriodDesc,
+                                "leaveRequestId", event.getLeaveRequestId().toString()
+                        ))
+                        .priority(1)
+                        .build()
         );
+    }
 
-        RedisNotificationMessage message = RedisNotificationMessage.builder()
-                .templateCode("LEAVE_REQUEST_APPROVED")
-                .recipientUserIds(List.of(staff.getAccountId()))
-                .senderId(managerAccountId)
-                .senderType("MANAGER")
-                .entityType("LEAVE_REQUEST")
-                .entityId(event.getLeaveRequestId())
-                .templateVariables(variables)
-                .priority(1)
-                .build();
-
-        notificationService.createNotifications(message);
+    private boolean isValidStaff(Staff staff) {
+        return staff != null
+                && ActiveStatus.ACTIVE.equals(staff.getStatus())
+                && staff.getAccountId() != null;
     }
 }

@@ -5,6 +5,9 @@ import com.thworld.common_service.dto.event.ShiftSwapRejectedEventDto;
 import com.thworld.common_service.dto.notification.RedisNotificationMessage;
 import com.thworld.common_service.entity.Shift;
 import com.thworld.common_service.entity.Staff;
+import com.thworld.common_service.enumerate.ActiveStatus;
+import com.thworld.common_service.enumerate.EntityType;
+import com.thworld.common_service.enumerate.SenderType;
 import com.thworld.common_service.repository.ShiftRepository;
 import com.thworld.common_service.repository.StaffRepository;
 import com.thworld.common_service.service.notification.NotificationService;
@@ -36,81 +39,85 @@ public class ShiftSwapRejectedHandler implements SchedulingEventHandler {
     public void handle(byte[] body) throws Exception {
         ShiftSwapRejectedEventDto event = objectMapper.readValue(body, ShiftSwapRejectedEventDto.class);
 
-        Staff requester = staffRepository.findById(event.getRequesterId()).orElse(null);
-        String requesterName = requester != null ? requester.getFullName() : "Nhân viên yêu cầu ẩn danh";
-        UUID requesterAccountId = requester != null ? requester.getAccountId() : null;
-
-        Staff acceptor = staffRepository.findById(event.getTargetId()).orElse(null);
-        String acceptorName = acceptor != null ? acceptor.getFullName() : "Đồng nghiệp giấu tên";
-        UUID acceptorAccountId = acceptor != null ? acceptor.getAccountId() : null;
-
         Staff manager = staffRepository.findById(event.getManagerId()).orElse(null);
-        String managerName = manager != null ? manager.getFullName() : "Quản lý giấu tên";
-        UUID managerAccountId = manager != null ? manager.getAccountId() : null;
+        if (!isValidStaff(manager)) {
+            log.warn("No sender user (manager) to send SHIFT_SWAP_REQUEST_REJECTED_EVENT notification");
+            return;
+        }
+
+        String managerName = manager.getFullName();
 
         Shift shift = shiftRepository.findById(event.getRequesterShiftId()).orElse(null);
         String shiftName = shift != null ? shift.getName() : "Ca không xác định";
-        String workDateStr = Optional.ofNullable(event.getDesiredWorkDate())
-                .map(DateUtils::formatDDMMYYYY).orElse("ngày không xác định");
+        String workDateStr = Optional.ofNullable(DateUtils.formatDDMMYYYY(event.getRequesterWorkDate())).orElse("ngày không xác định");
         String swapTypeName = "SWAP".equalsIgnoreCase(event.getSwapType()) ? "đổi"
-                : "GIVE".equalsIgnoreCase(event.getSwapType()) ? "nhường" : "Không xác định";
-        String requesterIdStr = Optional.ofNullable(event.getRequesterId()).map(String::valueOf).orElse("");
+                : ("GIVE".equalsIgnoreCase(event.getSwapType()) ? "nhường" : "Không xác định");
 
-        if (requesterAccountId != null) {
-            notificationService.createNotifications(
+        UUID entityId = event.getRequestId();
+        String entityIdStr = Optional.ofNullable(entityId).map(String::valueOf).orElse("");
+
+        Staff requester = staffRepository.findById(event.getRequesterId()).orElse(null);
+        Staff acceptor = staffRepository.findById(event.getTargetId()).orElse(null);
+
+        if (isValidStaff(requester)) {
+            notificationService.createNotificationsVer2(
                     createShiftSwapRejectedMessage(
-                            List.of(requesterAccountId), managerAccountId,
-                            event.getRequesterId(),
+                            manager, Collections.singletonList(requester), entityId,
                             Map.of(
                                     "managerName", managerName,
                                     "swapTypeName", swapTypeName,
                                     "shiftName", shiftName,
                                     "workDate", workDateStr,
                                     "requesterName", "bạn",
-                                    "acceptorName", acceptorName,
-                                    "requestId", requesterIdStr,
+                                    "acceptorName", acceptor != null ? acceptor.getFullName() : "Đồng nghiệp giấu tên",
+                                    "requestId", entityIdStr,
                                     "rejectionReason", "Không có lý do cụ thể"
                             )
                     )
             );
         } else {
-            log.warn("Shift Swap requester account is null, no notification to send!");
+            log.warn("Shift Swap requester account is null, no SHIFT_SWAP_REJECTED notification to create!");
         }
 
-        if (acceptorAccountId != null) {
-            notificationService.createNotifications(
+        if (isValidStaff(acceptor)) {
+            notificationService.createNotificationsVer2(
                     createShiftSwapRejectedMessage(
-                            List.of(acceptorAccountId), managerAccountId,
-                            event.getRequesterId(),
+                            manager, List.of(acceptor), entityId,
                             Map.of(
                                     "managerName", managerName,
                                     "swapTypeName", swapTypeName,
                                     "shiftName", shiftName,
                                     "workDate", workDateStr,
-                                    "requesterName", requesterName,
+                                    "requesterName", requester != null ? requester.getFullName() : "Đồng nghiệp giấu tên",
                                     "acceptorName", "bạn",
-                                    "requestId", requesterIdStr,
+                                    "requestId", entityIdStr,
                                     "rejectionReason", "Không có lý do cụ thể"
                             )
                     )
             );
         } else {
-            log.warn("Shift Swap accepter account is null, no notification to send!");
+            log.warn("Shift Swap accepter account is null, no SHIFT_SWAP_REJECTED notification to create!");
         }
     }
 
     private RedisNotificationMessage createShiftSwapRejectedMessage(
-            List<UUID> recipients, UUID managerId, UUID requesterId, Map<String, String> variables
+            Staff sender, List<Staff> receivers, UUID entityId, Map<String, String> variables
     ) {
         return RedisNotificationMessage.builder()
                 .templateCode("SHIFT_SWAP_REJECTED")
-                .recipientUserIds(recipients)
-                .senderId(managerId)
-                .senderType("MANAGER")
-                .entityType("SHIFT_SWAP_REQUEST")
-                .entityId(requesterId)
+                .sender(sender)
+                .receivers(receivers)
+                .senderType(SenderType.MANAGER.getId())
+                .entityType(EntityType.SHIFT_SWAP_REQUEST.getId())
+                .entityId(entityId)
                 .templateVariables(variables)
                 .priority(1)
                 .build();
+    }
+
+    private boolean isValidStaff(Staff staff) {
+        return staff != null
+                && ActiveStatus.ACTIVE.equals(staff.getStatus())
+                && staff.getAccountId() != null;
     }
 }

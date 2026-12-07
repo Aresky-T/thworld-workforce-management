@@ -5,6 +5,9 @@ import com.thworld.common_service.dto.event.ShiftSwapAcceptedEventDto;
 import com.thworld.common_service.dto.notification.RedisNotificationMessage;
 import com.thworld.common_service.entity.Staff;
 import com.thworld.common_service.entity.Shift;
+import com.thworld.common_service.enumerate.ActiveStatus;
+import com.thworld.common_service.enumerate.EntityType;
+import com.thworld.common_service.enumerate.SenderType;
 import com.thworld.common_service.repository.StaffRepository;
 import com.thworld.common_service.repository.ShiftRepository;
 import com.thworld.common_service.service.notification.NotificationService;
@@ -35,75 +38,80 @@ public class ShiftSwapAcceptedHandler implements SchedulingEventHandler {
     @Async
     public void handle(byte[] body) throws Exception {
         ShiftSwapAcceptedEventDto event = objectMapper.readValue(body, ShiftSwapAcceptedEventDto.class);
+        log.debug("Received ShiftSwapAcceptedEvent event: {}", event);
 
         Staff requester = staffRepository.findById(event.getRequesterId()).orElse(null);
-        String requesterName = requester != null ? requester.getFullName() : "Nhân viên yêu cầu ẩn danh";
-        UUID requesterAccountId = requester != null ? requester.getAccountId() : null;
+        if (!isValidStaff(requester)) {
+            log.warn("No sender user (requester) to send SHIFT_SWAP_REQUEST_ACCEPTED_EVENT notification");
+            return;
+        }
+        String requesterName = requester.getFullName();
 
         Staff acceptor = staffRepository.findById(event.getTargetId()).orElse(null);
-        String acceptorName = acceptor != null ? acceptor.getFullName() : "Đồng nghiệp giấu tên";
-        UUID acceptorAccountId = acceptor != null ? acceptor.getAccountId() : null;
-
-        List<UUID> managerIds = staffRepository.findByBranchId(event.getBranchId())
-                .stream()
-                .filter(s -> !s.getId().equals(event.getRequesterId())) // exclude sender
-                .filter(s -> s.getPosition().getCode().equals("SUP"))
-                .map(Staff::getAccountId)
-                .filter(Objects::nonNull)
-                .toList();
+        if (!isValidStaff(acceptor)) {
+            log.warn("No receiver user (accepter) to send SHIFT_SWAP_REQUEST_ACCEPTED_EVENT notification");
+            return;
+        }
+        String acceptorName = acceptor.getFullName();
 
         Shift shift = shiftRepository.findById(event.getRequesterShiftId()).orElse(null);
         String shiftName = shift != null ? shift.getName() : "Ca không xác định";
-        String workDateStr = Optional.ofNullable(event.getDesiredWorkDate())
-                .map(DateUtils::formatDDMMYYYY).orElse("ngày không xác định");
-        String swapTypeName = "SWAP".equalsIgnoreCase(event.getSwapType()) ? "đổi"
-                : "GIVE".equalsIgnoreCase(event.getSwapType()) ? "nhường" : "Không xác định";
+        String workDateStr = Optional.ofNullable(DateUtils.formatDDMMYYYY(event.getRequesterWorkDate())).orElse("ngày không xác định");
+        String swapTypeName = "SWAP".equalsIgnoreCase(event.getSwapType())
+                ? "đổi" : ("GIVE".equalsIgnoreCase(event.getSwapType()) ? "nhường" : "Không xác định");
 
-        if (requesterAccountId != null) {
-            notificationService.createNotifications(
-                    RedisNotificationMessage.builder()
-                            .templateCode("SHIFT_SWAP_ACCEPTED")
-                            .recipientUserIds(List.of(requesterAccountId)) // người tạo yêu cầu nhận thông báo
-                            .senderId(acceptorAccountId) // người nhận ca gửi thông báo
-                            .senderType("STAFF")
-                            .entityType("SHIFT_SWAP_REQUEST")
-                            .entityId(event.getRequestId())
-                            .templateVariables(Map.of(
-                                    "acceptorName", acceptorName,
-                                    "swapTypeName", swapTypeName,
-                                    "shiftName", shiftName,
-                                    "workDate", workDateStr,
-                                    "requestId", event.getRequesterId().toString()
-                            ))
-                            .priority(0)
-                            .build()
-            );
-        } else {
-            log.warn("Shift Swap requester is null, no notification to send!");
-        }
+        UUID entityId = event.getRequestId();
+        String entityIdStr = Optional.ofNullable(entityId).map(String::valueOf).orElse("");
 
-        if (!managerIds.isEmpty()) {
-            notificationService.createNotifications(
+        notificationService.createNotificationsVer2(
+                RedisNotificationMessage.builder()
+                        .templateCode("SHIFT_SWAP_ACCEPTED")
+                        .sender(acceptor) // người nhận ca gửi thông báo
+                        .receivers(Collections.singletonList(requester)) // người tạo yêu cầu nhận thông báo
+                        .senderType(SenderType.STAFF.getId())
+                        .entityType(EntityType.SHIFT_SWAP_REQUEST.getId())
+                        .entityId(entityId)
+                        .templateVariables(Map.of(
+                                "acceptorName", acceptorName,
+                                "swapTypeName", swapTypeName,
+                                "shiftName", shiftName,
+                                "workDate", workDateStr,
+                                "requestId", entityIdStr
+                        ))
+                        .priority(0)
+                        .build()
+        );
+
+        List<Staff> branchStaffs = staffRepository
+                .findAllByBranchIdAndStatusIsAndAccountIdIsNotNull(event.getBranchId(), ActiveStatus.ACTIVE);
+        if (!branchStaffs.isEmpty()) {
+            notificationService.createNotificationsVer2(
                     RedisNotificationMessage.builder()
                             .templateCode("SHIFT_SWAP_PENDING_APPROVE")
-                            .recipientUserIds(managerIds) // Quản lý duyệt nhận thông báo
-                            .senderId(acceptorAccountId) // người nhận ca gửi thông báo
-                            .senderType("STAFF")
-                            .entityType("SHIFT_SWAP_REQUEST")
-                            .entityId(event.getRequesterId())
+                            .sender(acceptor)
+                            .receivers(branchStaffs)
+                            .senderType(SenderType.STAFF.getId())
+                            .entityType(EntityType.SHIFT_SWAP_REQUEST.getId())
+                            .entityId(entityId)
                             .templateVariables(Map.of(
                                     "requesterName", requesterName,
                                     "acceptorName", acceptorName,
                                     "swapTypeName", swapTypeName,
-                                    "shiftName", Optional.ofNullable(shift).map(Shift::getName).orElse("ca không xác định"),
-                                    "workDate", Optional.ofNullable(event.getDesiredWorkDate()).map(DateUtils::formatDDMMYYYY).orElse("ngày không xác định"),
-                                    "requestId", event.getRequesterId() != null ? event.getRequesterId().toString() : ""
+                                    "shiftName", shiftName,
+                                    "workDate", workDateStr,
+                                    "requestId", entityIdStr
                             ))
                             .priority(0)
                             .build()
             );
         } else {
-            log.warn("No manager to send ShiftSwapAcceptedEvent notification.");
+            log.warn("No manager to create SHIFT_SWAP_PENDING_APPROVE notification.");
         }
+    }
+
+    private boolean isValidStaff(Staff staff) {
+        return staff != null
+                && ActiveStatus.ACTIVE.equals(staff.getStatus())
+                && staff.getAccountId() != null;
     }
 }

@@ -1,15 +1,12 @@
 package com.thworld.common_service.dto.event;
 
 import lombok.Data;
-import java.util.UUID;
-import java.time.LocalDate;
 
 @Data
 public class DesiredShiftRequestApprovedEventDto {
-    private UUID desiredShiftId;
-    private UUID staffId;
-    private UUID managerId;
-    private LocalDate preferenceDate;
-    private UUID shiftId;
-    private String shiftName;
+    private java.util.UUID requestId;
+    private java.util.UUID staffId;
+    private java.util.UUID managerId;
+    private java.time.LocalDate workDate;
+    private java.util.UUID shiftId;
 }

@@ -5,6 +5,9 @@ import com.thworld.common_service.dto.event.LeaveRequestSentEventDto;
 import com.thworld.common_service.dto.notification.RedisNotificationMessage;
 import com.thworld.common_service.entity.Shift;
 import com.thworld.common_service.entity.Staff;
+import com.thworld.common_service.enumerate.ActiveStatus;
+import com.thworld.common_service.enumerate.EntityType;
+import com.thworld.common_service.enumerate.SenderType;
 import com.thworld.common_service.repository.ShiftRepository;
 import com.thworld.common_service.repository.StaffRepository;
 import com.thworld.common_service.service.notification.NotificationService;
@@ -13,7 +16,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.temporal.ChronoUnit;
 import java.util.*;
@@ -33,25 +35,26 @@ public class LeaveRequestSentHandler implements SchedulingEventHandler {
         return "LeaveRequestSentEvent";
     }
 
-    @Transactional
     @Override
     @Async
     public void handle(byte[] body) throws Exception {
         LeaveRequestSentEventDto event = objectMapper.readValue(body, LeaveRequestSentEventDto.class);
+        log.debug("Received LeaveRequestSentEvent event: {}", event);
 
-        Staff staff = event.getStaffId() == null ? null
-                : staffRepository.findById(event.getStaffId()).orElse(null);
-        String staffName = staff != null ? staff.getFullName() : "Nhân viên không xác định";
-        UUID senderAccountId = staff != null ? staff.getAccountId() : null;
+        Staff sender = staffRepository.findById(event.getStaffId()).orElse(null);
+        if (!isValidStaff(sender)) {
+            log.warn("No sender (staff) to create LEAVE_REQUEST_SENT notification.");
+            return;
+        }
 
-        List<Staff> branchStaff = staffRepository.findByBranchId(event.getBranchId());
-        List<UUID> managerUserIds = branchStaff.stream()
-                .filter(s -> s.getPosition() != null && s.getPosition().getCode().contains("SUP"))
-                .map(Staff::getAccountId)
-                .filter(Objects::nonNull)
-                .toList();
+        UUID branchId = Optional.ofNullable(event.getBranchId()).orElse(sender.getBranch().getId());
+        List<Staff> receivers = staffRepository
+                .findAllByBranchIdAndStatusIsAndAccountIdIsNotNull(branchId, ActiveStatus.ACTIVE);
 
-        if (managerUserIds.isEmpty()) return;
+        if (receivers.isEmpty()) {
+            log.warn("No recipient user (manager) to create LEAVE_REQUEST_SENT notification");
+            return;
+        }
 
         String leavePeriodDesc = "";
 
@@ -72,26 +75,30 @@ public class LeaveRequestSentHandler implements SchedulingEventHandler {
             }
         }
 
-        Map<String, String> variables = Map.of(
-                "employeeName", staffName,
-                "leaveTypeName", Optional.ofNullable(event.getLeaveTypeNameVi()).orElse(""),
-                "leaveKindName", Optional.ofNullable(event.getLeaveKindNameVi()).orElse(""),
-                "leavePeriod", leavePeriodDesc,
-                "reason", Optional.ofNullable(event.getReason()).orElse(""),
-                "leaveRequestId", event.getLeaveRequestId().toString()
+        notificationService.createNotificationsVer2(
+                RedisNotificationMessage.builder()
+                        .templateCode("LEAVE_REQUEST_SENT")
+                        .sender(sender)
+                        .receivers(receivers)
+                        .senderType(SenderType.STAFF.getId())
+                        .entityType(EntityType.LEAVE_REQUEST.getId())
+                        .entityId(event.getLeaveRequestId())
+                        .templateVariables(Map.of(
+                                "staffName", sender.getFullName(),
+                                "leaveTypeName", Optional.ofNullable(event.getLeaveTypeNameVi()).orElse(""),
+                                "leaveKindName", Optional.ofNullable(event.getLeaveKindNameVi()).orElse(""),
+                                "leavePeriod", leavePeriodDesc,
+                                "reason", Optional.ofNullable(event.getReason()).orElse(""),
+                                "leaveRequestId", event.getLeaveRequestId().toString()
+                        ))
+                        .priority(0)
+                        .build()
         );
+    }
 
-        RedisNotificationMessage message = RedisNotificationMessage.builder()
-                .templateCode("LEAVE_REQUEST_SENT")
-                .recipientUserIds(managerUserIds)
-                .senderId(senderAccountId)
-                .senderType("STAFF")
-                .entityType("LEAVE_REQUEST")
-                .entityId(event.getLeaveRequestId())
-                .templateVariables(variables)
-                .priority(0)
-                .build();
-
-        notificationService.createNotifications(message);
+    private boolean isValidStaff(Staff staff) {
+        return staff != null
+                && ActiveStatus.ACTIVE.equals(staff.getStatus())
+                && staff.getAccountId() != null;
     }
 }

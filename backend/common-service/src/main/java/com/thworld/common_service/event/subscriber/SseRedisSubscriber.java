@@ -12,6 +12,8 @@ import org.springframework.data.redis.connection.Message;
 import org.springframework.data.redis.connection.MessageListener;
 import org.springframework.stereotype.Component;
 
+import java.util.Objects;
+
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -24,14 +26,18 @@ public class SseRedisSubscriber implements MessageListener {
     public void onMessage(@NonNull Message message, byte @Nullable [] pattern) {
         try {
             SseEvent event = objectMapper.readValue(message.getBody(), SseEvent.class);
-            log.debug("Received broadcast Redis event for user: {}", event.userId());
+            log.debug("Received broadcast Redis event for user: {}, group: {}", event.userId(), event.groupCode());
+            CustomSseEvent sseEvent = CustomSseEvent.of(event.eventType(), event.eventTopic(), event.payload());
+
             sseRegistry.getEmitters(event.userId()).subscribe(emitters -> {
                 for (var emitter : emitters) {
-                    CustomSseEvent sseEvent = CustomSseEvent.of(event.eventType(), event.eventTopic(), event.payload());
+                    if (event.groupCode() != null && !Objects.equals(event.groupCode(), emitter.getGroupCode())) {
+                        log.debug("Skipping SSE push: emitter group [{}] != target group [{}]", emitter.getGroupCode(), event.groupCode());
+                        continue;
+                    }
                     emitter.sendEvent(sseEvent).subscribe(success -> {
                         if (!success) {
-                            log.warn("Failed to push event via SSE to user {}, session {}",
-                                    event.userId(), emitter.getSessionId());
+                            log.warn("Failed to push event via SSE to user {}, session {}", event.userId(), emitter.getSessionId());
                         }
                     });
                 }

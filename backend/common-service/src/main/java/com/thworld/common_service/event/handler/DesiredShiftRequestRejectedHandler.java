@@ -3,9 +3,15 @@ package com.thworld.common_service.event.handler;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.thworld.common_service.dto.event.DesiredShiftRequestRejectedEventDto;
 import com.thworld.common_service.dto.notification.RedisNotificationMessage;
+import com.thworld.common_service.entity.Shift;
 import com.thworld.common_service.entity.Staff;
+import com.thworld.common_service.enumerate.ActiveStatus;
+import com.thworld.common_service.enumerate.EntityType;
+import com.thworld.common_service.enumerate.SenderType;
+import com.thworld.common_service.repository.ShiftRepository;
 import com.thworld.common_service.repository.StaffRepository;
 import com.thworld.common_service.service.notification.NotificationService;
+import com.thworld.common_service.utils.DateUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
@@ -21,6 +27,7 @@ public class DesiredShiftRequestRejectedHandler implements SchedulingEventHandle
     private final ObjectMapper objectMapper;
     private final StaffRepository staffRepository;
     private final NotificationService notificationService;
+    private final ShiftRepository shiftRepository;
 
     @Override
     public String getEventName() {
@@ -31,33 +38,46 @@ public class DesiredShiftRequestRejectedHandler implements SchedulingEventHandle
     @Async
     public void handle(byte[] body) throws Exception {
         DesiredShiftRequestRejectedEventDto event = objectMapper.readValue(body, DesiredShiftRequestRejectedEventDto.class);
+        log.debug("Received DesiredShiftRequestRejectedEvent event: {}", event);
 
-        Staff staff = staffRepository.findById(event.getStaffId()).orElse(null);
-        if (staff == null || staff.getAccountId() == null) return;
+        Staff sender = staffRepository.findById(event.getManagerId()).orElse(null);
 
-        Staff manager = staffRepository.findById(event.getManagerId()).orElse(null);
-        String managerName = manager != null ? manager.getFullName() : "Quản lý";
-        UUID managerAccountId = manager != null ? manager.getAccountId() : null;
+        if (!isValidStaff(sender)) {
+            log.info("No sender user (manager) to send DESIRED_SHIFT_REQUEST_REJECTED notification");
+            return;
+        }
 
-        Map<String, String> variables = Map.of(
-                "managerName", managerName,
-                "shiftName", event.getShiftName() != null ? event.getShiftName() : "",
-                "preferenceDate", event.getPreferenceDate() != null ? event.getPreferenceDate().toString() : "",
-                "rejectionReason", event.getRejectionReason() != null ? event.getRejectionReason() : "Không có lý do cụ thể",
-                "desiredShiftId", event.getDesiredShiftId().toString()
+        Staff receiver = staffRepository.findById(event.getStaffId()).orElse(null);
+        if (!isValidStaff(receiver)) {
+            log.info("No recipient user (staff) to send DESIRED_SHIFT_REQUEST_REJECTED notification");
+            return;
+        }
+
+        Shift shift = event.getShiftId() == null ? null : shiftRepository.findById(event.getShiftId()).orElse(null);
+
+        notificationService.createNotificationsVer2(
+                RedisNotificationMessage.builder()
+                        .templateCode("DESIRED_SHIFT_REQUEST_REJECTED")
+                        .sender(sender)
+                        .receivers(Collections.singletonList(receiver))
+                        .senderType(SenderType.MANAGER.getId())
+                        .entityType(EntityType.DESIRED_SHIFT_REQUEST.getId())
+                        .entityId(event.getRequestId())
+                        .templateVariables(Map.of(
+                                "managerName", sender.getFullName(),
+                                "shiftName", shift != null ? shift.getName() : "Ca không xác định",
+                                "workDate", event.getWorkDate() != null ? DateUtils.formatDDMMYYYY(event.getWorkDate()) : "Ngày không xác định",
+                                "rejectionReason", event.getRejectionReason() != null ? event.getRejectionReason() : "Không có lý do cụ thể",
+                                "desiredShiftId", event.getRequestId().toString()
+                        ))
+                        .priority(0)
+                        .build()
         );
+    }
 
-        RedisNotificationMessage message = RedisNotificationMessage.builder()
-                .templateCode("DESIRED_SHIFT_REQUEST_REJECTED")
-                .recipientUserIds(List.of(staff.getAccountId()))
-                .senderId(managerAccountId)
-                .senderType("MANAGER")
-                .entityType("SHIFT")
-                .entityId(event.getDesiredShiftId())
-                .templateVariables(variables)
-                .priority(1)
-                .build();
-
-        notificationService.createNotifications(message);
+    private boolean isValidStaff(Staff staff) {
+        return staff != null
+                && ActiveStatus.ACTIVE.equals(staff.getStatus())
+                && staff.getAccountId() != null;
     }
 }
