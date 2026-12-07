@@ -4,7 +4,7 @@
     grid-template-areas:
         "sidebar navbar"
         "sidebar main" !important;
-    grid-template-columns: 280px 1fr !important;
+    grid-template-columns: 350px 1fr !important;
     grid-template-rows: auto 1fr !important;
     height: 100vh;
     max-width: 100% !important;
@@ -177,8 +177,10 @@
 .sidebar-nav {
     display: flex;
     flex-direction: column;
+    align-items: center;
     gap: 0.5rem;
     flex: 1;
+    max-height: 100%;
 }
 
 .sidebar-section-title {
@@ -394,6 +396,334 @@
     background: rgba(79, 70, 229, 0.08);
 }
 
+/* === Modernized Dynamic Sidebar Styles === */
+
+/* 1. Brand & Portal Switcher Card */
+.sidebar-header {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    margin-bottom: 1.75rem;
+    width: 100%;
+}
+
+.sidebar-brand {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    padding: 0 0.5rem;
+}
+
+.sidebar-brand-badge {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, var(--primary), var(--success));
+    color: #ffffff;
+    font-weight: 800;
+    font-size: 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    box-shadow: 0 4px 12px var(--wfm-glow);
+}
+
+.portal-switcher-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    width: 100%;
+    padding: 0.625rem 0.875rem;
+    border-radius: 12px;
+    background: rgba(79, 70, 229, 0.06);
+    border: 1px solid rgba(79, 70, 229, 0.15);
+    color: var(--text-main);
+    transition: all 0.2s ease;
+    position: relative;
+}
+
+.portal-switcher-card.interactive {
+    cursor: pointer;
+}
+
+.portal-switcher-card.interactive:hover {
+    background: rgba(79, 70, 229, 0.12);
+    border-color: rgba(79, 70, 229, 0.3);
+}
+
+.portal-switcher-left {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-width: 0;
+}
+
+.portal-switcher-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: rgba(79, 70, 229, 0.15);
+    color: var(--primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.portal-switcher-info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    text-align: left;
+}
+
+.portal-switcher-label {
+    font-size: 0.65rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+    line-height: 1.1;
+}
+
+.portal-switcher-name {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.portal-switcher-wrapper {
+    position: relative;
+    width: 100%;
+}
+
+.portal-dropdown-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    min-width: 100%;
+    width: max-content;
+    background: var(--background-2);
+    border: 1px solid var(--surface-border);
+    border-radius: 12px;
+    padding: 0.375rem;
+    z-index: 1050;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+    animation: fadeIn 0.15s ease-out;
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+}
+
+.light-theme .portal-dropdown-menu {
+    background: #ffffff;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+}
+
+.portal-dropdown-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    width: 100%;
+    padding: 0.55rem 0.75rem;
+    border: none;
+    background: transparent;
+    border-radius: 8px;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.portal-dropdown-item-left {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    white-space: nowrap;
+}
+
+.portal-dropdown-item svg {
+    flex-shrink: 0 !important;
+}
+
+.portal-dropdown-item:hover {
+    background: rgba(79, 70, 229, 0.08);
+    color: var(--text-main);
+}
+
+.portal-dropdown-item.active {
+    background: rgba(79, 70, 229, 0.12);
+    color: var(--primary);
+    font-weight: 600;
+}
+
+/* 2. Sidebar Navigation Items & Groups */
+.sidebar-menu-group {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+}
+
+.sidebar-nav-item,
+.sidebar-group-trigger {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.85rem;
+    padding: 0.75rem 1rem;
+    border-radius: 11px;
+    color: var(--text-muted);
+    background: transparent;
+    border: 1px solid transparent;
+    font-size: 0.925rem;
+    font-weight: 500;
+    width: 100%;
+    text-decoration: none;
+    cursor: pointer;
+    user-select: none;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.sidebar-item-content {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    min-width: 0;
+    flex: 1;
+}
+
+.sidebar-item-label {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sidebar-nav-item .icon-sm,
+.sidebar-group-trigger .icon-sm {
+    flex-shrink: 0 !important;
+}
+
+.sidebar-nav-item:hover,
+.sidebar-group-trigger:hover {
+    background: rgba(79, 70, 229, 0.06);
+    color: var(--text-main);
+}
+
+.sidebar-nav-item.active {
+    background: rgba(79, 70, 229, 0.12);
+    color: var(--primary);
+    border-color: rgba(79, 70, 229, 0.22);
+    font-weight: 600;
+}
+
+.sidebar-nav-item.active::before {
+    content: '';
+    position: absolute;
+    left: -1px;
+    top: 22%;
+    height: 56%;
+    width: 3.5px;
+    border-radius: 0 4px 4px 0;
+    background: var(--primary);
+    box-shadow: 0 0 8px var(--wfm-glow);
+}
+
+.sidebar-group-trigger.group-active {
+    color: var(--text-main);
+    font-weight: 600;
+    background: rgba(255, 255, 255, 0.03);
+}
+
+.light-theme .sidebar-group-trigger.group-active {
+    background: rgba(79, 70, 229, 0.04);
+    color: var(--primary);
+}
+
+.sidebar-group-chevron {
+    flex-shrink: 0;
+    color: var(--text-muted);
+    transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.sidebar-group-trigger.collapsed .sidebar-group-chevron {
+    transform: rotate(-90deg);
+}
+
+.sidebar-group-children {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin-top: 0.25rem;
+    margin-bottom: 0.35rem;
+    margin-left: 1.35rem;
+    padding-left: 0.75rem;
+    border-left: 1.5px solid var(--surface-border);
+    transition: all 0.25s ease;
+}
+
+.sidebar-group-children .sidebar-nav-item {
+    padding: 0.625rem 0.875rem;
+    font-size: 0.875rem;
+    border-radius: 9px;
+}
+
+/* 3. Tối ưu khi Sidebar Collapsed */
+.app-container.sidebar-collapsed .sidebar-logo h1.logo-full,
+.app-container.sidebar-collapsed .portal-switcher-info,
+.app-container.sidebar-collapsed .portal-switcher-chevron,
+.app-container.sidebar-collapsed .sidebar-item-label,
+.app-container.sidebar-collapsed .sidebar-group-chevron {
+    display: none !important;
+}
+
+.app-container.sidebar-collapsed .portal-switcher-wrapper {
+    width: 44px;
+    margin: 0 auto;
+}
+
+.app-container.sidebar-collapsed .portal-dropdown-menu {
+    min-width: 220px;
+}
+
+.app-container.sidebar-collapsed .portal-switcher-card {
+    justify-content: center;
+    padding: 0.5rem;
+    width: 44px;
+    height: 44px;
+    margin: 0 auto;
+}
+
+.app-container.sidebar-collapsed .sidebar-nav-item,
+.app-container.sidebar-collapsed .sidebar-group-trigger {
+    justify-content: center;
+    padding: 0;
+    width: 44px;
+    height: 44px;
+    margin: 0 auto;
+}
+
+.app-container.sidebar-collapsed .sidebar-item-content {
+    justify-content: center;
+    gap: 0;
+}
+
+.app-container.sidebar-collapsed .sidebar-group-children {
+    margin-left: 0;
+    padding-left: 0;
+    border-left: none;
+    align-items: center;
+}
+
 /* Responsive Design */
 @media (max-width: 1200px) {
     .app-container {
@@ -408,7 +738,11 @@
     /* Hide full logo, section titles, and menu labels completely */
     .sidebar-logo h1.logo-full,
     .tab-btn span,
-    .logout-btn span {
+    .logout-btn span,
+    .portal-switcher-info,
+    .portal-switcher-chevron,
+    .sidebar-item-label,
+    .sidebar-group-chevron {
         display: none !important;
     }
 
@@ -432,6 +766,37 @@
         height: 48px;
         margin: 0 auto;
         /* gap: 0 !important; Fix icon shrinking issue when collapsed */
+    }
+
+    .portal-switcher-wrapper {
+        width: 44px;
+        margin: 0 auto;
+    }
+
+    .portal-dropdown-menu {
+        min-width: 220px;
+    }
+
+    .portal-switcher-card,
+    .sidebar-nav-item,
+    .sidebar-group-trigger {
+        justify-content: center;
+        padding: 0;
+        width: 44px;
+        height: 44px;
+        margin: 0 auto;
+    }
+
+    .sidebar-item-content {
+        justify-content: center;
+        gap: 0;
+    }
+
+    .sidebar-group-children {
+        margin-left: 0;
+        padding-left: 0;
+        border-left: none;
+        align-items: center;
     }
 
     .tab-btn:hover,
@@ -498,11 +863,67 @@
     .logout-btn span,
     .app-container.sidebar-collapsed .logout-btn span,
     .sidebar-section-title,
-    .app-container.sidebar-collapsed .sidebar-section-title {
+    .app-container.sidebar-collapsed .sidebar-section-title,
+    .sidebar-item-label,
+    .app-container.sidebar-collapsed .sidebar-item-label,
+    .sidebar-group-chevron,
+    .app-container.sidebar-collapsed .sidebar-group-chevron,
+    .portal-switcher-chevron,
+    .app-container.sidebar-collapsed .portal-switcher-chevron {
         display: inline-block !important;
         opacity: 1 !important;
         max-width: 200px !important;
         visibility: visible !important;
+    }
+
+    .portal-switcher-info,
+    .app-container.sidebar-collapsed .portal-switcher-info {
+        display: flex !important;
+    }
+
+    .portal-switcher-wrapper,
+    .app-container.sidebar-collapsed .portal-switcher-wrapper {
+        width: 100% !important;
+        margin: 0 !important;
+    }
+
+    .portal-dropdown-menu,
+    .app-container.sidebar-collapsed .portal-dropdown-menu {
+        min-width: 100% !important;
+    }
+
+    .portal-switcher-card,
+    .app-container.sidebar-collapsed .portal-switcher-card {
+        justify-content: space-between !important;
+        padding: 0.625rem 0.875rem !important;
+        width: 100% !important;
+        height: auto !important;
+        margin: 0 !important;
+    }
+
+    .sidebar-nav-item,
+    .app-container.sidebar-collapsed .sidebar-nav-item,
+    .sidebar-group-trigger,
+    .app-container.sidebar-collapsed .sidebar-group-trigger {
+        justify-content: space-between !important;
+        width: 100% !important;
+        padding: 0.75rem 1rem !important;
+        height: auto !important;
+        margin: 0 !important;
+    }
+
+    .sidebar-item-content,
+    .app-container.sidebar-collapsed .sidebar-item-content {
+        justify-content: flex-start !important;
+        gap: 0.85rem !important;
+    }
+
+    .sidebar-group-children,
+    .app-container.sidebar-collapsed .sidebar-group-children {
+        margin-left: 1.35rem !important;
+        padding-left: 0.75rem !important;
+        border-left: 1.5px solid var(--surface-border) !important;
+        align-items: stretch !important;
     }
 
     .sidebar-logo h1.logo-short,
@@ -513,7 +934,7 @@
     .sidebar-logo,
     .app-container.sidebar-collapsed .sidebar-logo {
         padding-left: 0.5rem !important;
-        margin-bottom: 3rem !important;
+        margin-bottom: 0 !important;
         text-align: left !important;
     }
 

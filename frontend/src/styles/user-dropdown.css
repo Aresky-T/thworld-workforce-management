@@ -1,0 +1,350 @@
+/* ── User Dropdown Wrapper (Glassmorphism) ── */
+.user-profile-header-container {
+    position: relative;
+    display: inline-block;
+}
+
+.user-profile-header-trigger {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    padding: 6px 12px;
+    border-radius: 20px;
+    transition: all 0.2s ease;
+}
+
+.user-profile-header-trigger:hover {
+    background: rgba(255, 255, 255, 0.05);
+}
+
+.light-theme .user-profile-header-trigger:hover {
+    background: rgba(0, 0, 0, 0.03);
+}
+
+.user-profile-header-trigger.active {
+    background: rgba(79, 70, 229, 0.08);
+}
+
+.user-dropdown-wrapper {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 12px);
+    width: 400px;
+    background: var(--background-2);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid var(--surface-border);
+    border-radius: 16px;
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.4);
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    animation: userDropdownFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.light-theme .user-dropdown-wrapper {
+    background: rgba(255, 255, 255, 0.98);
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.1);
+}
+
+@keyframes userDropdownFadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.95);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+/* ── Slider Navigation (Main Menu <-> Submenus) ── */
+.user-dropdown-slider {
+    overflow: hidden;
+    width: 100%;
+    position: relative;
+}
+
+.user-dropdown-slides {
+    display: flex;
+    width: 200%;
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.user-dropdown-slides.slid {
+    transform: translateX(-50%);
+}
+
+.user-dropdown-slide {
+    width: 50%;
+    flex-shrink: 0;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+}
+
+/* ── Personal Header Card ── */
+.user-dropdown-header {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    margin-bottom: 8px;
+}
+
+.user-dropdown-avatar-large {
+    position: relative;
+    width: 68px;
+    height: 68px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--primary), #818CF8);
+    color: white;
+    font-weight: 700;
+    font-size: 1.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 10px;
+    border: 2px solid var(--surface-border);
+    box-shadow: 0 4px 12px rgba(79, 70, 229, 0.2);
+}
+
+.user-dropdown-presence-dot {
+    position: absolute;
+    bottom: 2px;
+    right: 2px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 2px solid var(--background);
+}
+
+.presence-online {
+    background: var(--success);
+    box-shadow: 0 0 8px var(--success);
+}
+
+.presence-offline {
+    background: var(--secondary);
+}
+
+.presence-away {
+    background: #FBBF24;
+    box-shadow: 0 0 8px #FBBF24;
+}
+
+.presence-busy {
+    background: var(--danger);
+    box-shadow: 0 0 8px var(--danger);
+}
+
+.user-dropdown-name {
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--text-main);
+    margin-bottom: 2px;
+}
+
+.user-dropdown-subtext {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+}
+
+.user-dropdown-divider {
+    height: 1px;
+    background: var(--surface-border);
+    margin: 10px 0;
+}
+
+/* ── Menu Items ── */
+.user-dropdown-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    width: 100%;
+    border: none;
+    background: transparent;
+    color: var(--text-main);
+    font-size: 0.9rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    border-radius: 10px;
+    margin-bottom: 4px;
+    text-align: left;
+    text-decoration: none;
+}
+
+.user-dropdown-item-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.user-dropdown-item svg {
+    color: var(--text-muted);
+    transition: color 0.2s;
+}
+
+.user-dropdown-item-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+}
+
+.user-dropdown-item:hover {
+    background: rgba(79, 70, 229, 0.08);
+    color: var(--primary);
+    padding-left: 18px;
+    /* Slide-in effect */
+}
+
+.user-dropdown-item:hover svg {
+    color: var(--primary);
+}
+
+.light-theme .user-dropdown-item:hover {
+    background: rgba(79, 70, 229, 0.05);
+}
+
+.user-dropdown-item.active {
+    background: rgba(79, 70, 229, 0.12);
+    color: var(--primary);
+    font-weight: 600;
+}
+
+.user-dropdown-item.active svg {
+    color: var(--primary);
+}
+
+/* ── Submenu Headings ── */
+.submenu-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--surface-border);
+}
+
+.submenu-back-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px;
+    border-radius: 8px;
+    transition: all 0.2s;
+}
+
+.submenu-back-btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text-main);
+}
+
+.light-theme .submenu-back-btn:hover {
+    background: rgba(0, 0, 0, 0.04);
+}
+
+.submenu-title {
+    font-size: 0.98rem;
+    font-weight: 600;
+    color: var(--text-main);
+    margin: 0;
+}
+
+/* ── Custom Switch & Radio styles inside menus ── */
+.user-dropdown-radio-indicator {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 1.5px solid var(--text-muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+}
+
+.user-dropdown-item.active .user-dropdown-radio-indicator {
+    border-color: var(--primary);
+}
+
+.user-dropdown-radio-indicator::after {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--primary);
+    transform: scale(0);
+    transition: transform 0.2s;
+}
+
+.user-dropdown-item.active .user-dropdown-radio-indicator::after {
+    transform: scale(1);
+}
+
+/* ── Status Presets List ── */
+.status-presets-list {
+    max-height: 250px;
+    overflow-y: auto;
+    margin-bottom: 12px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.1) transparent;
+}
+
+.light-theme .status-presets-list {
+    scrollbar-color: rgba(0, 0, 0, 0.12) transparent;
+}
+
+.status-presets-list::-webkit-scrollbar {
+    width: 4px;
+}
+
+.status-presets-list::-webkit-scrollbar-thumb {
+    background-color: rgba(255, 255, 255, 0.15);
+    border-radius: 2px;
+}
+
+.light-theme .status-presets-list::-webkit-scrollbar-thumb {
+    background-color: rgba(0, 0, 0, 0.12);
+}
+
+.status-preset-item-desc {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    margin-top: 2px;
+}
+
+.submenu-save-container {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: auto;
+    padding-top: 8px;
+}
+
+.btn-submenu-save {
+    background: var(--primary);
+    color: white;
+    border: none;
+    padding: 6px 16px;
+    border-radius: 6px;
+    font-size: 0.8rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.btn-submenu-save:hover {
+    background: var(--primary-hover);
+}

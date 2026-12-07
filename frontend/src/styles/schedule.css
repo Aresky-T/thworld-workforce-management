@@ -1,14 +1,25 @@
 /* Schedule Table Styling */
-.schedule-table {
+.schedule-grid-container {
+    overflow-x: auto;
+    overflow-y: auto;
+    max-height: calc(100vh - 220px);
     width: 100%;
-    border-collapse: collapse;
+    border-radius: 14px;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+}
+
+.schedule-table {
+    --day-header-height: 52px;
+    width: 100%;
+    border-collapse: separate;
     border-spacing: 0;
-    font-size: 0.9rem;
+    font-size: 0.875rem;
 }
 
 .schedule-table th,
 .schedule-table td {
-    padding: 12px;
+    padding: 10px 12px;
     border-right: 1px solid #e5e7eb;
     border-bottom: 1px solid #e5e7eb;
     vertical-align: middle;
@@ -16,7 +27,7 @@
 
 .schedule-table th:last-child,
 .schedule-table td:last-child {
-    border-right: none;
+    border-right: none !important;
 }
 
 /* Row Zebra Striping */
@@ -25,7 +36,7 @@
 }
 
 .schedule-table tbody tr:nth-child(even) .staff-cell {
-    background-color: #f5f6ff;
+    background-color: #f8faff;
 }
 
 .schedule-table tbody tr:nth-child(odd) td {
@@ -33,147 +44,360 @@
 }
 
 .schedule-table tbody tr:nth-child(even) td {
-    background-color: #f5f6ff;
+    background-color: #f8faff;
+}
+
+.schedule-table tbody tr:hover td {
+    background-color: #f1f5ff;
+}
+
+.schedule-table tbody tr:hover .staff-cell {
+    background-color: #eef2ff;
+}
+
+/* Branch Row (Entire Center) Highlight */
+.schedule-table tbody tr.branch-row .staff-cell,
+.schedule-table tbody tr.branch-row td {
+    background-color: #f5f3ff;
+    border-bottom: 2px solid #c7d2fe !important;
 }
 
 /* Header Styling */
 .grid-header-day {
+    height: var(--day-header-height);
     background: #eef2ff !important;
     font-weight: 700 !important;
-    font-size: 14px !important;
+    font-size: 0.82rem !important;
     color: #3730a3 !important;
-    border-bottom: 2px solid #c7d2fe !important;
+    border-bottom: 1px solid #c7d2fe !important;
+    border-right: 2px solid #cbd5e1 !important;
     position: sticky;
     top: 0;
-    z-index: 3;
-    /* Sticky header row */
+    z-index: 5;
+    padding: 6px 10px !important;
+    text-align: center;
+}
+
+.grid-header-day-inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    line-height: 1.2;
+}
+
+.grid-header-day-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 700;
+    font-size: 0.82rem;
+}
+
+.grid-header-day-date {
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: #64748b;
+}
+
+.today-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #4f46e5;
+    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.2);
+    display: inline-block;
+}
+
+.grid-header-day.is-today {
+    background: #e0e7ff !important;
+    color: #312e81 !important;
+    box-shadow: inset 0 3px 0 #4f46e5;
+}
+
+.grid-header-day.is-today .grid-header-day-date {
+    color: #4338ca !important;
+    font-weight: 700;
 }
 
 .grid-header-shift {
-    background: #f5f6ff !important;
-    font-size: 12px !important;
-    font-weight: 500 !important;
-    color: #6b7280 !important;
-    border-bottom: 1px solid #e5e7eb !important;
+    background: #f8fafc !important;
+    font-size: 0.72rem !important;
+    font-weight: 600 !important;
+    color: #475569 !important;
+    border-bottom: 2px solid #cbd5e1 !important;
+    border-right: 1px dashed #cbd5e1 !important;
     position: sticky;
-    top: 43px;
-    /* Adjusted to sit flush with day header */
-    z-index: 3;
-    /* Sticky header row */
+    top: var(--day-header-height);
+    z-index: 4;
+    padding: 6px 8px !important;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.grid-header-shift.is-today {
+    background: #eef2ff !important;
+    color: #4338ca !important;
+}
+
+.grid-header-shift.is-day-end {
+    border-right: 2px solid #cbd5e1 !important;
 }
 
 .staff-header,
 .zone-header {
-    /* background: #f8fafc !important; */
     background: #eef2ff !important;
-    font-size: 14px !important;
+    font-size: 0.85rem !important;
     color: #3730a3 !important;
     font-weight: 700 !important;
     position: sticky;
     left: 0;
     top: 0;
     z-index: 15;
-    /* Intersection corner */
-    border-right: 2px solid #e2e8f0 !important;
-    text-align: center;
+    border-right: 2px solid #cbd5e1 !important;
+    border-bottom: 2px solid #cbd5e1 !important;
+    text-align: left !important;
+    padding: 12px 16px !important;
+    box-shadow: 4px 0 12px -4px rgba(15, 23, 42, 0.08);
 }
 
-/* Staff Column Styling */
+/* Staff & Zone Sticky Column Styling */
 .staff-cell {
     position: sticky;
     left: 0;
-    /* Solid background to prevent "seeing through" */
-    z-index: 2;
-    /* Sticky cột Staff */
-    min-width: 220px;
-    border-right: 2px solid #e2e8f0 !important;
+    z-index: 3;
+    min-width: 230px;
+    max-width: 260px;
+    padding: 10px 14px !important;
+    border-right: 2px solid #cbd5e1 !important;
+    box-shadow: 4px 0 12px -4px rgba(15, 23, 42, 0.06);
+    transition: background-color 0.15s ease;
 }
 
 .staff-info-wrapper {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
 }
 
 .staff-avatar {
     width: 36px;
     height: 36px;
-    background: #e0e7ff;
-    color: #4338ca;
-    border-radius: 50%;
+    background: linear-gradient(135deg, #e0e7ff 0%, #c7d2fe 100%);
+    color: #3730a3;
+    border: 1px solid rgba(79, 70, 229, 0.18);
+    border-radius: 10px;
     display: flex;
     align-items: center;
     justify-content: center;
     font-weight: 700;
-    font-size: 13px;
+    font-size: 0.78rem;
     flex-shrink: 0;
+}
+
+.staff-avatar.zone-avatar {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(5, 150, 105, 0.25) 100%);
+    color: #059669;
+    border-color: rgba(16, 185, 129, 0.28);
+}
+
+.staff-avatar.branch-avatar {
+    background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
+    color: #ffffff;
+    border-color: transparent;
+    box-shadow: 0 2px 8px rgba(79, 70, 229, 0.3);
+}
+
+.staff-details {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1;
+    gap: 3px;
 }
 
 .staff-name {
     font-weight: 700;
     color: #1e1b4b;
-    font-size: 0.95rem;
-    line-height: 1.2;
-    text-wrap: nowrap;
+    font-size: 0.85rem;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .staff-meta {
-    margin-top: 2px;
     display: flex;
     flex-direction: column;
-    align-items: left;
-    gap: 6px;
+    align-items: flex-start;
+    gap: 4px;
+    font-size: 0.7rem;
+    color: #64748b;
+}
+
+.staff-meta-inline {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+    width: 100%;
 }
 
 .staff-code {
-    font-size: 12px;
-    font-weight: bold;
-    color: #6b7280;
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: #64748b;
 }
 
 .staff-position {
-    font-size: 11px;
-    color: #9ca3af;
-    font-style: italic;
+    font-size: 0.68rem;
+    color: #94a3b8;
+}
+
+.grid-metric-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 0.65rem;
+    font-weight: 600;
+    line-height: 1.4;
+    background: rgba(79, 70, 229, 0.1);
+    color: #4f46e5;
+    border: 1px solid rgba(79, 70, 229, 0.2);
+}
+
+.grid-metric-badge.metric-muted {
+    background: rgba(148, 163, 184, 0.12);
+    color: #64748b;
+    border-color: rgba(148, 163, 184, 0.25);
+}
+
+.grid-metric-badge.metric-warning {
+    background: rgba(239, 68, 68, 0.1);
+    color: #dc2626;
+    border-color: rgba(239, 68, 68, 0.25);
+}
+
+/* Schedule Grid Data Cells */
+.schedule-grid-cell {
+    padding: 8px 6px !important;
+    vertical-align: top !important;
+    min-width: 118px;
+    border-right: 1px dashed #e2e8f0 !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+    transition: background-color 0.15s ease;
+}
+
+.schedule-grid-cell.is-day-end {
+    border-right: 2px solid #cbd5e1 !important;
+}
+
+.schedule-grid-cell.is-today {
+    background-color: rgba(79, 70, 229, 0.035) !important;
 }
 
 /* Shift Cell (Card Style) */
 .cell-shifts {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    min-width: 140px;
+    gap: 6px;
+    min-width: 104px;
+    height: 100%;
 }
 
 .shift-card {
     background: #ffffff !important;
-    border: none !important;
-    border-left: 4px solid #4338ca !important;
+    border: 1px solid #e2e8f0 !important;
+    border-left: 3.5px solid #4f46e5 !important;
     border-radius: 8px !important;
-    padding: 10px 12px !important;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08) !important;
-    transition: transform 0.2s, box-shadow 0.2s;
+    padding: 7px 9px !important;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05) !important;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
 }
 
 .shift-card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(67, 56, 202, 0.12) !important;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(79, 70, 229, 0.12) !important;
 }
 
 .shift-zone {
-    display: block;
-    font-size: 13px !important;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.74rem !important;
     font-weight: 600 !important;
-    color: #4338ca !important;
+    color: #3730a3 !important;
+    line-height: 1.3;
+    word-break: break-word;
+}
+
+.shift-card-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: #1e1b4b;
+    line-height: 1.25;
+}
+
+.shift-card-subtitle {
+    font-size: 0.66rem;
+    color: #64748b;
+    display: block;
+    line-height: 1.25;
+    margin-top: 1px;
+}
+
+.shift-notes {
+    font-size: 0.65rem;
+    display: block;
+    color: #64748b;
+    font-style: italic;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+    margin-top: 2px;
 }
 
 /* Leave Card Styling */
 .shift-card.leave-card {
-    border-left-color: #ef4444 !important;
+    background: #fef2f2 !important;
+    border-color: rgba(239, 68, 68, 0.25) !important;
+    border-left: 3.5px solid #ef4444 !important;
+}
+
+.shift-card.leave-card.leave-pending {
+    background: #fffbeb !important;
+    border-color: rgba(245, 158, 11, 0.3) !important;
+    border-left-color: #f59e0b !important;
+}
+
+.shift-card.leave-card.leave-rejected {
+    background: #f8fafc !important;
+    border-color: rgba(148, 163, 184, 0.3) !important;
+    border-left-color: #94a3b8 !important;
+    opacity: 0.7;
 }
 
 .shift-card.leave-card .shift-zone {
     color: #ef4444 !important;
+}
+
+/* Warning / Missing Staff Card Styling */
+.shift-card.warning-card {
+    background: #fff1f2 !important;
+    border: 1px dashed rgba(239, 68, 68, 0.45) !important;
+    border-left: 3.5px solid #ef4444 !important;
+}
+
+.shift-card.warning-card .shift-card-title,
+.shift-card.warning-card .shift-time {
+    color: #dc2626 !important;
 }
 
 /* Empty Cell Styling */
@@ -376,82 +600,107 @@
     border: 1px solid rgba(239, 68, 68, 0.2) !important;
 }
 
-/* Premium Segmented Radio Control */
-.segmented-control .segment-item input[type="radio"]:checked+.segment-label {
-    background: #ffffff !important;
-    color: #4f46e5 !important;
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06) !important;
-}
-
-.segmented-control .segment-item input[type="radio"]+.segment-label:hover {
-    color: #4f46e5 !important;
-}
-
 /* Desired Shift Card Styling */
 .shift-card.desired-shift-card {
-    border-left-color: #10b981 !important;
+    background: #ecfdf5 !important;
+    border-color: rgba(16, 185, 129, 0.28) !important;
+    border-left: 3.5px solid #10b981 !important;
+}
+
+.shift-card.desired-shift-card.desired-pending {
+    background: #fffbeb !important;
+    border-color: rgba(245, 158, 11, 0.3) !important;
+    border-left-color: #f59e0b !important;
+}
+
+.shift-card.desired-shift-card.desired-rejected {
+    background: #f8fafc !important;
+    border-color: rgba(148, 163, 184, 0.3) !important;
+    border-left-color: #94a3b8 !important;
+    opacity: 0.7;
 }
 
 .shift-card.desired-shift-card .shift-zone {
-    color: #10b981 !important;
+    color: #059669 !important;
+}
+
+.shift-card.desired-shift-card.desired-pending .shift-zone {
+    color: #d97706 !important;
 }
 
 /* Edit schedule styles */
 .shift-card {
     position: relative !important;
-    min-height: 48px !important;
+    min-height: 40px !important;
     display: flex !important;
     flex-direction: column !important;
     justify-content: center !important;
     box-sizing: border-box !important;
+    gap: 2px;
 }
 
 .btn-add-shift-grid {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    background: transparent;
-    border: 1px dashed #94a3b8;
+    gap: 4px;
+    background: rgba(79, 70, 229, 0.03);
+    border: 1px dashed rgba(99, 102, 241, 0.25);
     color: #64748b;
-    font-size: 0.75rem;
+    font-size: 0.68rem;
     font-weight: 600;
-    min-height: 48px;
-    border-radius: 8px;
+    min-height: 30px;
+    padding: 4px 6px;
+    border-radius: 7px;
     cursor: pointer;
-    transition: all 0.2s ease-in-out;
+    transition: all 0.18s ease-in-out;
     width: 100%;
     box-sizing: border-box;
-    margin-top: 0 !important;
+    margin-top: auto !important;
+    opacity: 0.25;
+}
+
+.schedule-grid-cell:hover .btn-add-shift-grid,
+.btn-add-shift-grid:focus-visible {
+    opacity: 1;
+    background: rgba(79, 70, 229, 0.08);
+    border-color: rgba(79, 70, 229, 0.45);
+    color: #4f46e5;
 }
 
 .btn-add-shift-grid:hover {
-    background: rgba(148, 163, 184, 0.08);
-    border-color: #64748b;
-    color: #334155;
+    background: rgba(79, 70, 229, 0.14) !important;
+    border-color: #4f46e5 !important;
+    color: #4338ca !important;
     transform: translateY(-1px);
+}
+
+@media (hover: none) {
+    .btn-add-shift-grid {
+        opacity: 0.85;
+    }
 }
 
 .shift-card.draft-card {
     border: 1.5px dashed #f59e0b !important;
-    border-left: 4px solid #f59e0b !important;
+    border-left: 3.5px solid #f59e0b !important;
 }
 
 .card-edit-icon {
     position: absolute;
-    top: 6px;
-    right: 6px;
-    background: rgba(99, 102, 241, 0.1);
+    top: 5px;
+    right: 5px;
+    background: rgba(99, 102, 241, 0.12);
     color: #4f46e5;
-    width: 20px;
-    height: 20px;
+    width: 18px;
+    height: 18px;
     border-radius: 50%;
     display: flex;
     align-items: center;
     justify-content: center;
     opacity: 0;
-    transform: scale(0.8);
-    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    transform: scale(0.85);
+    transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
     pointer-events: none;
 }
 
@@ -461,7 +710,7 @@
 }
 
 .shift-card.draft-card .card-edit-icon {
-    background: rgba(245, 158, 11, 0.1);
+    background: rgba(245, 158, 11, 0.15);
     color: #d97706;
 }
 
@@ -565,7 +814,7 @@
 /* Weekly Planner Styles */
 .planner-container {
     display: grid;
-    grid-template-columns: repeat(7, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
     gap: 1rem;
     margin-top: 1.5rem;
     overflow-x: auto;
@@ -853,53 +1102,6 @@
     text-align: center;
 }
 
-/* Segmented Radio Control Base Styles */
-.segmented-control {
-    display: flex;
-    background: #f1f5f9;
-    padding: 4px;
-    border-radius: 10px;
-    border: 1px solid #e2e8f0;
-}
-
-.segmented-control .segment-item {
-    cursor: pointer;
-    position: relative;
-    margin-bottom: 0;
-}
-
-.segmented-control .segment-item input[type="radio"] {
-    position: absolute;
-    opacity: 0;
-    width: 0;
-    height: 0;
-}
-
-.segmented-control .segment-label {
-    display: inline-block;
-    padding: 6px 16px;
-    font-size: 0.85rem;
-    font-weight: 600;
-    border-radius: 8px;
-    transition: all 0.2s ease-in-out;
-    color: #475569;
-}
-
-/* Dark theme compatibility for segmented control */
-.dark-theme .segmented-control {
-    background: #1e293b;
-    border-color: #334155;
-}
-
-.dark-theme .segmented-control .segment-label {
-    color: #94a3b8;
-}
-
-.dark-theme .segmented-control .segment-item input[type="radio"]:checked+.segment-label {
-    background: #0f172a !important;
-    color: #38bdf8 !important;
-}
-
 /* Responsive Month Planner Styles for Tablet & Smartphone */
 .month-planner-scrollable {
     width: 100%;
@@ -923,15 +1125,15 @@
     background: rgba(79, 70, 229, 0.5);
 }
 
-.dark-theme .month-planner-scrollable::-webkit-scrollbar-track {
+body:not(.light-theme) .month-planner-scrollable::-webkit-scrollbar-track {
     background: rgba(255, 255, 255, 0.03);
 }
 
-.dark-theme .month-planner-scrollable::-webkit-scrollbar-thumb {
+body:not(.light-theme) .month-planner-scrollable::-webkit-scrollbar-thumb {
     background: rgba(56, 189, 248, 0.3);
 }
 
-.dark-theme .month-planner-scrollable::-webkit-scrollbar-thumb:hover {
+body:not(.light-theme) .month-planner-scrollable::-webkit-scrollbar-thumb:hover {
     background: rgba(56, 189, 248, 0.5);
 }
 
@@ -981,4 +1183,282 @@
         padding: 0.5rem 0.25rem;
         font-size: 0.75rem;
     }
+}
+
+/* ── Schedule Page Dark Mode Overrides ── */
+
+body:not(.light-theme) .schedule-grid-container {
+    border-color: var(--surface-border);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+
+/* 1. Zebra striping & table cell borders */
+body:not(.light-theme) .schedule-table th,
+body:not(.light-theme) .schedule-table td {
+    border-color: var(--surface-border) !important;
+}
+
+body:not(.light-theme) .schedule-table tbody tr:nth-child(odd) .staff-cell,
+body:not(.light-theme) .schedule-table tbody tr:nth-child(odd) td {
+    background-color: rgb(24, 34, 52) !important;
+}
+
+body:not(.light-theme) .schedule-table tbody tr:nth-child(even) .staff-cell,
+body:not(.light-theme) .schedule-table tbody tr:nth-child(even) td {
+    background-color: rgb(15, 23, 42) !important;
+}
+
+body:not(.light-theme) .schedule-table tbody tr:hover td {
+    background-color: rgb(30, 41, 64) !important;
+}
+
+body:not(.light-theme) .schedule-table tbody tr:hover .staff-cell {
+    background-color: rgb(32, 44, 70) !important;
+}
+
+body:not(.light-theme) .schedule-table tbody tr.branch-row .staff-cell,
+body:not(.light-theme) .schedule-table tbody tr.branch-row td {
+    background-color: rgb(28, 32, 62) !important;
+    border-bottom: 2px solid rgba(99, 102, 241, 0.35) !important;
+}
+
+/* 2. Grid headers & Day Dividers */
+body:not(.light-theme) .grid-header-day {
+    background: #1e293b !important;
+    color: #c7d2fe !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+    border-right: 2px solid rgba(148, 163, 184, 0.28) !important;
+}
+
+body:not(.light-theme) .grid-header-day-date {
+    color: #94a3b8;
+}
+
+body:not(.light-theme) .grid-header-day.is-today {
+    background: #262f56 !important;
+    color: #e0e7ff !important;
+    box-shadow: inset 0 3px 0 #818cf8;
+}
+
+body:not(.light-theme) .grid-header-day.is-today .grid-header-day-date {
+    color: #a5b4fc !important;
+}
+
+body:not(.light-theme) .today-dot {
+    background: #818cf8;
+    box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.25);
+}
+
+body:not(.light-theme) .grid-header-shift {
+    background: #0f172a !important;
+    color: var(--text-muted) !important;
+    border-bottom: 2px solid rgba(148, 163, 184, 0.22) !important;
+    border-right: 1px dashed rgba(255, 255, 255, 0.08) !important;
+}
+
+body:not(.light-theme) .grid-header-shift.is-today {
+    background: #192142 !important;
+    color: #a5b4fc !important;
+}
+
+body:not(.light-theme) .grid-header-shift.is-day-end,
+body:not(.light-theme) .schedule-grid-cell.is-day-end {
+    border-right: 2px solid rgba(148, 163, 184, 0.28) !important;
+}
+
+body:not(.light-theme) .schedule-grid-cell.is-today {
+    background-color: rgba(99, 102, 241, 0.06) !important;
+}
+
+body:not(.light-theme) .staff-header,
+body:not(.light-theme) .zone-header {
+    background: #1e293b !important;
+    color: #c7d2fe !important;
+    border-right: 2px solid rgba(148, 163, 184, 0.28) !important;
+    border-bottom: 2px solid rgba(148, 163, 184, 0.22) !important;
+    box-shadow: 4px 0 14px -2px rgba(0, 0, 0, 0.4);
+}
+
+/* 3. Sticky staff column & details */
+body:not(.light-theme) .staff-cell {
+    border-right: 2px solid rgba(148, 163, 184, 0.28) !important;
+    box-shadow: 4px 0 14px -2px rgba(0, 0, 0, 0.35);
+}
+
+body:not(.light-theme) .staff-avatar {
+    background: linear-gradient(135deg, rgba(99, 102, 241, 0.25) 0%, rgba(79, 70, 229, 0.15) 100%) !important;
+    color: #a5b4fc !important;
+    border-color: rgba(99, 102, 241, 0.3) !important;
+}
+
+body:not(.light-theme) .staff-avatar.zone-avatar {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.22) 0%, rgba(5, 150, 105, 0.12) 100%) !important;
+    color: #34d399 !important;
+    border-color: rgba(16, 185, 129, 0.3) !important;
+}
+
+body:not(.light-theme) .staff-avatar.branch-avatar {
+    background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%) !important;
+    color: #ffffff !important;
+    border-color: transparent !important;
+}
+
+body:not(.light-theme) .staff-name {
+    color: var(--text-main) !important;
+}
+
+body:not(.light-theme) .staff-code {
+    color: var(--text-muted) !important;
+}
+
+body:not(.light-theme) .staff-position {
+    color: var(--text-muted) !important;
+    opacity: 0.8;
+}
+
+body:not(.light-theme) .grid-metric-badge {
+    background: rgba(99, 102, 241, 0.18);
+    color: #a5b4fc;
+    border-color: rgba(99, 102, 241, 0.3);
+}
+
+body:not(.light-theme) .grid-metric-badge.metric-muted {
+    background: rgba(148, 163, 184, 0.12);
+    color: #94a3b8;
+    border-color: rgba(148, 163, 184, 0.2);
+}
+
+body:not(.light-theme) .grid-metric-badge.metric-warning {
+    background: rgba(239, 68, 68, 0.16);
+    color: #fca5a5;
+    border-color: rgba(239, 68, 68, 0.32);
+}
+
+/* 4. Shift Card styling */
+body:not(.light-theme) .shift-card {
+    background: rgba(30, 41, 59, 0.85) !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    border-left: 3.5px solid #6366f1 !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22) !important;
+}
+
+body:not(.light-theme) .shift-card:hover {
+    border-color: rgba(129, 140, 248, 0.4) !important;
+    border-left-color: #818cf8 !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35) !important;
+}
+
+body:not(.light-theme) .shift-zone {
+    color: #a5b4fc !important;
+}
+
+body:not(.light-theme) .shift-card-title {
+    color: #f8fafc !important;
+}
+
+body:not(.light-theme) .shift-card-subtitle,
+body:not(.light-theme) .shift-notes {
+    color: #94a3b8 !important;
+}
+
+body:not(.light-theme) .shift-card.warning-card {
+    background: rgba(239, 68, 68, 0.12) !important;
+    border: 1px dashed rgba(248, 113, 113, 0.45) !important;
+    border-left: 3.5px solid #ef4444 !important;
+}
+
+body:not(.light-theme) .shift-card.warning-card .shift-card-title,
+body:not(.light-theme) .shift-card.warning-card .shift-time {
+    color: #fca5a5 !important;
+}
+
+body:not(.light-theme) .shift-card.leave-card {
+    background: rgba(239, 68, 68, 0.12) !important;
+    border-color: rgba(239, 68, 68, 0.28) !important;
+    border-left: 3.5px solid #ef4444 !important;
+}
+
+body:not(.light-theme) .shift-card.leave-card.leave-pending {
+    background: rgba(245, 158, 11, 0.12) !important;
+    border-color: rgba(245, 158, 11, 0.28) !important;
+    border-left-color: #f59e0b !important;
+}
+
+body:not(.light-theme) .shift-card.leave-card.leave-rejected {
+    background: rgba(148, 163, 184, 0.08) !important;
+    border-color: rgba(148, 163, 184, 0.2) !important;
+    border-left-color: #64748b !important;
+}
+
+body:not(.light-theme) .shift-card.leave-card .shift-zone {
+    color: #f87171 !important;
+}
+
+body:not(.light-theme) .shift-card.desired-shift-card {
+    background: rgba(16, 185, 129, 0.12) !important;
+    border-color: rgba(16, 185, 129, 0.28) !important;
+    border-left: 3.5px solid #10b981 !important;
+}
+
+body:not(.light-theme) .shift-card.desired-shift-card.desired-pending {
+    background: rgba(245, 158, 11, 0.12) !important;
+    border-color: rgba(245, 158, 11, 0.28) !important;
+    border-left-color: #f59e0b !important;
+}
+
+body:not(.light-theme) .shift-card.desired-shift-card.desired-rejected {
+    background: rgba(148, 163, 184, 0.08) !important;
+    border-color: rgba(148, 163, 184, 0.2) !important;
+    border-left-color: #64748b !important;
+}
+
+body:not(.light-theme) .shift-card.desired-shift-card .shift-zone {
+    color: #34d399 !important;
+}
+
+body:not(.light-theme) .shift-card.desired-shift-card.desired-pending .shift-zone {
+    color: #fbbf24 !important;
+}
+
+body:not(.light-theme) .shift-card.draft-card {
+    border: 1.5px dashed #f59e0b !important;
+    border-left: 3.5px solid #f59e0b !important;
+}
+
+/* 5. Add Shift grid button overrides */
+body:not(.light-theme) .btn-add-shift-grid {
+    border-color: rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.02);
+    color: var(--text-muted);
+}
+
+body:not(.light-theme) .schedule-grid-cell:hover .btn-add-shift-grid,
+body:not(.light-theme) .btn-add-shift-grid:focus-visible {
+    border-color: rgba(129, 140, 248, 0.45);
+    background: rgba(99, 102, 241, 0.12);
+    color: #a5b4fc;
+}
+
+body:not(.light-theme) .btn-add-shift-grid:hover {
+    background: rgba(99, 102, 241, 0.22) !important;
+    color: #e0e7ff !important;
+    border-color: #818cf8 !important;
+}
+
+/* 6. Filter & Control Bars */
+.staff-filter-bar,
+.leave-controls-bar,
+.desired-controls-bar,
+.swap-filter-bar {
+    background: rgba(255, 255, 255, 0.65);
+    border: 1px solid rgba(226, 232, 240, 0.8);
+    backdrop-filter: blur(8px);
+}
+
+body:not(.light-theme) .staff-filter-bar,
+body:not(.light-theme) .leave-controls-bar,
+body:not(.light-theme) .desired-controls-bar,
+body:not(.light-theme) .swap-filter-bar {
+    background: var(--surface) !important;
+    border-color: var(--surface-border) !important;
 }
