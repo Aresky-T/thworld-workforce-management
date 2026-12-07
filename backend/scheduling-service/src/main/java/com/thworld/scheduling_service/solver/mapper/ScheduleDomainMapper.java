@@ -4,7 +4,6 @@ import com.thworld.grpc.optional.*;
 import com.thworld.grpc.uuid.Uuid;
 import com.thworld.scheduling_service.solver.domain.*;
 import com.thworld.scheduling_service.solver.domain.other.PositionSkill;
-import com.thworld.scheduling_service.solver.domain.other.StaffSkill;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -86,30 +85,6 @@ public class ScheduleDomainMapper {
                 .skillName(skill == null ? null : skill.getName())
                 .skillCode(skill == null ? null : skill.getCode())
                 .mandatory(grpcSkill.getMandatory())
-                .build();
-    }
-
-    public static StaffSkill convertToSolverSkill(com.thworld.grpc.entity.v1.StaffSkill grpcSkill) {
-        if (grpcSkill == null) return null;
-        com.thworld.grpc.entity.v1.Skill skill = grpcSkill.hasSkill() ? grpcSkill.getSkill().getValue() : null;
-        return StaffSkill.builder()
-                .id(toJavaUUID(grpcSkill.getId()))
-                .staffId(toJavaUUID(grpcSkill.getStaffId()))
-                .skillId(toJavaUUID(grpcSkill.getSkillId()))
-                .skillName(skill == null ? null : skill.getName())
-                .skillCode(skill == null ? null : skill.getCode())
-                .proficiency(grpcSkill.hasProficiency() ? grpcSkill.getProficiency().getValue().name() : null)
-                .build();
-    }
-
-    public static StaffSkill convertToSolverSkill(java.util.UUID staffId, com.thworld.grpc.entity.v1.Skill grpcSkill) {
-        if (grpcSkill == null) return null;
-        return StaffSkill.builder()
-                .id(toJavaUUID(grpcSkill.getId()))
-                .staffId(staffId)
-                .skillId(toJavaUUID(grpcSkill.getId()))
-                .skillName(grpcSkill.getName())
-                .skillCode(grpcSkill.getCode())
                 .build();
     }
 

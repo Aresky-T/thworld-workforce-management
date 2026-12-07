@@ -50,7 +50,7 @@ public class SchedulingConstraintProvider implements ConstraintProvider {
                 .filter((sa1, sa2) -> !Objects.equals(sa1.getShift(), sa2.getShift()))
                 //.penalize(HardMediumSoftScore.ONE_HARD, ScheduleResources::getMinutesOverlap)
                 .penalize(HardMediumSoftScore.ONE_HARD)
-                .asConstraint("Overlapping shift");
+                .asConstraint("NO_OVERLAPPING_SHIFT");
     }
 
     Constraint onlyOneShiftTypePerDay(ConstraintFactory factory) {
@@ -60,7 +60,7 @@ public class SchedulingConstraintProvider implements ConstraintProvider {
                 .filter((sa1, sa2) -> sa1.getStaff() != null)
                 .filter((sa1, sa2) -> Objects.equals(sa1.getShift(), sa2.getShift()))
                 .penalize(HardMediumSoftScore.ONE_HARD)
-                .asConstraint("Only one shift type per day");
+                .asConstraint("ONLY_ONE_SHIFT_TYPE_PER_DAY");
     }
 
     Constraint singleZonePerShift(ConstraintFactory factory) {
@@ -75,7 +75,7 @@ public class SchedulingConstraintProvider implements ConstraintProvider {
                 )
                 .filter((staff, date, shiftId, distinctZoneCount) -> distinctZoneCount > 1)
                 .penalize(HardMediumSoftScore.ONE_HARD)
-                .asConstraint("Only zone per shift");
+                .asConstraint("ONLY_ZONE_PER_SHIFT");
     }
 
     Constraint singleZonePerShiftVer2(ConstraintFactory factory) {
@@ -90,7 +90,7 @@ public class SchedulingConstraintProvider implements ConstraintProvider {
                 .groupBy((staff, workDate, shift, zone) -> staff, ConstraintCollectors.countQuad())
                 .filter((staff, zoneCount) -> zoneCount > 1)
                 .penalize(HardMediumSoftScore.ONE_HARD)
-                .asConstraint("Only zone per shift");
+                .asConstraint("ONLY_ZONE_PER_SHIFT");
     }
 
     Constraint noDuplicateSameZonesForOnceShift(ConstraintFactory factory) {
@@ -102,7 +102,7 @@ public class SchedulingConstraintProvider implements ConstraintProvider {
                 .filter((sa1, sa2) -> sa1.getStaff() != null)
                 .filter((sa1, sa2) -> Objects.equals(sa1.getZone(), sa2.getZone()))
                 .penalize(HardMediumSoftScore.ONE_HARD)
-                .asConstraint("No duplicate same zones for once shift assignments");
+                .asConstraint("NO_DUPLICATE_SAME_ZONES_FOR_ONCE_SHIFT_ASSIGNMENT");
     }
 
     Constraint requiredSkills(ConstraintFactory factory) {
@@ -114,7 +114,7 @@ public class SchedulingConstraintProvider implements ConstraintProvider {
                         ? !ScheduleResources.matchesPosition(sa, req)
                         : ScheduleResources.isMissingMandatorySkill(sa, req))
                 .penalize(HardMediumSoftScore.ONE_HARD)
-                .asConstraint("Missing required skills");
+                .asConstraint("MATCHING_REQUIREMENT_SKILLS");
     }
 
     Constraint atLeast11HoursBetweenToShifts(ConstraintFactory constraintFactory) {
@@ -127,7 +127,7 @@ public class SchedulingConstraintProvider implements ConstraintProvider {
                 })
                 //.penalize(HardMediumSoftScore.ONE_HARD, (sa1, sa2) -> (11 * 60) - ((int) getGapBetweenShiftsSafe(sa1, sa2).toMinutes()))
                 .penalize(HardMediumSoftScore.ONE_HARD)
-                .asConstraint("At least 11 hours between 2 shifts");
+                .asConstraint("AT_LEAST_11_HOURS_BETWEEN_TWO_SHIFTS");
     }
 
     Constraint noAssignUnavailableStaffs(ConstraintFactory factory) {
@@ -138,7 +138,7 @@ public class SchedulingConstraintProvider implements ConstraintProvider {
                 .filter(ShiftAssignment::isOverlappingWithShift)
                 //.penalize(HardMediumSoftScore.ONE_HARD, ShiftAssignment::getOverlappingDurationInMinutes)
                 .penalize(HardMediumSoftScore.ONE_HARD)
-                .asConstraint("No assign unavailable staff");
+                .asConstraint("NO_ASSIGN_UNAVAILABLE_STAFFS");
     }
 
     Constraint minimumWeeklyWorkingTime(ConstraintFactory factory) {
@@ -161,7 +161,7 @@ public class SchedulingConstraintProvider implements ConstraintProvider {
                 // .penalize(HardMediumSoftScore.ONE_SOFT, (staff, weekStart, workTimeMinutes)
                 // -> (int) ((staff.getContract().getMinHoursPerWeek() * 60) - workTimeMinutes))
                 .penalize(HardMediumSoftScore.ONE_SOFT)
-                .asConstraint("Minimum weekly working time");
+                .asConstraint("MINIMUM_WEEKLY_WORKING_TIME");
     }
 
     Constraint maximumWeeklyWorkingTime(ConstraintFactory factory) {
@@ -184,14 +184,14 @@ public class SchedulingConstraintProvider implements ConstraintProvider {
                 // .penalize(HardMediumSoftScore.ONE_HARD, (staff, weekStart, workTimeMinutes)
                 //         -> (int) (workTimeMinutes - (staff.getContract().getMaxHoursPerWeek() * 60)))
                 .penalize(HardMediumSoftScore.ONE_HARD)
-                .asConstraint("Maximum weekly working time");
+                .asConstraint("MAXIMUM_WEEKLY_WORKING_TIME");
     }
 
     Constraint unassignedShift(ConstraintFactory factory) {
         return factory.forEachIncludingUnassigned(ShiftAssignment.class)
                 .filter(sa -> sa.getStaff() == null)
                 .penalize(HardMediumSoftScore.ONE_MEDIUM)
-                .asConstraint("Unassigned shift slot");
+                .asConstraint("UNASSIGNED_SHIFT_SLOT");
     }
 
     Constraint desiredShiftForStaff(@NonNull ConstraintFactory factory) {
@@ -202,7 +202,7 @@ public class SchedulingConstraintProvider implements ConstraintProvider {
                 .filter(ShiftAssignment::isOverlappingWithShift)
                 // .reward(HardMediumSoftScore.ONE_SOFT, ShiftAssignment::getOverlappingDurationInMinutes)
                 .reward(HardMediumSoftScore.ONE_SOFT)
-                .asConstraint("Desired shift for staff");
+                .asConstraint("DESIRED_SHIFT_FOR_STAFF");
     }
 
     Constraint balanceStaffShiftAssignments(@NonNull ConstraintFactory factory) {
@@ -221,6 +221,6 @@ public class SchedulingConstraintProvider implements ConstraintProvider {
                 // .penalize(HardMediumSoftScore.ONE_SOFT,
                 //         lb -> lb.unfairness().multiply(BigDecimal.valueOf(1_000_000)).intValue())
                 .penalize(HardMediumSoftScore.ONE_SOFT)
-                .asConstraint("Balance staff shift assignment");
+                .asConstraint("BALANCE_STAFF_SHIFT_ASSIGNMENTS");
     }
 }
