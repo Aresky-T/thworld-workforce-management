@@ -26,6 +26,7 @@ ext {
 	set('grpcVersion', "1.63.0")
 	set('reactorGrpcVersion', "1.2.4")
 	set('protobufVersion', "3.25.3")
+	set('resilience4jVersion', "2.3.0")
 }
 
 dependencies {
@@ -36,6 +37,9 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-web'
 	implementation 'org.springframework.cloud:spring-cloud-starter-netflix-eureka-client'
 
+	// Source: https://mvnrepository.com/artifact/org.liquibase/liquibase-core
+	implementation 'org.liquibase:liquibase-core:4.31.1'
+
 	// Scheduling dependency
 	implementation 'ai.timefold.solver:timefold-solver-spring-boot-starter:1.33.0'
 	implementation 'ai.timefold.solver:timefold-solver-jackson:1.33.0'
@@ -45,6 +49,7 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-data-redis'
 	implementation 'org.springframework.boot:spring-boot-starter-cache'
 	implementation 'org.apache.commons:commons-pool2'
+	implementation 'com.github.ben-manes.caffeine:caffeine:3.2.4'
 
 	// For JWT
 	implementation "io.jsonwebtoken:jjwt-api:${jwtVersion}"
@@ -59,6 +64,11 @@ dependencies {
 	implementation 'io.projectreactor:reactor-core:3.7.6'
 	implementation 'net.devh:grpc-server-spring-boot-starter:3.1.0.RELEASE'
 	implementation 'com.salesforce.servicelibs:reactor-grpc-stub:1.2.4'
+
+	// Resilience4j (Bulkhead & CircuitBreaker)
+	implementation "io.github.resilience4j:resilience4j-spring-boot3:${resilience4jVersion}"
+	implementation "io.github.resilience4j:resilience4j-spring6:${resilience4jVersion}"
+	implementation 'org.springframework.boot:spring-boot-starter-aop'
 
 	// Swagger-ui
 	implementation "org.springdoc:springdoc-openapi-starter-webmvc-ui:${openapiVersion}"
@@ -84,6 +94,7 @@ dependencies {
 dependencyManagement {
 	imports {
 		mavenBom "org.springframework.cloud:spring-cloud-dependencies:${springCloudVersion}"
+		mavenBom "io.github.resilience4j:resilience4j-bom:${resilience4jVersion}"
 	}
 }
 
