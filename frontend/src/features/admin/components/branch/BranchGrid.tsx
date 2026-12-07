@@ -2,6 +2,7 @@ import Pagination from '@/components/common/Pagination';
 import type { BranchResponse } from '@/types/common.types';
 import { Edit2, Trash2 } from 'lucide-react';
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 
 type BranchGridProps = {
   isLoading: boolean;
@@ -28,39 +29,41 @@ const BranchGrid: React.FC<BranchGridProps> = ({
   onEdit,
   onDelete,
 }) => {
+  const { t } = useTranslation();
+
   return (
     <div className="glass-panel">
       <div className="table-container">
         <table className="data-table">
           <thead>
             <tr>
-              <th>STT</th>
-              <th>Mã (Code)</th>
-              <th>Tên chi nhánh</th>
-              <th>Cấp chi nhánh</th>
-              <th>Địa bàn (Location)</th>
-              <th>Trạng thái</th>
-              <th>Thao tác</th>
+              <th>{t('common.table.index')}</th>
+              <th>{t('admin.branch.codeTable')}</th>
+              <th>{t('admin.branch.nameTable')}</th>
+              <th>{t('admin.branch.levelTable')}</th>
+              <th>{t('admin.branch.locationTable')}</th>
+              <th>{t('common.table.status')}</th>
+              <th>{t('common.table.actions')}</th>
             </tr>
           </thead>
           <tbody>
             {isLoading ? (
               <tr>
                 <td
-                  colSpan={6}
+                  colSpan={7}
                   style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}
                 >
-                  Đang tải danh sách chi nhánh...
+                  {t('admin.branch.loadingBranches')}
                 </td>
               </tr>
             ) : data.length === 0 ? (
               <tr>
                 <td
-                  colSpan={6}
+                  colSpan={7}
                   className="empty-state"
                   style={{ textAlign: 'center', padding: '2rem' }}
                 >
-                  Không có chi nhánh nào phù hợp.
+                  {t('admin.branch.noBranchesFound')}
                 </td>
               </tr>
             ) : (
@@ -70,24 +73,30 @@ const BranchGrid: React.FC<BranchGridProps> = ({
                   <tr key={b.id}>
                     <td>{page * size + index + 1}</td>
                     <td>
-                      <code>{b.code}</code>
+                      <code>
+                        <strong>{b.code}</strong>
+                      </code>
                     </td>
                     <td>
-                      <strong>{b.name}</strong>
+                      <strong className="text-nowrap">{b.name}</strong>
                     </td>
                     <td>
-                      {b.level === 'HQT'
-                        ? 'Trụ sở chính'
-                        : b.level === 'REG'
-                          ? 'Khu vực'
-                          : b.level === 'BRA'
-                            ? 'Chi nhánh'
-                            : 'Phòng ban'}
+                      <span className="text-nowrap badge badge-primary">
+                        {b.level === 'HQT'
+                          ? t('admin.branch.level.HQT')
+                          : b.level === 'REG'
+                            ? t('admin.branch.level.REG')
+                            : b.level === 'BRA'
+                              ? t('admin.branch.level.BRA')
+                              : t('admin.branch.level.DEP')}
+                      </span>
                     </td>
-                    <td>{b.locationName || <span className="text-muted">-</span>}</td>
+                    <td>
+                      <span className="text-nowrap text-muted">{b.locationName || '-'}</span>
+                    </td>
                     <td>
                       <span className={`badge ${isActive ? 'badge-success' : 'badge-secondary'}`}>
-                        {isActive ? 'Hoạt động' : 'Tạm dừng'}
+                        {isActive ? t('common.status.active') : t('common.status.inactive')}
                       </span>
                     </td>
                     <td>
@@ -95,16 +104,16 @@ const BranchGrid: React.FC<BranchGridProps> = ({
                         <button
                           onClick={() => onEdit(b)}
                           className="btn btn-outline btn-sm"
-                          title="Sửa & cấu hình ca/khu vực"
+                          title={t('admin.branch.editTooltip') || ''}
                         >
-                          <Edit2 size={12} /> Sửa
+                          <Edit2 size={12} /> {t('common.action.edit')}
                         </button>
                         <button
                           onClick={() => onDelete(b)}
                           className="btn btn-danger btn-sm"
-                          title="Xóa chi nhánh"
+                          title={t('admin.branch.deleteTooltip') || ''}
                         >
-                          <Trash2 size={12} /> Xóa
+                          <Trash2 size={12} /> {t('common.action.delete')}
                         </button>
                       </div>
                     </td>
@@ -117,16 +126,15 @@ const BranchGrid: React.FC<BranchGridProps> = ({
       </div>
 
       {/* Pagination */}
-      {totalElements > 0 && (
-        <Pagination
-          page={page}
-          size={size}
-          setPage={setPage}
-          setSize={setSize}
-          totalPages={totalPages}
-          totalElements={totalElements}
-        />
-      )}
+      <Pagination
+        show={totalElements > 0}
+        page={page}
+        size={size}
+        setPage={setPage}
+        setSize={setSize}
+        totalPages={totalPages}
+        totalElements={totalElements}
+      />
     </div>
   );
 };
