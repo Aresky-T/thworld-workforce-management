@@ -88,4 +88,29 @@ public class DateUtils {
 
         return !date.isBefore(start) && !date.isAfter(end);
     }
+
+    public static void validateDateWindow(LocalDate startDate, LocalDate endDate, long maxDays) {
+        if (startDate == null || endDate == null) {
+            throw new com.thworld.scheduling_service.exception.SchedulingException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "INVALID_DATE_RANGE",
+                    "Yêu cầu ngày bắt đầu và ngày kết thúc."
+            );
+        }
+        if (endDate.isBefore(startDate)) {
+            throw new com.thworld.scheduling_service.exception.SchedulingException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "INVALID_DATE_RANGE",
+                    "Ngày bắt đầu không được lớn hơn ngày kết thúc."
+            );
+        }
+        long span = java.time.temporal.ChronoUnit.DAYS.between(startDate, endDate);
+        if (span > maxDays) {
+            throw new com.thworld.scheduling_service.exception.SchedulingException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "DATE_RANGE_EXCEEDED",
+                    "Khoảng thời gian truy vấn tối đa là %d ngày.".formatted(maxDays)
+            );
+        }
+    }
 }

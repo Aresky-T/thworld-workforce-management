@@ -4,8 +4,7 @@ import com.thworld.scheduling_service.config.JwtConfig;
 import io.jsonwebtoken.*;
 import io.jsonwebtoken.security.Keys;
 import io.jsonwebtoken.security.SignatureException;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;
@@ -14,9 +13,9 @@ import java.util.Date;
 import java.util.Map;
 import java.util.UUID;
 
+@Slf4j
 @Component
 public class JwtUtils {
-    private static final Logger log = LoggerFactory.getLogger(JwtUtils.class);
     private Long expiration;
     private Key key;
 

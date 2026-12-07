@@ -1,9 +1,16 @@
 package com.thworld.scheduling_service.utils;
 
+import com.thworld.grpc.entity.v1.Staff;
+import com.thworld.scheduling_service.exception.SchedulingException;
+import com.thworld.scheduling_service.security.SecurityUser;
+import com.thworld.scheduling_service.service.common.CommonGrpcService;
 import jakarta.servlet.http.HttpServletRequest;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.core.Authentication;
+import org.springframework.stereotype.Component;
 
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
@@ -11,9 +18,12 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.*;
 
+@Slf4j
+@Component
+@RequiredArgsConstructor
 public class GeneralResources {
     public static final String BEARER_PREFIX = "Bearer ";
-    private static final Logger log = LoggerFactory.getLogger(GeneralResources.class);
+    private final CommonGrpcService commonGrpcService;
 
     public static String generateRefreshToken() {
         String rawToken = RandomUtils.randomSecure32BytesString();
@@ -87,5 +97,30 @@ public class GeneralResources {
 
     public static boolean isNullOrEmpty(Collection<?> collection) {
         return collection == null || collection.isEmpty();
+    }
+
+    public UUID getStaffIdFromAuthentication(Authentication auth) {
+        Staff staff = getStaffFromAuthentication(auth);
+        return staff == null ? null : UUID.fromString(staff.getId().getValue());
+    }
+
+    public Staff getStaffFromAuthentication(Authentication auth) {
+        SecurityUser authUser = (SecurityUser) auth.getPrincipal();
+        if (authUser == null || authUser.getId() == null) {
+            throw new BadCredentialsException("Invalid credentials!");
+        }
+        var staff = commonGrpcService.getStaffByAccountId(authUser.getId(), false, false, false);
+        if (staff == null) {
+            throw new SchedulingException("NOT_FOUND", "Staff info not found for user!");
+        }
+        return staff;
+    }
+
+    public Staff getStaffFromUserId(UUID userId) {
+        var staff = commonGrpcService.getStaffByAccountId(userId, false, false, false);
+        if (staff == null) {
+            throw new SchedulingException("NOT_FOUND", "Staff info not found for user!");
+        }
+        return staff;
     }
 }
