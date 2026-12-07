@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+
+    <changeSet id="1" author="Thworld" runAlways="true">
+        <preConditions onFail="CONTINUE" onFailMessage="Table position_skills already exists!">
+            <not>
+                <tableExists tableName="position_skills"/>
+            </not>
+        </preConditions>
+        <createTable tableName="position_skills">
+            <column name="position_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="skill_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="mandatory" type="BOOLEAN"/>
+        </createTable>
+
+        <addForeignKeyConstraint baseTableName="position_skills"
+                                 baseColumnNames="position_id"
+                                 constraintName="fk_position_skills_on_position_id"
+                                 referencedTableName="positions"
+                                 referencedColumnNames="id"
+                                 onDelete="CASCADE"/>
+
+        <addForeignKeyConstraint baseTableName="position_skills"
+                                 baseColumnNames="skill_id"
+                                 constraintName="fk_position_skills_on_skill_id"
+                                 referencedTableName="skills"
+                                 referencedColumnNames="id"
+                                 onDelete="CASCADE"/>
+
+        <addPrimaryKey tableName="position_skills"
+                       columnNames="position_id, skill_id"
+                       constraintName="pk_position_skills"/>
+
+        <createIndex tableName="position_skills" indexName="idx_position_skills_on_position_id">
+            <column name="position_id"/>
+        </createIndex>
+
+        <createIndex tableName="position_skills" indexName="idx_position_skills_on_skill_id">
+            <column name="skill_id"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

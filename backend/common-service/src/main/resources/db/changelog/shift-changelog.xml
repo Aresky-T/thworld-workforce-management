@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+
+    <changeSet id="1" author="Thworld" runAlways="true">
+        <preConditions onFail="CONTINUE" onFailMessage="Table shifts already exists!">
+            <not>
+                <tableExists tableName="shifts"/>
+            </not>
+        </preConditions>
+        <createTable tableName="shifts">
+            <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="code" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="name" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="start_time" type="TIME">
+                <constraints nullable="false"/>
+            </column>
+            <column name="end_time" type="TIME">
+                <constraints nullable="false"/>
+            </column>
+            <column name="duration_hours" type="DECIMAL(4,2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="shift_type" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="break_minutes" type="INTEGER" defaultValue="0"/>
+            <column name="branch_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="color_code" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="VARCHAR(50)" defaultValue="A">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP WITHOUT TIME ZONE" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="VARCHAR(255)" defaultValue="system">
+                <constraints nullable="false"/>
+            </column>
+            <column name="modified_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+            <column name="modified_by" type="VARCHAR(255)"/>
+        </createTable>
+
+        <addForeignKeyConstraint baseTableName="shifts"
+                                 baseColumnNames="branch_id"
+                                 constraintName="fk_shifts_on_branch_id"
+                                 referencedTableName="branch"
+                                 referencedColumnNames="id"
+                                 onDelete="CASCADE"/>
+
+        <addUniqueConstraint tableName="shifts"
+                             columnNames="code, branch_id"
+                             constraintName="uk_shifts_code_branch"/>
+
+        <createIndex tableName="shifts" indexName="idx_shifts_on_branch_id">
+            <column name="branch_id"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="2" author="Thworld">
+        <preConditions onFail="CONTINUE" onFailMessage="Data in shifts table already exists!">
+            <sqlCheck expectedResult="0">SELECT COUNT(*) FROM shifts</sqlCheck>
+        </preConditions>
+        <sqlFile path="db/changelog/data/shifts.sql" relativeToChangelogFile="false"/>
+    </changeSet>
+
+</databaseChangeLog>

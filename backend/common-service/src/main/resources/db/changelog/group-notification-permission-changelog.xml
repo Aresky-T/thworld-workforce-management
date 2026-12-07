@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+    <changeSet id="1" author="Thworld" runAlways="true">
+        <preConditions onFail="CONTINUE" onFailMessage="Table group_notification_permissions already exists!">
+            <not>
+                <tableExists tableName="group_notification_permissions"/>
+            </not>
+        </preConditions>
+        <createTable tableName="group_notification_permissions">
+            <column name="id" type="uuid" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="group_code" type="varchar(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="template_id" type="uuid">
+                <constraints nullable="false"/>
+            </column>
+            <column name="permission_type" type="varchar(50)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint
+                constraintName="uk_group_notification_permissions"
+                tableName="group_notification_permissions"
+                columnNames="group_code, template_id, permission_type"
+        />
+        <addForeignKeyConstraint
+                constraintName="fk_group_notification_permissions_on_template"
+                baseTableName="group_notification_permissions"
+                baseColumnNames="template_id"
+                referencedTableName="notification_templates"
+                referencedColumnNames="id"
+        />
+    </changeSet>
+</databaseChangeLog>

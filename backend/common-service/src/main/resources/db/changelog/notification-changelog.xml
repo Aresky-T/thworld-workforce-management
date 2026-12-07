@@ -1,0 +1,281 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+
+    <changeSet id="1" author="Thworld" runAlways="true">
+        <preConditions onFail="CONTINUE" onFailMessage="Notification tables already exist!">
+            <not>
+                <tableExists tableName="notification_templates"/>
+            </not>
+        </preConditions>
+        <!-- 1. notification_templates -->
+        <createTable tableName="notification_templates">
+            <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="code" type="VARCHAR(100)">
+                <constraints unique="true" nullable="false"/>
+            </column>
+            <column name="name" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="description" type="TEXT"/>
+            <column name="title_template" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="body_template" type="TEXT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="entity_type" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="action_url_template" type="VARCHAR(500)"/>
+            <column name="supports_in_app" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="supports_email" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP WITHOUT TIME ZONE" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="VARCHAR(255)" defaultValue="system">
+                <constraints nullable="false"/>
+            </column>
+            <column name="modified_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+            <column name="modified_by" type="VARCHAR(255)"/>
+        </createTable>
+
+        <!-- 2. notification_template_keywords -->
+        <createTable tableName="notification_template_keywords">
+            <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="template_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="keyword" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="description" type="VARCHAR(255)"/>
+        </createTable>
+
+        <addForeignKeyConstraint baseTableName="notification_template_keywords"
+                                 baseColumnNames="template_id"
+                                 constraintName="fk_template_keywords_template"
+                                 referencedTableName="notification_templates"
+                                 referencedColumnNames="id"
+                                 onDelete="CASCADE"/>
+
+        <createIndex tableName="notification_template_keywords" indexName="idx_template_keywords_template_id">
+            <column name="template_id"/>
+        </createIndex>
+
+        <!-- 3. notifications -->
+        <createTable tableName="notifications">
+            <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="receiver_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="template_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="entity_id" type="UUID"/>
+            <column name="title" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="message" type="TEXT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="action_url" type="TEXT"/>
+            <column name="sender_id" type="UUID"/>
+            <column name="sender_type" type="VARCHAR(50)"/>
+            <column name="group_key" type="VARCHAR(50)"/>
+            <column name="seen_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+            <column name="read_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+            <column name="expires_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+            <column name="priority" type="SMALLINT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP WITHOUT TIME ZONE" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addForeignKeyConstraint baseTableName="notifications"
+                                 baseColumnNames="template_id"
+                                 constraintName="fk_notifications_template"
+                                 referencedTableName="notification_templates"
+                                 referencedColumnNames="id"
+                                 onDelete="RESTRICT"/>
+
+        <createIndex tableName="notifications" indexName="idx_notifications_receiver_id">
+            <column name="receiver_id"/>
+        </createIndex>
+
+        <!-- Partial Indices using PostgreSQL-specific SQL -->
+        <sql dbms="postgresql">
+            CREATE INDEX idx_notifications_user_unseen ON notifications (receiver_id, created_at DESC) WHERE seen_at IS NULL;
+            CREATE INDEX idx_notifications_user_unread ON notifications (receiver_id, created_at DESC) WHERE read_at IS NULL;
+            CREATE INDEX idx_notifications_group_key ON notifications (receiver_id, group_key) WHERE group_key IS NOT NULL;
+        </sql>
+
+        <!-- 4. notification_deliveries -->
+        <createTable tableName="notification_deliveries">
+            <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="notification_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="channel" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="sent_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+            <column name="failed_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+            <column name="retry_count" type="SMALLINT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="error_message" type="TEXT"/>
+        </createTable>
+
+        <addForeignKeyConstraint baseTableName="notification_deliveries"
+                                 baseColumnNames="notification_id"
+                                 constraintName="fk_deliveries_notification"
+                                 referencedTableName="notifications"
+                                 referencedColumnNames="id"
+                                 onDelete="CASCADE"/>
+
+        <createIndex tableName="notification_deliveries" indexName="idx_deliveries_notification_id">
+            <column name="notification_id"/>
+        </createIndex>
+
+        <!-- 5. notification_preferences -->
+        <createTable tableName="notification_preferences">
+            <column name="user_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="template_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="channel" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="is_enabled" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP WITHOUT TIME ZONE" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addForeignKeyConstraint baseTableName="notification_preferences"
+                                 baseColumnNames="template_id"
+                                 constraintName="fk_preferences_template"
+                                 referencedTableName="notification_templates"
+                                 referencedColumnNames="id"
+                                 onDelete="CASCADE"/>
+
+        <addPrimaryKey tableName="notification_preferences"
+                       columnNames="user_id, template_id, channel"
+                       constraintName="pk_notification_preferences"/>
+    </changeSet>
+
+    <changeSet id="2" author="Thworld">
+        <preConditions onFail="CONTINUE" onFailMessage="Data in notification_templates table already exists!">
+            <sqlCheck expectedResult="0">SELECT COUNT(*)
+                                         FROM notification_templates</sqlCheck>
+        </preConditions>
+        <sqlFile path="db/changelog/data/notification_templates.sql" relativeToChangelogFile="false"/>
+    </changeSet>
+
+    <changeSet id="3" author="Thworld">
+        <preConditions onFail="CONTINUE" onFailMessage="Data in notification_template_keywords table already exists!">
+            <sqlCheck expectedResult="0">SELECT COUNT(*)
+                                         FROM notification_template_keywords</sqlCheck>
+        </preConditions>
+        <sqlFile path="db/changelog/data/notification_template_keywords.sql" relativeToChangelogFile="false"/>
+    </changeSet>
+
+    <changeSet id="4" author="Thworld">
+        <preConditions onFail="CONTINUE" onFailMessage="Data in notifications table already exists!">
+            <sqlCheck expectedResult="0">SELECT COUNT(*)
+                                         FROM notifications</sqlCheck>
+        </preConditions>
+        <sqlFile path="db/changelog/data/notifications.sql" relativeToChangelogFile="false"/>
+    </changeSet>
+
+    <changeSet id="5" author="Thworld">
+        <preConditions onFail="CONTINUE" onFailMessage="Data in notification_deliveries table already exists!">
+            <sqlCheck expectedResult="0">SELECT COUNT(*)
+                                         FROM notification_deliveries</sqlCheck>
+        </preConditions>
+        <sqlFile path="db/changelog/data/notification_deliveries.sql" relativeToChangelogFile="false"/>
+    </changeSet>
+
+    <changeSet id="6" author="Thworld">
+        <preConditions onFail="CONTINUE" onFailMessage="Table notifications column receiver_group_code already exists!">
+            <not>
+                <columnExists tableName="notifications" columnName="receiver_group_code"/>
+            </not>
+        </preConditions>
+        <addColumn tableName="notifications">
+            <column name="receiver_group_code" type="varchar(100)"/>
+        </addColumn>
+    </changeSet>
+
+    <changeSet id="7" author="Thworld">
+        <preConditions onFail="CONTINUE" onFailMessage="Table notification_templates column scope already exists!">
+            <not>
+                <columnExists tableName="notification_templates" columnName="scope"/>
+            </not>
+        </preConditions>
+        <addColumn tableName="notification_templates">
+            <column name="scope" type="varchar(50)"/>
+        </addColumn>
+    </changeSet>
+
+    <changeSet id="8" author="Thworld">
+        <preConditions onFail="CONTINUE" onFailMessage="Drop table notification_preferences column channel failed!">
+            <and>
+                <tableExists tableName="notification_preferences"/>
+                <columnExists tableName="notification_preferences" columnName="channel"/>
+            </and>
+        </preConditions>
+        <dropPrimaryKey tableName="notification_preferences" constraintName="pk_notification_preferences"/>
+        <dropColumn tableName="notification_preferences" columnName="channel"/>
+    </changeSet>
+
+    <changeSet id="9" author="Thworld">
+        <preConditions onFail="CONTINUE" onFailMessage="Add table notification_preferences column group_code failed!">
+            <and>
+                <tableExists tableName="notification_preferences"/>
+                <not>
+                    <columnExists tableName="notification_preferences" columnName="group_code"/>
+                </not>
+            </and>
+        </preConditions>
+        <addColumn tableName="notification_preferences">
+            <column name="group_code" type="varchar(100)">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <addPrimaryKey
+                tableName="notification_preferences"
+                columnNames="user_id, group_code, template_id"
+                constraintName="pk_notification_preferences"
+        />
+    </changeSet>
+
+</databaseChangeLog>

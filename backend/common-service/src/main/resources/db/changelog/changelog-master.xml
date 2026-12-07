@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+        <include file="db/changelog/location-changelog.xml"/>
+        <include file="db/changelog/branch-changelog.xml"/>
+        <include file="db/changelog/zone-changelog.xml"/>
+        <include file="db/changelog/shift-changelog.xml"/>
+        <include file="db/changelog/position-changelog.xml"/>
+        <include file="db/changelog/skill-changelog.xml"/>
+        <include file="db/changelog/position-skill-changelog.xml"/>
+        <include file="db/changelog/staff-changelog.xml"/>
+        <include file="db/changelog/staff-contract-changelog.xml"/>
+        <include file="db/changelog/notification-changelog.xml"/>
+        <include file="db/changelog/group-notification-permission-changelog.xml"/>
+</databaseChangeLog>
