@@ -1,29 +1,70 @@
 server:
   port: ${SERVER_PORT:8083}
+  max-http-request-header-size: 16KB
+  tomcat:
+    connection-timeout: 10000 # 10s: Timeout ngắt kết nối TCP bị treo
+    keep-alive-timeout: 15000 # 15s: đóng kết nối HTTP keep-alive nhàn rỗi
+    max-keep-alive-requests: 100
+    max-connections: 2000 # Giới hạn tổng socket đồng thời
+    accept-count: 100 # Hàng đợi backlog cho max-connections
+    max-http-form-post-size: 2MB
+    max-swallow-size: 2MB
+    threads:
+      max: 200
+      min-spare: 20
 spring:
   application:
     name: auth-service
   profiles:
     active: dev
-#  liquibase:
-#    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:bk_travel_auth}
-#    user: ${DB_USER:root}
-#    password: ${DB_PASSWORD:root}
-#    change-log: classpath:db/changelog/changelog-master.xml
-#  mail:
-#    host: smtp.gmail.com
-#    port: 587
-#    username: gr1projectmailhust@gmail.com
-#    password: klmb nnzx zymc hykh
-#    properties:
-#      mail:
-#        debug: true
-#        transport:
-#          protocol: smtp
-#        smtp:
-#          auth: true
-#          starttls:
-#            enable: true
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 5MB
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:thworld-auth-db}
+    username: ${DB_USER:postgres}
+    password: ${DB_PASS:11052000}
+  liquibase:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:thworld-auth-db}
+    user: ${DB_USER:postgres}
+    password: ${DB_PASS:11052000}
+    change-log: classpath:db/changelog/changelog-master.xml
+  jpa:
+    open-in-view: true
+    hibernate:
+      naming:
+        implicit-strategy: org.hibernate.boot.model.naming.ImplicitNamingStrategyLegacyJpaImpl
+        physical-strategy: org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl
+    properties:
+      "[hibernate.format_sql]": true
+      "[hibernate.default_batch_fetch_size]": 50
+  data:
+    redis:
+      repositories:
+        enabled: false
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: ${MAIL_USERNAME:gr1projectmailhust@gmail.com}
+    password: ${MAIL_PASSWORD:klmb nnzx zymc hykh}
+    default-encoding: UTF-8
+    properties:
+      mail:
+        debug: false
+        transport:
+          protocol: smtp
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
+management:
+  health:
+    mail:
+      enabled: false
 info:
   app:
     name: Auth Service
@@ -43,11 +84,13 @@ eureka:
 # JWT config
 # ---------------
 auth:
+  security:
+    trust-forwarded-headers: ${TRUST_FORWARDED_HEADERS:false}
   jwt:
     header: Authorization
     prefix: Bearer
-    secret: ${JWT_SECRET:thworld-jwt-secret-test-123456789-abcdefghijklmnopqrstuvw-abc123xyz456-aresky}
-    expiration: ${JWT_EXPIRATION:3600000}
+    secret: ${JWT_SECRET:Hn931U2xq+Kal2zVhGqNYLumWR1OHM93LQdA2wvNqCDzTselESUzK/kJWNVsQqq0ihDHDXjS2oFgF9zyADtetw==}
+    expiration: ${JWT_EXPIRATION:900000}
 # ---------------
 # Kafka config
 # ---------------
@@ -63,12 +106,24 @@ auth:
 grpc:
   server:
     port: ${GRPC_SERVER_PORT:50083}
+    max-inbound-message-size: 4194304 # 4MB
+    enable-keep-alive: true
+    permit-keep-alive-time: 30s
+    keep-alive-time: 60s
+    keep-alive-timeout: 10s
 # ---------------
 # Custom config
 # ---------------
 thworld:
+  front-end:
+    redirect-url: ${FE_REDIRECT_URL:http://localhost:3000}
   config:
     grpc:
-      account-service:
-        host: ${ACCOUNT_SERVICE_HOST:localhost}
-        port: ${ACCOUNT_SERVICE_PORT:58082}
+      common-service:
+        host: ${GRPC_COMMON_SERVICE_HOST:localhost}
+        port: ${GRPC_COMMON_SERVICE_PORT:50082}
+        deadline-ms: ${GRPC_COMMON_SERVICE_DEADLINE_MS:3000}
+    pageable:
+      max-page-size: ${MAX_PAGE_SIZE:100}
+    auth:
+      max-devices-per-user: ${MAX_DEVICES_PER_USER:5}
