@@ -17,8 +17,11 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.data.redis.core.RedisTemplate;
+import io.jsonwebtoken.Claims;
 
 import java.io.IOException;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 
@@ -36,6 +39,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtUtils jwtUtils;
     private final UserDetailsService userDetailsService;
     private final DynamicSecurityService securityService;
+    private final RedisTemplate<String, Object> redisTemplate;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
@@ -63,6 +67,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 return;
             }
 
+            Claims claims = jwtUtils.getClaimsFromToken(token);
+            String tokenId = claims != null ? claims.getId() : null;
+            if (tokenId == null) {
+                writeErrorResponse(response, HttpServletResponse.SC_UNAUTHORIZED, "Invalid authorization token ID");
+                return;
+            }
+            String redisKey = "thworld_auth_service:token_status:" + tokenId;
+            Object status = redisTemplate.opsForValue().get(redisKey);
+            if (!"ACTIVE".equals(String.valueOf(status))) {
+                writeErrorResponse(response, HttpServletResponse.SC_UNAUTHORIZED, "Authorization token has been revoked or expired");
+                return;
+            }
+
             try {
                 String username = jwtUtils.getSubjectFromToken(token);
                 log.debug("Token subject (username): {}", username);
@@ -72,6 +89,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     if (userDetails.isEnabled()) {
                         String role = jwtUtils.getClaimsFromToken(token).get("role", String.class);
                         log.debug("Token role claim: {}", role);
+
+                        if (userDetails instanceof SecurityUser) {
+                            Collection<String> userRoles = ((SecurityUser) userDetails).getRoles();
+                            if (!userRoles.contains(role)) {
+                                writeErrorResponse(response, HttpServletResponse.SC_UNAUTHORIZED, "Specified role is not authorized for current user");
+                                return;
+                            }
+                        }
 
                         List<CustomGrantedAuthority> authorities = Collections.singletonList(
                                 new CustomGrantedAuthority(ROLE_PREFIX.concat(role))
