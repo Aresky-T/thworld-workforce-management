@@ -21,8 +21,11 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Date;
+import com.thworld.auth_service.service.session.UserSessionService;
 
 /**
  * Filter xử lý xác thực người dùng qua JWT Token.
@@ -38,6 +41,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtUtils jwtUtils;
     private final UserDetailsService userDetailsService;
     private final DynamicSecurityService securityService;
+    private final UserSessionService userSessionService;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
@@ -63,6 +67,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             }
 
             Claims claims = jwtUtils.getClaimsFromToken(token);
+            String tokenId = claims.getId();
+            Date expiration = claims.getExpiration();
+
+            if (userSessionService.isTokenRevoked(tokenId, expiration)) {
+                writeErrorResponse(response, HttpServletResponse.SC_UNAUTHORIZED, "Authorization token has been revoked");
+                return;
+            }
+
             String username = claims.getSubject();
             log.debug("Token subject (username): {}", username);
 
@@ -71,6 +83,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 if (userDetails.isEnabled()) {
                     String role = jwtUtils.getClaimsFromToken(token).get("role", String.class);
                     log.debug("Token role claim: {}", role);
+
+                    if (userDetails instanceof SecurityUser) {
+                        Collection<String> userRoles = ((SecurityUser) userDetails).getRoles();
+                        if (!userRoles.contains(role)) {
+                            writeErrorResponse(response, HttpServletResponse.SC_UNAUTHORIZED, "Specified role is not authorized for current user");
+                            return;
+                        }
+                    }
 
                     List<CustomGrantedAuthority> authorities = Collections.singletonList(
                             new CustomGrantedAuthority(ROLE_PREFIX.concat(role))

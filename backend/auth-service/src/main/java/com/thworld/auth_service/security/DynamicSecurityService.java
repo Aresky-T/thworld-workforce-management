@@ -17,7 +17,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -28,7 +27,7 @@ public class DynamicSecurityService {
     private final GroupRepository groupRepository;
 
     // Cache: Mapping RequestMatcher to a list of allowed roles (e.g., "ROLE_ADMIN", "ROLE_USER")
-    private final Map<RequestMatcher, List<String>> permissionCache = new ConcurrentHashMap<>();
+    private volatile Map<RequestMatcher, List<String>> permissionCache = Collections.emptyMap();
 
     @Transactional
     @EventListener(ApplicationReadyEvent.class)
@@ -38,7 +37,7 @@ public class DynamicSecurityService {
 
     public synchronized void refreshPermissionCache() {
         log.info("Refreshing dynamic security permission cache...");
-        permissionCache.clear();
+        Map<RequestMatcher, List<String>> newCache = new LinkedHashMap<>();
 
         // Lấy danh sách tất cả api
         List<ApiConnection> apiConnections = apiConnectionRepository
@@ -62,20 +61,21 @@ public class DynamicSecurityService {
                 switch (api.getAccessLevel()) {
                     case PUBLIC -> allowedRoles.add("ROLE_ANONYMOUS");
                     case AUTHENTICATED -> allowedRoles.add("ROLE_ALL_GROUP");
-                    case BASED_ROLE -> allowedRoles = api.getRoleApiPermissions().stream()
+                    case BASED_ROLE -> allowedRoles = (api.getRoleApiPermissions() == null ? List.<RoleApiPermission>of() : api.getRoleApiPermissions())
+                            .stream()
                             .map(RoleApiPermission::getGroup)
                             .map(group -> "ROLE_" + group.getCode().toUpperCase())
                             .distinct()
                             .collect(Collectors.toList());
+                    default -> {}
                 }
-
-                permissionCache.put(matcher, allowedRoles);
-                log.debug("Put endpoint [{} - {}] to permission cache success!", method, pattern);
+                newCache.put(matcher, allowedRoles);
             } catch (LazyInitializationException ex) {
                 log.warn("Add endpoint [{} - {}] to permission cache failed: {}", method, pattern, ex.getMessage());
             }
         }
-        log.info("Loaded {} dynamic security rules", permissionCache.size());
+        this.permissionCache = Collections.unmodifiableMap(newCache);
+        log.info("Loaded {} dynamic security rules", newCache.size());
     }
 
     public synchronized Map<RequestMatcher, List<String>> getPermissionCache() {
@@ -89,10 +89,5 @@ public class DynamicSecurityService {
             }
         }
         return Collections.emptyList();
-    }
-
-    public boolean isFullAccessApiGroup(String role) {
-        var group = groupRepository.findByCode(role).orElse(null);
-        return group != null && group.getFullAccessApi();
     }
 }
