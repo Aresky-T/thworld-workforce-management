@@ -8,6 +8,7 @@ import type { AuditableEntity, Nullable } from './generic.type';
 
 export interface ScoreAnalysis<ScoreType = string> {
     score: ScoreType;
+    initialized?: boolean;
     constraints: ConstraintAnalysis<ScoreType>[];
 }
 
@@ -16,12 +17,13 @@ export interface ConstraintAnalysis<ScoreType = string> {
     package?: string;
     weight: ScoreType;
     score: ScoreType;
+    matchCount: number;
     matches: MatchAnalysis<ScoreType>[];
 }
 
 export interface MatchAnalysis<ScoreType = string> {
     score: ScoreType;
-    justification?: any;
+    justification?: SolverShiftAssignment[];
 }
 
 // ==========================================
@@ -76,6 +78,7 @@ export interface SolverUnavailableShift {
     startDate?: string; // LocalDate format "YYYY-MM-DD"
     endDate?: string; // LocalDate format "YYYY-MM-DD"
     shiftDate?: string; // LocalDate format "YYYY-MM-DD"
+    status?: ApproveStatus;
 }
 
 export interface SolverDesiredShift {
@@ -85,6 +88,7 @@ export interface SolverDesiredShift {
     workDate?: string; // LocalDate format "YYYY-MM-DD"
     scheduleWeek?: string; // LocalDate format "YYYY-MM-DD"
     priority?: number;
+    status?: ApproveStatus;
 }
 
 export interface SolverStaff {
@@ -121,6 +125,15 @@ export interface SolverShiftAssignment {
     zone?: SolverZone;
     requirement?: SolverScheduleRequirement;
     staff?: SolverStaff;
+    shiftId?: string;
+    staffId?: string;
+    zoneId?: string;
+    shiftRangeInHours?: number;
+    maxHoursPerWeek?: number;
+    minHoursPerWeek?: number;
+    shiftRangeInMinutes?: number;
+    shiftEnd?: string;
+    shiftStart?: string;
 }
 
 export interface SolverScheduleConfig {
@@ -184,6 +197,7 @@ export interface ScheduleResponse {
 }
 
 export interface ScheduleUpdateForm {
+    version: number;
     assignments: ScheduleAssignmentUpdateForm[];
 }
 
@@ -264,7 +278,7 @@ export interface ScheduleDetails {
     scheduleName?: string;
     weekStart?: string;
     weekEnd?: string;
-    status?: string; // string representation of ScheduleStatus e.g. "PUBLISHED"
+    status?: ScheduleStatus; // string representation of ScheduleStatus e.g. "PUBLISHED"
     version?: number;
     hardScore?: number;
     mediumScore?: number;
@@ -376,6 +390,10 @@ export interface ScheduleRequirementResponse {
     expiryDate?: string;
     activeStatus?: string; // matches ActiveStatus string format
     description?: string;
+    createdBy?: string;
+    createdAt?: string;
+    modifiedBy?: string;
+    modifiedAt?: string;
     skillRequirements?: ResponseSkillRequirementInfo[];
 }
 
@@ -400,10 +418,17 @@ export interface ScheduleRequirementDetails {
     effectDate?: string;
     expiryDate?: string;
     activeStatus?: string;
+    createdBy?: string;
+    createdAt?: string;
+    modifiedBy?: string;
+    modifiedAt?: string;
     skillRequirement?: DetailsSkillRequirementInfo[];
 }
 
 export interface ScheduleRequirementFilter {
+    code?: string | null;
+    name?: string | null;
+    type?: string | null;
     branchId?: string | null;
     zoneId?: string | null;
     shiftId?: string | null;
@@ -552,13 +577,14 @@ export interface ShiftSwapResponse {
     desiredWorkDate: Nullable<string>;
 
     // Approve status
-    targetApprovedStatus: ApproveStatus | null;
+    // targetApprovedStatus: ApproveStatus | null;
     managerApprovedStatus: ApproveStatus | null;
 
     approvedBy: Nullable<string>;
     approvedAt: Nullable<string>;
-    respondedAt: Nullable<string>;
+    acceptedAt: Nullable<string>;
     expiresAt: Nullable<string>;
+    version?: number;
 
     createdBy: string;
     createdAt: string;
@@ -674,6 +700,7 @@ export interface ShiftSwapRequestEntity extends AuditableEntity {
     managerApprovedStatus: ApproveStatus;
     approvedBy?: string;
     approvedAt?: string;
-    respondedAt?: string;
+    acceptedAt?: string;
     expiresAt?: string;
+    version?: number;
 }

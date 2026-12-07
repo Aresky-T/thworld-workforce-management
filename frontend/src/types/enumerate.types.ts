@@ -93,6 +93,7 @@ export const TrafficSource = {
 export type TrafficSource = typeof TrafficSource[keyof typeof TrafficSource];
 
 export const SolverStatus = {
+    SOLVING_SCHEDULED: 'SOLVING_SCHEDULED',
     SOLVING_ACTIVE: 'SOLVING_ACTIVE',
     NOT_SOLVING: 'NOT_SOLVING',
 } as const;

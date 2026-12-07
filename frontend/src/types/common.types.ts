@@ -150,13 +150,13 @@ export interface ZoneDetails {
     name?: string;
     capacity?: number;
     description?: string;
-    status?: string;
+    status?: ActiveStatus;
     createdAt?: string;
     createdBy?: string;
     modifiedAt?: string;
     modifiedBy?: string;
-    branch?: ZoneDetailsBranchInfo | null;
-    parentZone?: ZoneDetailsParentZoneInfo | null;
+    branch?: Nullable<ZoneDetailsBranchInfo>;
+    parentZone?: Nullable<ZoneDetailsParentZoneInfo>;
 }
 
 export interface ZoneFilter {
@@ -383,7 +383,7 @@ export interface StaffContractCreateForm {
     staffId: string;
     contractType: string; // ContractType string e.g. 'FULL_TIME'
     effectiveFrom: string; // LocalDate format "YYYY-MM-DD"
-    effectiveTo?: string | null; // LocalDate format "YYYY-MM-DD"
+    effectiveTo: string; // LocalDate format "YYYY-MM-DD"
     maxHoursPerWeek?: number;
     minHoursPerWeek?: number;
 }

@@ -1,23 +1,26 @@
+import type { ActiveStatus, Gender } from "./enumerate.types";
+import type { Nullable } from "./generic.type";
+
 export interface StaffResponse {
     id: string;
     code: string;
     fullName: string;
     fullNameNormalized: string;
-    avatarUrl: string | null;
-    gender: 'M' | 'F' | 'O' | null;
+    avatarUrl: Nullable<string>;
+    gender: Nullable<Gender>;
     dateOfBirth: string;
     email: string;
     phone: string;
     address: string;
-    status: 'A' | 'D';
-    branchId: string | null;
-    branchName: string | null;
-    positionId: string | null;
-    positionName: string | null;
+    status: ActiveStatus;
+    branchId: Nullable<string>;
+    branchName: Nullable<string>;
+    positionId: Nullable<string>;
+    positionName: Nullable<string>;
     createdAt: string;
     createdBy: string;
-    modifiedAt: string | null;
-    modifiedBy: string | null;
+    modifiedAt: Nullable<string>;
+    modifiedBy: Nullable<string>;
 }
 
 export interface StaffDetails {
@@ -25,18 +28,18 @@ export interface StaffDetails {
     code: string;
     fullName: string;
     fullNameNormalized: string;
-    avatarUrl: string | null;
-    gender: string;
+    avatarUrl: Nullable<string>;
+    gender: Nullable<Gender>;
     dateOfBirth: string;
     email: string;
     phone: string;
     address: string;
-    status: string;
-    accountId: string | null;
+    status: ActiveStatus;
+    accountId: Nullable<string>;
     createdAt: string;
     createdBy: string;
-    modifiedAt: string | null;
-    modifiedBy: string | null;
+    modifiedAt: Nullable<string>;
+    modifiedBy: Nullable<string>;
     branch: BranchInfo | null;
     position: PositionInfo | null;
     contracts: ContractInfo[];
@@ -77,19 +80,19 @@ export interface SkillInfo {
 export interface StaffCreateForm {
     fullName: string;
     fullNameNormalized: string; // uppercase, no accents, single spaces only
-    avatarUrl?: string | null;
+    avatarUrl?: Nullable<string>;
     gender: string;
     dateOfBirth: string; // LocalDate -> string (ISO: "YYYY-MM-DD")
     email: string;
     phone: string;
     address: string;
     branchId: string;
-    positionId?: string | null;
+    positionId?: Nullable<string>;
 }
 
 export interface StaffUpdateForm {
     fullName: string;
-    avatarUrl?: string | null;
+    avatarUrl?: Nullable<string>;
     gender: string;
     dateOfBirth: string; // LocalDate -> string (ISO: "YYYY-MM-DD")
     email: string;
@@ -97,8 +100,8 @@ export interface StaffUpdateForm {
     address: string;
     status?: string;
     branchId: string;
-    positionId?: string | null;
-    accountId?: string | null; // UUID -> string
+    positionId?: Nullable<string>;
+    accountId?: Nullable<string>; // UUID -> string
 }
 
 export interface StaffFilter {

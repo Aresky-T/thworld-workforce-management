@@ -11,6 +11,12 @@ export interface PageableParams {
 
 export interface PaginatedResponse<T> {
     content: T[];
+    page: {
+        number: number;
+        size: number;
+        totalPages: number;
+        totalElements: number;
+    };
     totalElements: number;
     totalPages: number;
     size: number;
@@ -59,3 +65,9 @@ export interface SpringPage<T> {
     first: boolean;
     empty: boolean;
 }
+
+export type SortDirection = 'asc' | 'desc';
+export type SortItem = {
+  colId: string;
+  direction: SortDirection;
+};
