@@ -1,9 +1,9 @@
-import type { PageableParams } from '@/types/api.types';
+import type { PageableParams, SortItem } from '@/types/api.types';
 
 export const getBaseURL = () => {
     const envGateway = (window as any)._env_?.API_GATEWAY_URL;
-    if (envGateway) return envGateway;
-    return import.meta.env.VITE_API_GATEWAY_URL || 'http://localhost:8080';
+    if (envGateway !== undefined) return envGateway;
+    return import.meta.env.VITE_API_GATEWAY_URL || '';
 };
 
 export const buildQueryParams = (params: any, pageable?: PageableParams) => {
@@ -23,3 +23,5 @@ export const buildQueryParams = (params: any, pageable?: PageableParams) => {
     const queryString = query.toString();
     return queryString ? `?${queryString}` : '';
 };
+
+export const buildSortParam = (sorts: SortItem[]) => sorts.map((s) => `${s.colId},${s.direction.toUpperCase()}`);

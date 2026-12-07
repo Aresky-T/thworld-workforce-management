@@ -9,9 +9,15 @@ import axios, {
 import event, { AUTH_EVENTS } from "@/events";
 import ConsoleLogger from "@/logger";
 import qs from 'qs';
-import { authServiceApi } from "@/apis/services/auth";
+// import { authServiceApi } from "@/apis/services/auth";
 import type { ApiPromise } from "@/types/api.types";
 import { getBaseURL } from "../config";
+import { generateIdempotencyKey, IDEMPOTENCY_HEADER } from "@/utils/idempotency";
+import { getDeviceId, DEVICE_ID_HEADER, PLATFORM_HEADER } from "@/utils/device";
+
+export interface IdempotentRequestConfig extends AxiosRequestConfig {
+    idempotencyKey?: string;
+}
 
 declare module 'axios' {
     interface InternalAxiosRequestConfig {
@@ -21,17 +27,35 @@ declare module 'axios' {
 
 class BaseService {
     // private withAuth: boolean;
-    private accessToken: string | null;
+    // private accessToken: string | null;
     private logger: ConsoleLogger;
     protected client: AxiosInstance;
 
     // -- Static shared state
+    private static _authServiceApi: typeof import("@/apis/services/auth").authServiceApi | null = null;
+    private static accessToken: string | null = null;
     private static refreshTokenPromise: ApiPromise<string> | null = null;
     private static retryApisQueue: Array<{
         resolve: (value: unknown) => void;
         reject: (error: unknown) => void;
         config: InternalAxiosRequestConfig;
     }> = [];
+
+    private static async getAuthServiceApi() {
+        if (!BaseService._authServiceApi) {
+            const module = await import("@/apis/services/auth");
+            BaseService._authServiceApi = module.authServiceApi;
+        }
+        return BaseService._authServiceApi;
+    }
+
+    public static setAccessToken(token: string | null) {
+        BaseService.accessToken = token;
+    }
+
+    public static getAccessToken() {
+        return BaseService.accessToken;
+    }
 
     private static flushQueue(newAccessToken: string | null, error?: unknown) {
         BaseService.retryApisQueue.forEach(({ resolve, reject, config }) => {
@@ -46,7 +70,7 @@ class BaseService {
     }
 
     constructor(baseURL?: string, defaultHeaders: Record<string, string> = {}) {
-        this.accessToken = null;
+        // this.accessToken = null;
         // this.withAuth = true;
         this.logger = new ConsoleLogger("API")
 
@@ -69,6 +93,12 @@ class BaseService {
         // Request interceptor to add authorization header
         this.client.interceptors.request.use(
             (config: InternalAxiosRequestConfig) => {
+                // Thêm Accept-Language header từ localStorage (i18nextLng)
+                const currentLang = localStorage.getItem('i18nextLng') || 'vi';
+                config.headers['Accept-Language'] = currentLang;
+                config.headers[DEVICE_ID_HEADER] = getDeviceId();
+                config.headers[PLATFORM_HEADER] = 'web';
+
                 const withAuth = config.headers._withAuth ?? false;
                 delete config.headers._withAuth;
                 if (!withAuth) {
@@ -76,14 +106,13 @@ class BaseService {
                     return config;
                 }
 
-                const token = this.accessToken || localStorage.getItem('accessToken');
+                const token = BaseService.getAccessToken();
                 if (!token) {
                     event.emit(AUTH_EVENTS.MISSING_ACCESS_TOKEN);
                     return config;
                 }
 
-                this.accessToken = token;
-                config.headers.Authorization = `Bearer ${this.accessToken}`;
+                config.headers.Authorization = `Bearer ${token}`;
                 return config;
             },
             (error) => Promise.reject(error)
@@ -109,8 +138,20 @@ class BaseService {
                 }
 
                 if (this.isRateLimited(error)) {
-                    event.emit(AUTH_EVENTS.RATE_LIMITED, error.response?.data);
-                    return Promise.reject(error.response?.data);
+                    const retryAfterHeader = error.response?.headers?.['retry-after'];
+                    const retryAfter = Number(retryAfterHeader) || 1;
+                    const data = error.response?.data as any;
+                    const payload = {
+                        status: 429,
+                        retryAfter,
+                        code: data?.error?.code || data?.code || 'TOO_MANY_REQUESTS',
+                        message:
+                            data?.error?.message ||
+                            data?.message ||
+                            `Bạn thao tác quá nhanh. Vui lòng thử lại sau ${retryAfter} giây.`,
+                    };
+                    event.emit(AUTH_EVENTS.RATE_LIMITED, payload);
+                    return Promise.reject(payload);
                 }
 
                 if (this.isNotFoundError(error)) {
@@ -125,8 +166,9 @@ class BaseService {
 
                 const is401Error = error.response?.status === 401;
                 const notRetried = !originalRequest?._retry;
+                const isRefreshOrSignin = originalRequest?.url?.includes('/refresh-token') || originalRequest?.url?.includes('/signin');
 
-                if (is401Error && notRetried) {
+                if (is401Error && notRetried && !isRefreshOrSignin) {
                     if (BaseService.refreshTokenPromise) {
                         this.logger.log("Token refresh in progress, queuing request...", BaseService.retryApisQueue.length + 1)
                         return new Promise((resolve, reject) => {
@@ -136,7 +178,8 @@ class BaseService {
 
                     try {
                         this.logger.log("Attempting to refresh token...");
-                        BaseService.refreshTokenPromise = authServiceApi.refreshToken();
+                        const authApi = await BaseService.getAuthServiceApi();
+                        BaseService.refreshTokenPromise = authApi.refreshToken();
                         const response = await BaseService.refreshTokenPromise;
                         const accessToken = response.data.data;
 
@@ -144,8 +187,9 @@ class BaseService {
                             throw new Error('Token refresh failed: no access token received');
                         }
 
-                        this.accessToken = accessToken;
-                        event.emit(AUTH_EVENTS.REFRESH_TOKEN_SUCCESS, accessToken);
+                        // this.accessToken = accessToken;
+                        BaseService.setAccessToken(accessToken);
+                        event.emit(AUTH_EVENTS.REFRESH_TOKEN_SUCCESS);
                         BaseService.flushQueue(accessToken);
 
                         // Retry original request với token mới
@@ -198,7 +242,8 @@ class BaseService {
     }
 
     public withAccessToken(accessToken: string | null): this {
-        this.accessToken = accessToken;
+        // this.accessToken = accessToken;
+        BaseService.accessToken = accessToken;
         return this;
     }
 
@@ -240,6 +285,29 @@ class BaseService {
 
     public deleteWithAuth<T>(endpoint: string, config: AxiosRequestConfig = {}): ApiPromise<T> {
         return this.client.delete(endpoint, this.withAuthConfig(config));
+    }
+
+    protected withIdempotency(config: IdempotentRequestConfig = {}): AxiosRequestConfig {
+        const key = config.idempotencyKey || generateIdempotencyKey();
+        return {
+            ...config,
+            headers: {
+                ...config.headers,
+                [IDEMPOTENCY_HEADER]: key
+            }
+        };
+    }
+
+    public postWithIdempotency<T>(endpoint: string, data?: unknown, config: IdempotentRequestConfig = {}): ApiPromise<T> {
+        return this.postWithAuth(endpoint, data, this.withIdempotency(config));
+    }
+
+    public putWithIdempotency<T>(endpoint: string, data?: unknown, config: IdempotentRequestConfig = {}): ApiPromise<T> {
+        return this.putWithAuth(endpoint, data, this.withIdempotency(config));
+    }
+
+    public patchWithIdempotency<T>(endpoint: string, data?: unknown, config: IdempotentRequestConfig = {}): ApiPromise<T> {
+        return this.patchWithAuth(endpoint, data, this.withIdempotency(config));
     }
 
     public getHeaders(): AxiosRequestHeaders {

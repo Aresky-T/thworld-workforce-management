@@ -1,4 +1,4 @@
-import ConsoleLogger from "@/logger";
+// import ConsoleLogger from "@/logger";
 
 export const AUTH_EVENTS = {
     SERVER_ERROR: 'SERVER_ERROR',
@@ -19,17 +19,23 @@ export const AUTH_EVENTS = {
 
 export const SCHEDULE_EVENTS = {
     SCHEDULE_UPDATED: 'SCHEDULE_UPDATED',
+    // SSE topics from scheduling-service
+    NEW_SCHEDULE_PUBLISHED: 'NEW_SCHEDULE_PUBLISHED_EVENT',
+    STAFF_SCHEDULE_UPDATED: 'STAFF_SCHEDULE_UPDATED_EVENT',
+    SOLVER_NEW_BEST_SOLUTION: 'SOLVER_NEW_BEST_SOLUTION',
+    SOLVER_COMPLETED: 'SOLVER_COMPLETED',
+    SOLVER_ERROR: 'SOLVER_ERROR',
 } as const;
 
 type EventFunction = (...args: any[]) => void;
 
 class EventBus {
     private events: Record<string, EventFunction[]>;
-    private logger: ConsoleLogger;
+    // private logger: ConsoleLogger;
 
     constructor() {
         this.events = {}
-        this.logger = new ConsoleLogger("Event Bus")
+        // this.logger = new ConsoleLogger("Event Bus")
     }
 
     on(event: string, callback: EventFunction) {
@@ -37,24 +43,24 @@ class EventBus {
             this.events[event] = [];
         }
         this.events[event].push(callback);
-        this.logger.log(`Registered listener for event: ${event}`)
+        // this.logger.log(`Registered listener for event: ${event}`)
     }
 
     off(event: string, callback?: EventFunction) {
         if (!this.events[event]) return;
         if (callback) {
             this.events[event] = this.events[event].filter(item => item !== callback);
-            this.logger.log(`Unregistered listener for event: ${event}`)
+            // this.logger.log(`Unregistered listener for event: ${event}`)
             return;
         }
 
         delete this.events[event];
-        this.logger.log(`Unregistered event: ${event}`)
+        // this.logger.log(`Unregistered event: ${event}`)
     }
 
     emit(event: string, data?: unknown) {
         if (!this.events[event]) return;
-        this.logger.log(`Emitting event: ${event}`)
+        // this.logger.log(`Emitting event: ${event}`)
         this.events[event].forEach(callback => callback(data));
     }
 }

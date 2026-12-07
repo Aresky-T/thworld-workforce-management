@@ -1,5 +1,5 @@
-import BaseServiceApi from '@/apis/services';
-import type { ApiPromise, PageableParams, SpringPage } from '@/types/api.types';
+import BaseServiceApi, { type IdempotentRequestConfig } from '@/apis/services';
+import type { ApiPromise, PageableParams, PaginatedResponse } from '@/types/api.types';
 import type {
     AutoScheduleRequest,
     AutoScheduleResponse,
@@ -31,16 +31,20 @@ export class ScheduleServiceApi extends BaseServiceApi {
     }
 
     // --- JOBS & SOLVER ---
-    saveScheduleJob(jobId: string): ApiPromise<any> {
-        return this.postWithAuth(`/api/v1/schedules/jobs/${jobId}/save`);
+    saveScheduleJob(jobId: string, config?: IdempotentRequestConfig): ApiPromise<any> {
+        return this.postWithIdempotency(`/api/v1/schedules/jobs/${jobId}/save`, null, config);
     }
 
-    createScheduleJob(data: AutoScheduleRequest): ApiPromise<AutoScheduleResponse> {
-        return this.postWithAuth('/api/v1/schedules/jobs', data);
+    createScheduleJob(data: AutoScheduleRequest, config?: IdempotentRequestConfig): ApiPromise<AutoScheduleResponse> {
+        return this.postWithIdempotency('/api/v1/schedules/jobs', data, config);
     }
 
     stopScheduleJob(jobId: string): ApiPromise<SchedulePlan> {
-        return this.deleteWithAuth(`/api/v1/schedules/jobs/${jobId}`);
+        return this.postWithAuth(`/api/v1/schedules/jobs/${jobId}/terminate`);
+    }
+
+    deleteScheduleJob(jobId: string): ApiPromise<void> {
+        return this.deleteWithAuth(`/api/v1/schedules/jobs/${jobId}`)
     }
 
     clearAllScheduleJobs(): ApiPromise<any> {
@@ -55,12 +59,16 @@ export class ScheduleServiceApi extends BaseServiceApi {
         return this.getWithAuth(`/api/v1/schedules/jobs/${jobId}`);
     }
 
-    publishScheduleById(scheduleId: string): ApiPromise<void> {
-        return this.postWithAuth(`/api/v1/schedules/${scheduleId}/publish`);
+    publishScheduleById(scheduleId: string, config?: IdempotentRequestConfig): ApiPromise<void> {
+        return this.postWithIdempotency(`/api/v1/schedules/${scheduleId}/publish`, null, config);
     }
 
     updateScheduleById(scheduleId: string, payload: ScheduleUpdateForm): ApiPromise<ScheduleDetails> {
         return this.patchWithAuth(`/api/v1/schedules/${scheduleId}`, payload);
+    }
+
+    deleteScheduleById(scheduleId: string): ApiPromise<void> {
+        return this.deleteWithAuth(`/api/v1/schedules/${scheduleId}`);
     }
 
     // --- BRANCH SCHEDULE ASSIGNMENTS ---
@@ -92,7 +100,7 @@ export class ScheduleServiceApi extends BaseServiceApi {
         staffId: string,
         filter: LeaveRequestFilter = {},
         pageable: PageableParams = { page: 0, size: 10, sort: ['createdAt,desc'] }
-    ): ApiPromise<SpringPage<LeaveRequestResponse>> {
+    ): ApiPromise<PaginatedResponse<LeaveRequestResponse>> {
         // const pageParams = buildQueryParams(filter, pageable);
         return this.getWithAuth(
             `/api/v1/staff-requests/leave/staff/${staffId}`, { params: { ...filter, ...pageable } }
@@ -103,16 +111,16 @@ export class ScheduleServiceApi extends BaseServiceApi {
         return this.getWithAuth(`/api/v1/staff-requests/leave/${requestId}`);
     }
 
-    approveLeaveRequest(requestId: string): ApiPromise<any> {
-        return this.patchWithAuth(`/api/v1/staff-requests/leave/${requestId}/approve`);
+    approveLeaveRequest(requestId: string, config?: IdempotentRequestConfig): ApiPromise<any> {
+        return this.patchWithIdempotency(`/api/v1/staff-requests/leave/${requestId}/approve`, null, config);
     }
 
-    rejectLeaveRequest(requestId: string): ApiPromise<any> {
-        return this.patchWithAuth(`/api/v1/staff-requests/leave/${requestId}/reject`);
+    rejectLeaveRequest(requestId: string, config?: IdempotentRequestConfig): ApiPromise<any> {
+        return this.patchWithIdempotency(`/api/v1/staff-requests/leave/${requestId}/reject`, null, config);
     }
 
-    createLeaveRequest(payload: LeaveRequestCreateForm): ApiPromise<LeaveRequestResponse> {
-        return this.postWithAuth('/api/v1/staff-requests/leave', payload);
+    createLeaveRequest(payload: LeaveRequestCreateForm, config?: IdempotentRequestConfig): ApiPromise<LeaveRequestResponse> {
+        return this.postWithIdempotency('/api/v1/staff-requests/leave', payload, config);
     }
 
     deleteLeaveRequest(requestId: string): ApiPromise<any> {
@@ -134,7 +142,7 @@ export class ScheduleServiceApi extends BaseServiceApi {
         staffId: string,
         filter: DesiredShiftFilter = {},
         pageable: PageableParams = { page: 0, size: 10, sort: ['createdAt,desc'] }
-    ): ApiPromise<SpringPage<DesiredShiftResponse>> {
+    ): ApiPromise<PaginatedResponse<DesiredShiftResponse>> {
         return this.getWithAuth(
             `/api/v1/staff-requests/desired-shift/staff/${staffId}`, { params: { ...filter, ...pageable } }
         );
@@ -144,20 +152,24 @@ export class ScheduleServiceApi extends BaseServiceApi {
         return this.getWithAuth(`/api/v1/staff-requests/desired-shift/${requestId}`);
     }
 
-    approveDesiredShiftRequest(requestId: string): ApiPromise<any> {
-        return this.patchWithAuth(
-            `/api/v1/staff-requests/desired-shift/${requestId}/approve`
+    approveDesiredShiftRequest(requestId: string, config?: IdempotentRequestConfig): ApiPromise<any> {
+        return this.patchWithIdempotency(
+            `/api/v1/staff-requests/desired-shift/${requestId}/approve`,
+            null,
+            config
         );
     }
 
-    rejectDesiredShiftRequest(requestId: string): ApiPromise<any> {
-        return this.patchWithAuth(
-            `/api/v1/staff-requests/desired-shift/${requestId}/reject`
+    rejectDesiredShiftRequest(requestId: string, config?: IdempotentRequestConfig): ApiPromise<any> {
+        return this.patchWithIdempotency(
+            `/api/v1/staff-requests/desired-shift/${requestId}/reject`,
+            null,
+            config
         );
     }
 
-    createDesiredShiftRequest(payload: DesiredShiftCreateForm): ApiPromise<DesiredShiftResponse> {
-        return this.postWithAuth('/api/v1/staff-requests/desired-shift', payload);
+    createDesiredShiftRequest(payload: DesiredShiftCreateForm, config?: IdempotentRequestConfig): ApiPromise<DesiredShiftResponse> {
+        return this.postWithIdempotency('/api/v1/staff-requests/desired-shift', payload, config);
     }
 
     deleteDesiredShiftRequest(requestId: string): ApiPromise<any> {
@@ -168,16 +180,16 @@ export class ScheduleServiceApi extends BaseServiceApi {
     getAllScheduleRequirementsWithFilter(
         filters: ScheduleRequirementFilter,
         pageable: PageableParams = { page: 0, size: 10, sort: ['modifiedAt,desc', 'createdAt,desc'] }
-    ): ApiPromise<SpringPage<ScheduleRequirementResponse>> {
+    ): ApiPromise<PaginatedResponse<ScheduleRequirementResponse>> {
         return this.getWithAuth(`/api/v1/schedule-requirements`, { params: { ...filters, ...pageable } });
     }
 
     createScheduleRequirement(payload: ScheduleRequirementCreateForm): ApiPromise<ScheduleRequirementResponse> {
-        return this.postWithAuth('/api/v1/schedule-requirements', payload);
+        return this.postWithIdempotency('/api/v1/schedule-requirements', payload);
     }
 
     updateScheduleRequirement(requirementId: string, payload: ScheduleRequirementUpdateForm): ApiPromise<ScheduleRequirementResponse> {
-        return this.putWithAuth(
+        return this.putWithIdempotency(
             `/api/v1/schedule-requirements/${requirementId}`,
             payload
         );
@@ -188,12 +200,16 @@ export class ScheduleServiceApi extends BaseServiceApi {
     }
 
     // --- SHIFT SWAP REQUESTS ---
+    getShiftSwapRequestById(requestId: string): ApiPromise<ShiftSwapResponse> {
+        return this.getWithAuth(`/api/v1/staff-requests/shift-swap/${requestId}`);
+    }
+
     getOpenShiftSwapRequests(
         branchId: string,
         startDate?: string,
         endDate?: string,
         pageable: PageableParams = { page: 0, size: 10, sort: ['createdAt,desc'] }
-    ): ApiPromise<SpringPage<ShiftSwapResponse>> {
+    ): ApiPromise<PaginatedResponse<ShiftSwapResponse>> {
         const filters: any = {};
         if (startDate) filters.startDate = startDate;
         if (endDate) filters.endDate = endDate;
@@ -208,7 +224,7 @@ export class ScheduleServiceApi extends BaseServiceApi {
         endDate?: string,
         filter: ShiftSwapFilter = {},
         pageable: PageableParams = { page: 0, size: 10, sort: ['createdAt,desc'] }
-    ): ApiPromise<SpringPage<ShiftSwapResponse>> {
+    ): ApiPromise<PaginatedResponse<ShiftSwapResponse>> {
         const combinedFilters: any = { ...filter };
         if (startDate) combinedFilters.startDate = startDate;
         if (endDate) combinedFilters.endDate = endDate;
@@ -217,30 +233,32 @@ export class ScheduleServiceApi extends BaseServiceApi {
         );
     }
 
-    createShiftSwapRequest(payload: ShiftSwapCreateForm): ApiPromise<ShiftSwapResponse> {
-        return this.postWithAuth('/api/v1/staff-requests/shift-swap', payload);
+    createShiftSwapRequest(payload: ShiftSwapCreateForm, config?: IdempotentRequestConfig): ApiPromise<ShiftSwapResponse> {
+        return this.postWithIdempotency('/api/v1/staff-requests/shift-swap', payload, config);
     }
 
-    acceptShiftSwapRequest(requestId: string): ApiPromise<any> {
-        return this.patchWithAuth(`/api/v1/staff-requests/shift-swap/${requestId}/accept`);
+    acceptShiftSwapRequest(requestId: string, version: number, config?: IdempotentRequestConfig): ApiPromise<any> {
+        return this.patchWithIdempotency(`/api/v1/staff-requests/shift-swap/${requestId}/accept`, { version }, config);
     }
 
-    cancelShiftSwapRequest(requestId: string): ApiPromise<any> {
-        return this.patchWithAuth(`/api/v1/staff-requests/shift-swap/${requestId}/cancel`);
+    cancelShiftSwapRequest(requestId: string, version: number, config?: IdempotentRequestConfig): ApiPromise<any> {
+        return this.patchWithIdempotency(`/api/v1/staff-requests/shift-swap/${requestId}/cancel`, { version }, config);
     }
 
-    approveShiftSwapRequest(requestId: string): ApiPromise<any> {
-        return this.patchWithAuth(
-            `/api/v1/staff-requests/shift-swap/${requestId}/approve`
+    approveShiftSwapRequest(requestId: string, version: number, config?: IdempotentRequestConfig): ApiPromise<any> {
+        return this.patchWithIdempotency(
+            `/api/v1/staff-requests/shift-swap/${requestId}/approve`,
+            { version },
+            config
         );
     }
 
-    rejectShiftSwapRequest(requestId: string): ApiPromise<any> {
-        return this.patchWithAuth(`/api/v1/staff-requests/shift-swap/${requestId}/reject`);
+    rejectShiftSwapRequest(requestId: string, version: number, config?: IdempotentRequestConfig): ApiPromise<any> {
+        return this.patchWithIdempotency(`/api/v1/staff-requests/shift-swap/${requestId}/reject`, { version }, config);
     }
 
-    deleteShiftSwapRequest(requestId: string): ApiPromise<any> {
-        return this.deleteWithAuth(`/api/v1/staff-requests/shift-swap/${requestId}`);
+    deleteShiftSwapRequest(requestId: string, version: number): ApiPromise<any> {
+        return this.deleteWithAuth(`/api/v1/staff-requests/shift-swap/${requestId}`, { data: { version } });
     }
 
     getAcceptedShiftSwapRequests(
@@ -249,7 +267,7 @@ export class ScheduleServiceApi extends BaseServiceApi {
         endDate?: string,
         filter: ShiftSwapFilter = {},
         pageable: PageableParams = { page: 0, size: 10, sort: ['createdAt,desc'] }
-    ): ApiPromise<SpringPage<ShiftSwapResponse>> {
+    ): ApiPromise<PaginatedResponse<ShiftSwapResponse>> {
         const combinedFilters: any = { ...filter };
         if (startDate) combinedFilters.startDate = startDate;
         if (endDate) combinedFilters.endDate = endDate;
@@ -264,7 +282,7 @@ export class ScheduleServiceApi extends BaseServiceApi {
         endDate?: string,
         status: string = '',
         pageable: PageableParams = { page: 0, size: 50, sort: ['createdAt,desc'] }
-    ): ApiPromise<SpringPage<ShiftSwapResponse>> {
+    ): ApiPromise<PaginatedResponse<ShiftSwapResponse>> {
         const filters: any = {};
         if (startDate) filters.startDate = startDate;
         if (endDate) filters.endDate = endDate;

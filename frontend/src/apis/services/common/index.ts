@@ -38,8 +38,9 @@ import type {
     LocationUpdateForm,
     LocationFilter
 } from '@/types/common.types';
-import type { NotificationTemplateResponse, NotificationTemplateRequest } from '@/types/notification-template.types';
-import type { NotificationDTO } from '@/features/notification/types/notification.types';
+import type { NotificationTemplateResponse, NotificationTemplateRequest, NotificationTemplateFilter } from '@/types/notification-template.types';
+import type { NotificationDTO, NotificationPreferenceDTO, UpdatePreferenceRequest } from '@/features/notification/types/notification.types';
+
 
 export class CommonServiceApi extends BaseServiceApi {
     constructor() {
@@ -55,8 +56,16 @@ export class CommonServiceApi extends BaseServiceApi {
         return this.getWithAuth(`/api/v1/staffs/code/${code}`);
     }
 
+    getStaffByAccountId(accountId: string): ApiPromise<StaffDetails> {
+        return this.getWithAuth(`/api/v1/staffs/account/${accountId}`);
+    }
+
     getAllStaffsWithFilter(filters: any, pageable: PageableParams): ApiPromise<PaginatedResponse<StaffResponse>> {
         return this.getWithAuth(`/api/v1/staffs`, { params: { ...filters, ...pageable } });
+    }
+
+    getAllStaffsByBranchIdWithDetails(branchId: string): ApiPromise<StaffDetails[]> {
+        return this.getWithAuth(`/api/v1/staffs/branch/${branchId}/details`);
     }
 
     createStaff(data: StaffCreateForm): ApiPromise<StaffResponse> {
@@ -69,6 +78,10 @@ export class CommonServiceApi extends BaseServiceApi {
 
     deleteStaff(staffId: string): ApiPromise<void> {
         return this.deleteWithAuth(`/api/v1/staffs/${staffId}`);
+    }
+
+    createStaffAccount(staffId: string, data: { username: string; email: string }): ApiPromise<any> {
+        return this.postWithAuth(`/api/v1/staffs/${staffId}/account`, data);
     }
 
     // --- POSITIONS ---
@@ -160,8 +173,8 @@ export class CommonServiceApi extends BaseServiceApi {
     }
 
     // --- CONTRACTS ---
-    getStaffContracts(staffId: string): ApiPromise<PaginatedResponse<StaffContractResponse>> {
-        return this.getWithAuth(`/api/v1/staff-contracts?staffId=${staffId}`);
+    getStaffContracts(staffId: string, pageable: PageableParams): ApiPromise<PaginatedResponse<StaffContractResponse>> {
+        return this.getWithAuth(`/api/v1/staff-contracts?staffId=${staffId}`, { params: { ...pageable } });
     }
 
     createContract(data: StaffContractCreateForm): ApiPromise<StaffContractResponse> {
@@ -223,8 +236,8 @@ export class CommonServiceApi extends BaseServiceApi {
     }
 
     // --- NOTIFICATION TEMPLATES ---
-    getNotificationTemplates(params: { page: number; size: number; search?: string }): ApiPromise<PaginatedResponse<NotificationTemplateResponse>> {
-        return this.getWithAuth(`/api/v1/notification-templates`, { params });
+    getNotificationTemplates(filters: NotificationTemplateFilter, pageable: PageableParams): ApiPromise<PaginatedResponse<NotificationTemplateResponse>> {
+        return this.getWithAuth(`/api/v1/notification-templates`, { params: { ...filters, ...pageable } });
     }
 
     getNotificationTemplateById(id: string): ApiPromise<NotificationTemplateResponse> {
@@ -244,8 +257,12 @@ export class CommonServiceApi extends BaseServiceApi {
     }
 
     // --- USER NOTIFICATIONS ---
-    getNotifications(page: number, size: number, unreadOnly: boolean = false): ApiPromise<PaginatedResponse<NotificationDTO>> {
-        return this.getWithAuth(`/api/v1/notifications`, { params: { page, size, unreadOnly } });
+    getNotifications(page: number, size: number, unreadOnly: boolean = false, senderTypes?: string[]): ApiPromise<PaginatedResponse<NotificationDTO>> {
+        const params: any = { page, size, unreadOnly };
+        if (senderTypes && senderTypes.length > 0) {
+            params.senderTypes = senderTypes.join(',');
+        }
+        return this.getWithAuth(`/api/v1/notifications`, { params });
     }
 
     getUnseenCount(): ApiPromise<{ count: number }> {
@@ -275,6 +292,16 @@ export class CommonServiceApi extends BaseServiceApi {
     deleteNotification(id: string): ApiPromise<void> {
         return this.deleteWithAuth(`/api/v1/notifications/${id}`);
     }
+
+    // --- NOTIFICATION PREFERENCES ---
+    getNotificationPreferences(): ApiPromise<NotificationPreferenceDTO[]> {
+        return this.getWithAuth('/api/v1/notifications/preferences');
+    }
+
+    updateNotificationPreferences(requests: UpdatePreferenceRequest[]): ApiPromise<void> {
+        return this.putWithAuth('/api/v1/notifications/preferences', requests);
+    }
 }
+
 
 export const commonServiceApi = new CommonServiceApi();
