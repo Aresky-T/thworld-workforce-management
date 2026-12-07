@@ -2,7 +2,7 @@ package com.thworld.scheduling_service.enumerate;
 
 public enum ApproveStatus implements EnumClass<String> {
     APPROVED("A"), // PHÊ DUYỆT
-    WAITFORAPPROVE("N"), // CHỜ PHÊ DUYỆT
+    WAIT_FOR_APPROVE("N"), // CHỜ PHÊ DUYỆT
     REJECTED("R"), // TỪ CHỐI ("
     BACK("B"), //
     DECLINED("D"), // BỊ TỪ CHỐI
