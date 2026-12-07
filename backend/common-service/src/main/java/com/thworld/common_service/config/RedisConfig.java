@@ -5,7 +5,6 @@ import com.thworld.common_service.event.subscriber.SseRedisSubscriber;
 import com.thworld.common_service.event.subscriber.NotificationEventHandler;
 import com.thworld.common_service.event.subscriber.SchedulingEventSubscriber;
 import org.springframework.data.redis.listener.PatternTopic;
-import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -15,9 +14,10 @@ import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactor
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.listener.ChannelTopic;
 import org.springframework.data.redis.listener.RedisMessageListenerContainer;
+import org.springframework.data.redis.serializer.GenericJacksonJsonRedisSerializer;
+import org.springframework.data.redis.serializer.StringRedisSerializer;
 
 @Configuration
-@RequiredArgsConstructor
 public class RedisConfig {
     @Value("${spring.data.redis.host}")
     private String redisHost;
@@ -31,15 +31,21 @@ public class RedisConfig {
     @Value("${spring.data.redis.password}")
     private String redisPassword;
 
-    private final RoleApiPermissionEventSubscriber roleApiPermissionEventSubscriber;
-    private final SseRedisSubscriber sseRedisSubscriber;
-    private final NotificationEventHandler notificationEventHandler;
-    private final SchedulingEventSubscriber schedulingEventSubscriber;
-
     @Bean
-    public RedisTemplate<String, Object> reactiveRedisTemplate(RedisConnectionFactory redisConnectionFactory) {
+    public RedisTemplate<String, Object> redisTemplate(RedisConnectionFactory redisConnectionFactory) {
         RedisTemplate<String, Object> redisTemplate = new RedisTemplate<>();
         redisTemplate.setConnectionFactory(redisConnectionFactory);
+        StringRedisSerializer stringSerializer = new StringRedisSerializer();
+
+        redisTemplate.setKeySerializer(stringSerializer);
+        redisTemplate.setHashKeySerializer(stringSerializer);
+
+        GenericJacksonJsonRedisSerializer jsonSerializer
+                = GenericJacksonJsonRedisSerializer.builder().build();
+        redisTemplate.setValueSerializer(jsonSerializer);
+        redisTemplate.setHashValueSerializer(jsonSerializer);
+
+        redisTemplate.afterPropertiesSet();
         return redisTemplate;
     }
 
@@ -53,7 +59,13 @@ public class RedisConfig {
     }
 
     @Bean
-    public RedisMessageListenerContainer redisMessageListenerContainer(RedisConnectionFactory redisConnectionFactory) {
+    public RedisMessageListenerContainer redisMessageListenerContainer(
+            RedisConnectionFactory redisConnectionFactory,
+            RoleApiPermissionEventSubscriber roleApiPermissionEventSubscriber,
+            SseRedisSubscriber sseRedisSubscriber,
+            NotificationEventHandler notificationEventHandler,
+            SchedulingEventSubscriber schedulingEventSubscriber
+    ) {
         RedisMessageListenerContainer container = new RedisMessageListenerContainer();
         container.setConnectionFactory(redisConnectionFactory);
         container.addMessageListener(roleApiPermissionEventSubscriber, new ChannelTopic("security:permissions:refresh"));

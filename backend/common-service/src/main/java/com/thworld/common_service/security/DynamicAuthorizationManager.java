@@ -76,6 +76,10 @@ public class DynamicAuthorizationManager implements AuthorizationManager<Request
 
         // 3. Lấy danh sách quyền được phép truy cập ứng với từng api
         List<String> apiAllowedRoles = dynamicSecurityService.getAllowedRoles(context.getRequest());
+        if (apiAllowedRoles.isEmpty()) {
+            log.debug("No specific roles required for URI: {}. Defaulting to DENY.", context.getRequest().getRequestURI());
+            return new AuthorizationDecision(false);
+        }
 
         // 4. Kiểm tra quyền của người dùng có khớp với bất kỳ quyền nào được yêu cầu không
         // Quyền của người dùng được lấy từ JWT token

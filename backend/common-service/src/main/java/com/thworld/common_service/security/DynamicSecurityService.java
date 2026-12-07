@@ -14,7 +14,6 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 /**
@@ -30,7 +29,7 @@ public class DynamicSecurityService {
     private final GroupGrpcService groupGrpcService;
 
     // Cache: Mapping RequestMatcher to a list of allowed roles (e.g., "ROLE_ADMIN", "ROLE_USER")
-    private final Map<RequestMatcher, List<String>> permissionCache = new ConcurrentHashMap<>();
+    private volatile Map<RequestMatcher, List<String>> permissionCache = Collections.emptyMap();
 
     @EventListener(ApplicationReadyEvent.class)
     public void init() {
@@ -39,7 +38,7 @@ public class DynamicSecurityService {
 
     public synchronized void refreshPermissionCache() {
         log.info("Refreshing dynamic security permission cache...");
-        permissionCache.clear();
+        Map<RequestMatcher, List<String>> newCache = new LinkedHashMap<>();
 
         // Lấy danh sách tất cả api
         List<ApiConnection> apiConnections = apiConnectionGrpcService.getAllByService(SERVICE);
@@ -69,12 +68,12 @@ public class DynamicSecurityService {
                     default -> {}
                 }
 
-                permissionCache.put(matcher, allowedRoles);
-                log.debug("Put endpoint [{} - {}] to permission cache success!", method, pattern);
+                newCache.put(matcher, allowedRoles);
             } catch (Exception ex) {
                 log.warn("Add endpoint [{} - {}] to permission cache failed: {}", method, pattern, ex.getMessage());
             }
         }
+        this.permissionCache = Collections.unmodifiableMap(newCache);
         log.info("Loaded {} dynamic security rules", permissionCache.size());
     }
 
@@ -83,16 +82,14 @@ public class DynamicSecurityService {
     }
 
     public List<String> getAllowedRoles(jakarta.servlet.http.HttpServletRequest request) {
+        if (permissionCache.isEmpty()) {
+            refreshPermissionCache();
+        }
         for (Map.Entry<RequestMatcher, List<String>> entry : permissionCache.entrySet()) {
             if (entry.getKey().matches(request)) {
                 return entry.getValue();
             }
         }
         return Collections.emptyList();
-    }
-
-    public boolean isFullAccessApiGroup(String role) {
-        var group = groupGrpcService.getGroupByCode(role).orElse(null);
-        return group != null && group.getFullAccessApi();
     }
 }

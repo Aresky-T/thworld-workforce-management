@@ -37,6 +37,8 @@ public class CustomUserDetailsService implements UserDetailsService {
     }
 
     private SecurityUser toSecurityUser(User user) {
+        List<String> roles = user.getGroupsList().stream().map(Group::getCode).toList();
+
         List<CustomGrantedAuthority> authorities = user.getGroupsList()
                 .stream()
                 .map(this::fromGroup)
@@ -45,6 +47,7 @@ public class CustomUserDetailsService implements UserDetailsService {
         return SecurityUser.builder()
                 .id(UUID.fromString(user.getId()))
                 .username(user.getUsername())
+                .roles(roles)
                 .authorities(authorities)
                 .active(Objects.equals(user.getStatus().getValue(), ActiveStatus.ACTIVE))
                 .build();

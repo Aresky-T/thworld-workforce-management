@@ -10,16 +10,24 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
+import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
+import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.data.redis.core.RedisTemplate;
+import io.jsonwebtoken.Claims;
 
 import java.io.IOException;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Filter xử lý xác thực người dùng qua JWT Token.
@@ -35,6 +43,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtUtils jwtUtils;
     private final UserDetailsService userDetailsService;
     private final DynamicSecurityService securityService;
+    private final RedisTemplate<String, Object> redisTemplate;
+    private final SecurityContextRepository securityContextRepository = new RequestAttributeSecurityContextRepository();
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
@@ -46,7 +56,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                         "anonymous", "anonymousUser",
                         Collections.singletonList(new SimpleGrantedAuthority("ROLE_ANONYMOUS"))
                 );
-                SecurityContextHolder.getContext().setAuthentication(anonymousAuth);
+                SecurityContext context = SecurityContextHolder.createEmptyContext();
+                context.setAuthentication(anonymousAuth);
+                SecurityContextHolder.setContext(context);
+                securityContextRepository.saveContext(context, request, response);
             }
             filterChain.doFilter(request, response);
             return;
@@ -60,12 +73,33 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 return;
             }
 
+            Claims claims = jwtUtils.getClaimsFromToken(token);
+            String tokenId = claims != null ? claims.getId() : null;
+            if (tokenId == null) {
+                writeErrorResponse(response, HttpServletResponse.SC_UNAUTHORIZED, "Invalid authorization token ID");
+                return;
+            }
+            String redisKey = "thworld_auth_service:token_status:" + tokenId;
+            Object status = redisTemplate.opsForValue().get(redisKey);
+            if (!"ACTIVE".equals(String.valueOf(status))) {
+                writeErrorResponse(response, HttpServletResponse.SC_UNAUTHORIZED, "Authorization token has been revoked or expired");
+                return;
+            }
+
             String username = jwtUtils.getSubjectFromToken(token);
 
             if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
                 UserDetails userDetails = userDetailsService.loadUserByUsername(username);
                 if (userDetails.isEnabled()) {
                     String role = jwtUtils.getClaimsFromToken(token).get("role", String.class);
+                    if (userDetails instanceof SecurityUser) {
+                        Collection<String> userRoles = ((SecurityUser) userDetails).getRoles();
+                        if (!userRoles.contains(role)) {
+                            writeErrorResponse(response, HttpServletResponse.SC_UNAUTHORIZED, "Specified role is not authorized for current user");
+                            return;
+                        }
+                    }
+
                     List<CustomGrantedAuthority> authorities = Collections.singletonList(
                             new CustomGrantedAuthority(ROLE_PREFIX.concat(role))
                     );
@@ -73,7 +107,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                             userDetails, null, authorities);
 
                     authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-                    SecurityContextHolder.getContext().setAuthentication(authentication);
+                    SecurityContext context = SecurityContextHolder.createEmptyContext();
+                    context.setAuthentication(authentication);
+                    SecurityContextHolder.setContext(context);
+                    securityContextRepository.saveContext(context, request, response);
                 }
             }
         }
