@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>TH WORLD WFM - Dịch vụ Tự động Lập lịch</title>
+    <title>WFM - Dịch vụ Tự động Lập lịch</title>
     <!-- Fonts -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
     <!-- Bootstrap CSS CDN (For legacy CSS support) -->
@@ -13,6 +13,27 @@
     <script src="/env-config.js"></script>
   </head>
   <body class="light-theme">
+    <script>
+      (function() {
+        var theme = localStorage.getItem('app-theme');
+        if (!theme) {
+          theme = 'light';
+          localStorage.setItem('app-theme', 'light');
+        }
+        if (theme === 'dark') {
+          document.body.classList.remove('light-theme');
+        } else if (theme === 'system') {
+          var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (prefersDark) {
+            document.body.classList.remove('light-theme');
+          } else {
+            document.body.classList.add('light-theme');
+          }
+        } else {
+          document.body.classList.add('light-theme');
+        }
+      })();
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
