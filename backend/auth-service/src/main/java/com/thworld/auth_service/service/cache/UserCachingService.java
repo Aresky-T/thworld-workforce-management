@@ -31,4 +31,14 @@ public interface UserCachingService {
     Boolean clearUserSessionCache(User user);
 
     Boolean clearAllUserSessions();
+
+    Boolean cacheTokenStatus(String tokenId, String status, Duration ttl);
+
+    String getTokenStatus(String tokenId);
+
+    Boolean cacheFirstLoginToken(String token, String username, Duration ttl);
+
+    String getFirstLoginUsername(String token);
+
+    Boolean deleteFirstLoginToken(String token);
 }

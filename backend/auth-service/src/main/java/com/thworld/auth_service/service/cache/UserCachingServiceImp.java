@@ -10,6 +10,7 @@ import com.thworld.auth_service.exception.AuthException;
 import com.thworld.auth_service.util.JwtUtils;
 import com.thworld.auth_service.util.GeneralResources;
 import io.jsonwebtoken.Claims;
+import com.thworld.auth_service.util.Messages;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -31,12 +32,15 @@ public class UserCachingServiceImp implements UserCachingService {
     private static final String BLACKLIST_PREFIX = "thworld_auth_service:blacklist:";
     private static final String ACCESS_TOKEN_WHITELIST_KEY_TEMPLATE = "thworld_auth_service:user_sessions:%s:access_token_ids:%s";
     private static final String USER_SESSION_KEY_TEMPLATE = "thworld_auth_service:user_sessions:%s";
+    private static final String TOKEN_STATUS_PREFIX = "thworld_auth_service:token_status:";
+    private static final String FIRST_LOGIN_TOKEN_PREFIX = "thworld_auth_service:first_login_token:";
     private static final Logger log = LoggerFactory.getLogger(UserCachingServiceImp.class);
 
     private record CacheData(String key, String value, Duration ttl) { }
 
-    private final RedisTemplate<Object, Object> redisTemplate;
+    private final RedisTemplate<String, Object> redisTemplate;
     private final JwtUtils jwtUtils;
+    private final Messages messages;
     // private final ObjectMapper objectMapper;
 
     @Override
@@ -157,28 +161,29 @@ public class UserCachingServiceImp implements UserCachingService {
             return true;
         } catch (Exception err) {
             log.error("[removeAccessTokenWhiteList] Failed for user {}: {}", session.getId(), err.getMessage());
-            throw new AuthException("Không thể xóa cache");
+            throw AuthException.of(messages.get("com.thworld.auth_service/error.cannot_delete_cache"));
         }
     }
 
     @Override
     public Boolean clearUserSessionCache(User user) {
         try {
-            deleteCacheWithPattern(String.format("auth_service:user_sessions:%s*", user.getId()));
+            deleteCacheWithPattern(String.format("thworld_auth_service:user_sessions:%s*", user.getId()));
             return true;
         } catch (Exception err) {
-            throw new AuthException("Không thể xóa cache");
+            throw AuthException.of(messages.get("com.thworld.auth_service/error.cannot_delete_cache"));
         }
     }
 
     @Override
     public Boolean clearAllUserSessions() {
         try {
-            long deleted = deleteCacheWithPattern("auth_service:user_sessions:*");
-            log.info("[clearAllUserSessions] Successfully deleted {} user sessions!", deleted);
+            long deletedSessions = deleteCacheWithPattern("thworld_auth_service:user_sessions:*");
+            long deletedTokens = deleteCacheWithPattern(TOKEN_STATUS_PREFIX + "*");
+            log.info("[clearAllUserSessions] Successfully deleted {} user sessions and {} token statuses!", deletedSessions, deletedTokens);
             return true;
         } catch (Exception err) {
-            throw new AuthException("Không thể xóa cache");
+            throw AuthException.of(messages.get("com.thworld.auth_service/error.cannot_delete_cache"));
         }
     }
 
@@ -240,9 +245,9 @@ public class UserCachingServiceImp implements UserCachingService {
 
     private long deleteCacheWithPattern(String pattern) {
         log.info("[deleteCacheWithPattern] Starting scan for pattern: {}", pattern);
-        List<Object> keys = new ArrayList<>();
+        List<String> keys = new ArrayList<>();
 
-        try (Cursor<Object> cursor = redisTemplate.scan(
+        try (Cursor<String> cursor = redisTemplate.scan(
                 ScanOptions.scanOptions().match(pattern).count(100).build())) {
             cursor.forEachRemaining(key -> {
                 log.debug("[deleteCacheWithPattern] Found key: {}", key);
@@ -263,5 +268,60 @@ public class UserCachingServiceImp implements UserCachingService {
         long count = deleted != null ? deleted : 0L;
         log.info("[deleteCacheWithPattern] Total deleted {} keys", count);
         return count;
+    }
+
+    @Override
+    public Boolean cacheTokenStatus(String tokenId, String status, Duration ttl) {
+        if (tokenId == null || status == null) return false;
+        String key = TOKEN_STATUS_PREFIX.concat(tokenId);
+        try {
+            redisTemplate.opsForValue().set(key, status, ttl);
+            return true;
+        } catch (Exception err) {
+            log.error("[cacheTokenStatus] Failed to cache token status for ID {}: {}", tokenId, err.getMessage());
+            return false;
+        }
+    }
+
+    @Override
+    public String getTokenStatus(String tokenId) {
+        if (tokenId == null) return null;
+        String key = TOKEN_STATUS_PREFIX.concat(tokenId);
+        try {
+            Object status = redisTemplate.opsForValue().get(key);
+            return status != null ? String.valueOf(status) : null;
+        } catch (Exception err) {
+            log.error("[getTokenStatus] Failed to get token status for ID {}: {}", tokenId, err.getMessage());
+            return null;
+        }
+    }
+
+    @Override
+    public Boolean cacheFirstLoginToken(String token, String username, Duration ttl) {
+        if (token == null || username == null) return false;
+        return cache(new CacheData(FIRST_LOGIN_TOKEN_PREFIX.concat(token), username, ttl));
+    }
+
+    @Override
+    public String getFirstLoginUsername(String token) {
+        if (token == null) return null;
+        try {
+            Object val = redisTemplate.opsForValue().get(FIRST_LOGIN_TOKEN_PREFIX.concat(token));
+            return val != null ? String.valueOf(val) : null;
+        } catch (Exception err) {
+            log.error("[getFirstLoginUsername] Failed to read first login token: {}", err.getMessage());
+            return null;
+        }
+    }
+
+    @Override
+    public Boolean deleteFirstLoginToken(String token) {
+        if (token == null) return false;
+        try {
+            return Boolean.TRUE.equals(redisTemplate.delete(FIRST_LOGIN_TOKEN_PREFIX.concat(token)));
+        } catch (Exception err) {
+            log.error("[deleteFirstLoginToken] Failed to delete first login token: {}", err.getMessage());
+            return false;
+        }
     }
 }

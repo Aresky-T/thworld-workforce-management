@@ -8,13 +8,23 @@ public interface AuthService {
 
     LoginResponse handleSignin(LoginForm form);
 
+    LoginResponse handleFirstLoginChangePassword(String firstLoginToken, String username, String newPassword, String confirmPassword);
+
+    void handleChangePassword(String username, String currentPassword, String newPassword, String confirmPassword);
+
     void handleSignout(String sessionToken);
 
-    String refreshAccessToken(String sessionToken);
+    LoginResponse refreshAccessToken(String sessionToken);
 
     Boolean validateAccessToken(String token);
 
-    // Mono<String> handleForgotPassword(String email);
+    LoginResponse handleSelectRole(String sessionToken, String role);
+
+    LoginResponse checkSession(String sessionToken);
+
+    void handleForgotPassword(String email);
+
+    void handleResetPassword(String token, String newPassword, String confirmPassword);
 
     void resetAllUserSessions();
 }
