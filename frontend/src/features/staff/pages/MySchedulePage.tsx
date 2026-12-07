@@ -1,60 +1,63 @@
 import { useCallback, useMemo, useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
-import { useAuthStore } from '@/store/useAuthStore';
 import api from '@/apis';
 import { formatYMD, isDayOfWeek } from '@/utils/dateHelper';
-import { Clock, MapPin } from 'lucide-react';
+import { Clock, Hourglass, MapPin } from 'lucide-react';
 import useWeekNavigation from '@/features/manager/hooks/schedule/useWeekNavigation';
 import { useMonthNavigation } from '@/features/manager/hooks/schedule/useMonthNavigation';
 import WeekNavigator from '@/components/common/WeekNavigator';
 import MonthNavigator from '@/components/common/MonthNavigator';
 import events, { SCHEDULE_EVENTS } from '@/events';
+import { useStaffStore } from '@/store/useStaffStore';
+import SegmentedControl from '@/components/common/SegmentedControl';
+
+type ViewMode = 'week' | 'month';
 
 export const MySchedulePage = () => {
-  const { userInfo, activeBranchId } = useAuthStore();
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const username = userInfo?.username || '';
-
-  // Fetch Staff details to get the correct staffId dynamically if it is missing in userInfo
-  const { data: staffRes } = useQuery({
-    queryKey: ['staffDetails', username],
-    queryFn: () => api.common.getStaffByCode(username),
-    enabled: !!username && !userInfo?.id,
-  });
-  const staffId = userInfo?.id || staffRes?.data?.data?.id || '';
-
-  useEffect(() => {
-    const handleScheduleUpdate = () => {
-      queryClient.invalidateQueries({ queryKey: ['staffSchedule'] });
-    };
-
-    events.on(SCHEDULE_EVENTS.SCHEDULE_UPDATED, handleScheduleUpdate);
-    return () => {
-      events.off(SCHEDULE_EVENTS.SCHEDULE_UPDATED, handleScheduleUpdate);
-    };
-  }, [queryClient]);
+  const { id: staffId, branchId } = useStaffStore();
 
   const [searchParams, setSearchParams] = useSearchParams();
-  const weekStartParam = searchParams.get('weekStart');
-  const weekEndParam = searchParams.get('weekEnd');
+  const viewModeParam = searchParams.get('mode');
+  const weekParam = searchParams.get('week');
+  const monthParam = searchParams.get('month');
+
+  const initialViewMode = useMemo(() => {
+    if (viewModeParam === 'week' || viewModeParam === 'month') return viewModeParam;
+    return undefined;
+  }, [viewModeParam]);
 
   const initialWeekStart = useMemo(() => {
-    if (weekStartParam && weekEndParam) {
-      const [y, m, d] = weekStartParam.split('-').map(Number);
+    if (weekParam) {
+      const [y, m, d] = weekParam.split('-').map(Number);
       if (!isNaN(y) && !isNaN(m) && !isNaN(d)) {
         return new Date(y, m - 1, d);
       }
     }
     return undefined;
-  }, [weekStartParam, weekEndParam]);
+  }, [weekParam]);
+
+  const initialMonthStart = useMemo(() => {
+    if (monthParam) {
+      const mParts = monthParam.split('-');
+      if (mParts.length > 2) return undefined;
+      const [y, m] = mParts.map(Number);
+      if (!isNaN(y) && !isNaN(m)) {
+        return new Date(y, m - 1, 1);
+      }
+    }
+    return undefined;
+  }, [monthParam]);
 
   // View state: 'week' | 'month'
-  const [viewMode, setViewMode] = useState<'week' | 'month'>('week');
+  const [viewMode, setViewMode] = useState<ViewMode | null>(initialViewMode || 'week');
 
   // week navigator
   const weekRaw = useWeekNavigation(initialWeekStart);
-  const month = useMonthNavigation();
+  const month = useMonthNavigation(initialMonthStart);
 
   // Wrap the navigation handlers using useMemo to avoid mutating the object returned by the hook
   const week = useMemo(() => {
@@ -91,14 +94,66 @@ export const MySchedulePage = () => {
     };
   }, [weekRaw, setSearchParams]);
 
+  useEffect(() => {
+    (function () {
+      if (initialWeekStart && viewMode === 'week' && !week.startStr) {
+        week.setWeekStart(initialWeekStart);
+      }
+    })();
+  }, [initialWeekStart, viewMode, week]);
+
+  useEffect(() => {
+    (function () {
+      if (initialMonthStart && viewMode === 'month' && !month.monthStart) {
+        month.handleNavigate(initialMonthStart.getFullYear(), initialMonthStart.getMonth() - 1);
+      }
+    })();
+  }, [initialMonthStart, month, viewMode]);
+
+  useEffect(() => {
+    setSearchParams((prev) => {
+      if (!viewMode) return new URLSearchParams();
+      prev.set('mode', viewMode);
+      switch (viewMode) {
+        case 'week':
+          prev.delete('month');
+          prev.set('week', week.startStr);
+          break;
+        case 'month':
+          prev.delete('week');
+          prev.set('month', `${month.monthStart.getFullYear()}-${month.monthStart.getMonth() + 1}`);
+          break;
+      }
+      return prev;
+    });
+    // eslint-disable-next-line
+  }, [viewMode, week.weekStart, month.monthStart, setSearchParams]);
+
+  // Listen to SSE schedule events to reload staff schedule
+  useEffect(() => {
+    const handleScheduleEvent = (payload: any) => {
+      const eventWeekStart = payload?.weekStart;
+      if (!eventWeekStart || eventWeekStart === week.startStr) {
+        queryClient.invalidateQueries({ queryKey: ['staffSchedule'] });
+      }
+    };
+
+    events.on(SCHEDULE_EVENTS.NEW_SCHEDULE_PUBLISHED, handleScheduleEvent);
+    events.on(SCHEDULE_EVENTS.STAFF_SCHEDULE_UPDATED, handleScheduleEvent);
+    return () => {
+      events.off(SCHEDULE_EVENTS.NEW_SCHEDULE_PUBLISHED, handleScheduleEvent);
+      events.off(SCHEDULE_EVENTS.STAFF_SCHEDULE_UPDATED, handleScheduleEvent);
+    };
+  }, [queryClient, week.startStr]);
+
   // Sync URL search params with week state
   useEffect(() => {
     (() => {
-      if (weekStartParam && weekEndParam) {
-        const [y, m, d] = weekStartParam.split('-').map(Number);
+      if (weekParam) {
+        const [y, m, d] = weekParam.split('-').map(Number);
         if (!isNaN(y) && !isNaN(m) && !isNaN(d)) {
           const urlDate = new Date(y, m - 1, d);
-          if (formatYMD(week.weekStart) !== weekStartParam) {
+          if (formatYMD(week.weekStart) !== weekParam) {
             week.setWeekStart(urlDate);
           }
         }
@@ -109,23 +164,22 @@ export const MySchedulePage = () => {
     })();
     // We only want to sync when the URL parameters change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [weekStartParam, weekEndParam]);
+  }, [weekParam]);
 
   // Queries
   // 1. Fetch metadata (shifts and zones)
   const { data: shiftsRes } = useQuery({
-    queryKey: ['shifts', activeBranchId],
+    queryKey: ['shifts', branchId],
     queryFn: () =>
-      api.common.getAllShiftsWithFilter({ branchId: activeBranchId }, { page: 0, size: 100 }),
-    enabled: !!activeBranchId,
+      api.common.getAllShiftsWithFilter({ branchId: branchId }, { page: 0, size: 100 }),
+    enabled: !!branchId,
   });
   const shiftsCache = useMemo(() => shiftsRes?.data?.data?.content || [], [shiftsRes]);
 
   const { data: zonesRes } = useQuery({
-    queryKey: ['zones', activeBranchId],
-    queryFn: () =>
-      api.common.getAllZonesWithFilter({ branchId: activeBranchId }, { page: 0, size: 100 }),
-    enabled: !!activeBranchId,
+    queryKey: ['zones', branchId],
+    queryFn: () => api.common.getAllZonesWithFilter({ branchId: branchId }, { page: 0, size: 100 }),
+    enabled: !!branchId,
   });
   const zonesCache = useMemo(() => zonesRes?.data?.data?.content || [], [zonesRes]);
 
@@ -156,7 +210,7 @@ export const MySchedulePage = () => {
     ],
     queryFn: () =>
       api.schedule.getStaffSchedule(
-        staffId,
+        staffId || '',
         viewMode === 'week' ? week.startStr : month.startStr,
         viewMode === 'week' ? week.endStr : month.endStr
       ),
@@ -188,7 +242,15 @@ export const MySchedulePage = () => {
 
   // Rendering calendar helpers
   const renderWeekPlanner = useCallback(() => {
-    const dayNames = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ Nhật'];
+    const dayNames = [
+      t('staff.schedule.days.monday'),
+      t('staff.schedule.days.tuesday'),
+      t('staff.schedule.days.wednesday'),
+      t('staff.schedule.days.thursday'),
+      t('staff.schedule.days.friday'),
+      t('staff.schedule.days.saturday'),
+      t('staff.schedule.days.sunday'),
+    ];
 
     return (
       <div className="planner-container" id="weekPlannerContainer">
@@ -215,7 +277,7 @@ export const MySchedulePage = () => {
               </div>
 
               {dayAssignments.length === 0 ? (
-                <div className="planner-no-shift">Không có ca</div>
+                <div className="planner-no-shift">{t('staff.schedule.noShift')}</div>
               ) : (
                 dayAssignments.map((assign: any) => {
                   const shift = getShiftDetails(assign.shiftId);
@@ -260,6 +322,7 @@ export const MySchedulePage = () => {
         })}
       </div>
     );
+    // eslint-disable-next-line
   }, [todayStr, week, assignments, getShiftDetails, getZoneDetails]);
 
   const renderMonthPlanner = useCallback(() => {
@@ -291,13 +354,13 @@ export const MySchedulePage = () => {
       <div className="month-planner-container" id="monthPlannerContainer">
         <div className="month-planner-scrollable">
           <div className="month-planner-header">
-            <div className="month-header-cell">Thứ Hai</div>
-            <div className="month-header-cell">Thứ Ba</div>
-            <div className="month-header-cell">Thứ Tư</div>
-            <div className="month-header-cell">Thứ Năm</div>
-            <div className="month-header-cell">Thứ Sáu</div>
-            <div className="month-header-cell">Thứ Bảy</div>
-            <div className="month-header-cell">Chủ Nhật</div>
+            <div className="month-header-cell">{t('staff.schedule.days.monday')}</div>
+            <div className="month-header-cell">{t('staff.schedule.days.tuesday')}</div>
+            <div className="month-header-cell">{t('staff.schedule.days.wednesday')}</div>
+            <div className="month-header-cell">{t('staff.schedule.days.thursday')}</div>
+            <div className="month-header-cell">{t('staff.schedule.days.friday')}</div>
+            <div className="month-header-cell">{t('staff.schedule.days.saturday')}</div>
+            <div className="month-header-cell">{t('staff.schedule.days.sunday')}</div>
           </div>
           <div className="month-planner-grid" id="monthPlannerGrid">
             {cells.map((cell, index) => (
@@ -308,7 +371,7 @@ export const MySchedulePage = () => {
                 <span className="month-day-number">{cell.date.getDate()}</span>
                 <div className="month-shift-list">
                   {cell.assignments.length === 0 ? (
-                    <span className="month-no-shift">Không có lịch</span>
+                    <span className="month-no-shift">{t('staff.schedule.noSchedule')}</span>
                   ) : (
                     cell.assignments.map((assign: any) => {
                       const shift = getShiftDetails(assign.shiftId);
@@ -349,6 +412,7 @@ export const MySchedulePage = () => {
         </div>
       </div>
     );
+    // eslint-disable-next-line
   }, [
     assignments,
     getShiftDetails,
@@ -373,30 +437,17 @@ export const MySchedulePage = () => {
                 fontSize: '0.9rem',
               }}
             >
-              Chế độ xem:
+              {t('staff.schedule.title')}
             </span>
-            <div className="segmented-control">
-              <label className="segment-item">
-                <input
-                  type="radio"
-                  name="scheduleViewMode"
-                  value="week"
-                  checked={viewMode === 'week'}
-                  onChange={() => handleModeChange('week')}
-                />
-                <span className="segment-label">Tuần</span>
-              </label>
-              <label className="segment-item">
-                <input
-                  type="radio"
-                  name="scheduleViewMode"
-                  value="month"
-                  checked={viewMode === 'month'}
-                  onChange={() => handleModeChange('month')}
-                />
-                <span className="segment-label">Tháng</span>
-              </label>
-            </div>
+            <SegmentedControl
+              name="scheduleViewMode"
+              value={viewMode ?? 'week'}
+              options={[
+                { value: 'week', label: t('staff.schedule.week') },
+                { value: 'month', label: t('staff.schedule.month') },
+              ]}
+              onChange={(value) => handleModeChange(value as 'week' | 'month')}
+            />
           </div>
         </div>
 
@@ -410,8 +461,12 @@ export const MySchedulePage = () => {
 
         {/* Total Hours */}
         <div className="action-bar-right">
-          <span className="badge bg-secondary p-2" style={{ fontSize: '0.85rem' }}>
-            Tổng: {calculateTotalHours()} giờ trực
+          <span
+            className="badge badge-secondary p-2 text-center d-inline-block align-middle"
+            style={{ fontSize: '0.85rem' }}
+          >
+            <Hourglass size={16} />
+            {t('staff.schedule.totalHours', { hours: calculateTotalHours() })}
           </span>
         </div>
       </div>
@@ -420,9 +475,9 @@ export const MySchedulePage = () => {
       {isLoading ? (
         <div className="glass-panel text-center p-5">
           <div className="spinner-border text-primary" role="status">
-            <span className="visually-hidden">Đang tải lịch...</span>
+            <span className="visually-hidden">{t('staff.schedule.loading')}</span>
           </div>
-          <p className="mt-3 text-muted">Đang truy vấn dữ liệu ca trực từ máy chủ...</p>
+          <p className="mt-3 text-muted">{t('staff.schedule.fetching')}</p>
         </div>
       ) : viewMode === 'week' ? (
         renderWeekPlanner()

@@ -1,7 +1,9 @@
-import { useQuery } from '@tanstack/react-query';
-import { useAuthStore } from '@/store/useAuthStore';
+import { useEffect, useMemo } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import api from '@/apis';
 import { getActualCurrentWeekRange, formatYMD, formatDateVi } from '@/utils/dateHelper';
+import events, { SCHEDULE_EVENTS } from '@/events';
 import {
   Clock,
   CalendarCheck,
@@ -11,18 +13,12 @@ import {
   Sparkles,
   Bell,
 } from 'lucide-react';
+import { useStaffStore } from '@/store/useStaffStore';
 
 export const DashboardPage = () => {
-  const { userInfo, activeBranchId } = useAuthStore();
-  const username = userInfo?.username || '';
-
-  // Fetch Staff details to get the correct staffId dynamically if it is missing in userInfo
-  const { data: staffRes } = useQuery({
-    queryKey: ['staffDetails', username],
-    queryFn: () => api.common.getStaffByCode(username),
-    enabled: !!username && !userInfo?.id,
-  });
-  const staffId: string = userInfo?.id || staffRes?.data?.data?.id || '';
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const { id: staffId, branchId } = useStaffStore();
 
   // Date ranges
   const { startStr: actualWeekStart, endStr: actualWeekEnd } = getActualCurrentWeekRange();
@@ -38,45 +34,79 @@ export const DashboardPage = () => {
   const nextWeekStart = formatYMD(nextMonday);
   const nextWeekEnd = formatYMD(nextSunday);
 
+  // Listen to SSE schedule events to reload dashboard data
+  useEffect(() => {
+    const handleScheduleEvent = (payload: any) => {
+      const eventWeekStart = payload?.weekStart;
+      const eventWeekEnd = payload?.weekEnd;
+
+      // Dashboard shows both current week & next week
+      const isCurrentWeek = eventWeekStart === actualWeekStart && eventWeekEnd === actualWeekEnd;
+      const isNextWeek = eventWeekStart === nextWeekStart && eventWeekEnd === nextWeekEnd;
+
+      if (isCurrentWeek || isNextWeek || !eventWeekStart) {
+        queryClient.invalidateQueries({ queryKey: ['staffSchedule'] });
+      }
+    };
+
+    events.on(SCHEDULE_EVENTS.NEW_SCHEDULE_PUBLISHED, handleScheduleEvent);
+    events.on(SCHEDULE_EVENTS.STAFF_SCHEDULE_UPDATED, handleScheduleEvent);
+
+    return () => {
+      events.off(SCHEDULE_EVENTS.NEW_SCHEDULE_PUBLISHED, handleScheduleEvent);
+      events.off(SCHEDULE_EVENTS.STAFF_SCHEDULE_UPDATED, handleScheduleEvent);
+    };
+  }, [queryClient, actualWeekStart, actualWeekEnd, nextWeekStart, nextWeekEnd]);
+
   // Queries
-  // 1. Fetch shifts for color coding and duration mapping
+  // 1. Fetch shifts, zones for color coding and duration mapping
   const { data: shiftsRes } = useQuery({
-    queryKey: ['shifts', activeBranchId],
+    queryKey: ['shifts', branchId],
     queryFn: () =>
-      api.common.getAllShiftsWithFilter({ branchId: activeBranchId }, { page: 0, size: 1000 }),
-    enabled: !!activeBranchId,
+      api.common.getAllShiftsWithFilter({ branchId: branchId }, { page: 0, size: 1000 }),
+    enabled: !!branchId,
   });
-  const shiftsCache = shiftsRes?.data?.data?.content || [];
+  const shiftsCache = useMemo(() => shiftsRes?.data?.data?.content || [], [shiftsRes]);
+
+  const { data: zonesRes } = useQuery({
+    queryKey: ['zones', branchId],
+    queryFn: () =>
+      api.common.getAllZonesWithFilter({ branchId: branchId }, { page: 0, size: 1000 }),
+    enabled: !!branchId,
+  });
+  const zonesCache = useMemo(() => zonesRes?.data?.data?.content || [], [zonesRes])
 
   // Helper: map shift details
-  const getShiftDetails = (shiftId: any) => {
-    return shiftsCache.find((s: any) => s.id === shiftId || s.code === shiftId);
+  const getShiftDetails = (shiftId: string) => {
+    return shiftsCache.find((shift) => shift.id === shiftId);
+  };
+
+  const getZoneDetails = (zoneId: string) => {
+    return zonesCache.find((zone) => zone.id === zoneId);
   };
 
   // 2. Fetch actual week schedule (current week)
   const { data: actualWeekScheduleRes } = useQuery({
     queryKey: ['staffSchedule', staffId, actualWeekStart, actualWeekEnd],
-    queryFn: () => api.schedule.getStaffSchedule(staffId, actualWeekStart, actualWeekEnd),
+    queryFn: () => api.schedule.getStaffSchedule(staffId || '', actualWeekStart, actualWeekEnd),
     enabled: !!staffId,
   });
-  const actualWeekAssignments =
-    actualWeekScheduleRes?.data?.data?.assignments || [];
+  const actualWeekAssignments = actualWeekScheduleRes?.data?.data?.assignments || [];
 
   // 3. Fetch next week schedule
   const { data: nextWeekScheduleRes } = useQuery({
     queryKey: ['staffSchedule', staffId, nextWeekStart, nextWeekEnd],
-    queryFn: () => api.schedule.getStaffSchedule(staffId, nextWeekStart, nextWeekEnd),
+    queryFn: () => api.schedule.getStaffSchedule(staffId || '', nextWeekStart, nextWeekEnd),
     enabled: !!staffId,
   });
-  const nextWeekAssignments =
-    nextWeekScheduleRes?.data?.data?.assignments || [];
+  const nextWeekAssignments = nextWeekScheduleRes?.data?.data?.assignments || [];
 
   // 4. Fetch leave requests (current week)
   const { data: leavesRes } = useQuery({
     queryKey: ['staffLeaves', staffId, actualWeekStart, actualWeekEnd],
     queryFn: () =>
       api.schedule.getLeaveRequestsForStaff(
-        staffId,
+        staffId || '',
         { leaveStart: actualWeekStart, leaveEnd: actualWeekEnd },
         { page: 0, size: 100 }
       ),
@@ -89,7 +119,7 @@ export const DashboardPage = () => {
     queryKey: ['staffDesired', staffId, actualWeekStart, actualWeekEnd],
     queryFn: () =>
       api.schedule.getDesiredShiftsForStaff(
-        staffId,
+        staffId || '',
         { workDateFrom: actualWeekStart, workDateTo: actualWeekEnd },
         { page: 0, size: 100 }
       ),
@@ -141,6 +171,13 @@ export const DashboardPage = () => {
   const desiredApprovedPct = desiredTotal > 0 ? (desiredApproved / desiredTotal) * 100 : 0;
   const desiredPendingPct = desiredTotal > 0 ? (desiredPending / desiredTotal) * 100 : 0;
 
+  const renderShiftTimeRange = (shift?: any): string => {
+    if (!shift) return 'N/A';
+    const shiftStart = shift?.startTime ? shift.startTime.slice(0, 5) : 'N/A';
+    const shiftEnd = shift?.endTime ? shift.endTime.slice(0, 5) : 'N/A';
+    return `${shiftStart} - ${shiftEnd}`;
+  };
+
   return (
     <div id="dashboardTab" className="tab-pane active">
       <div className="dashboard-grid">
@@ -150,8 +187,10 @@ export const DashboardPage = () => {
             <Clock size={24} />
           </div>
           <div className="stat-details">
-            <span className="stat-value">{actualTotalHours} giờ</span>
-            <span className="stat-label">Số giờ làm việc (Tuần này)</span>
+            <span className="stat-value">
+              {t('staff.dashboard.hoursValue', { hours: actualTotalHours })}
+            </span>
+            <span className="stat-label">{t('staff.dashboard.hoursWorked')}</span>
           </div>
         </div>
 
@@ -162,7 +201,7 @@ export const DashboardPage = () => {
           </div>
           <div className="stat-details">
             <span className="stat-value">{actualShiftsCount}</span>
-            <span className="stat-label">Số ca làm việc (Tuần này)</span>
+            <span className="stat-label">{t('staff.dashboard.shiftsCount')}</span>
           </div>
         </div>
 
@@ -175,10 +214,10 @@ export const DashboardPage = () => {
             <span className="stat-value">
               {leaveApproved + leavePending}{' '}
               <small style={{ fontSize: '0.85rem', fontWeight: 'normal' }}>
-                ({leavePending} chờ duyệt)
+                {t('staff.dashboard.leavePending', { count: leavePending })}
               </small>
             </span>
-            <span className="stat-label">Yêu cầu nghỉ phép (Tuần này)</span>
+            <span className="stat-label">{t('staff.dashboard.leaveRequests')}</span>
           </div>
         </div>
 
@@ -191,10 +230,10 @@ export const DashboardPage = () => {
             <span className="stat-value">
               {desiredApproved + desiredPending}{' '}
               <small style={{ fontSize: '0.85rem', fontWeight: 'normal' }}>
-                ({desiredPending} chờ duyệt)
+                {t('staff.dashboard.leavePending', { count: desiredPending })}
               </small>
             </span>
-            <span className="stat-label">Ca đăng ký mong muốn</span>
+            <span className="stat-label">{t('staff.dashboard.desiredShifts')}</span>
           </div>
         </div>
       </div>
@@ -208,7 +247,7 @@ export const DashboardPage = () => {
               style={{ fontSize: '1.1rem', fontWeight: 700 }}
             >
               <Sparkles size={18} style={{ color: 'var(--primary)' }} />
-              <span>Ca làm việc tuần tới</span>
+              <span>{t('staff.dashboard.nextWeekShifts')}</span>
               <span
                 id="nextWeekShiftsDates"
                 style={{
@@ -225,21 +264,22 @@ export const DashboardPage = () => {
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th>Ngày</th>
-                    <th>Ca làm việc</th>
-                    <th>Thời gian</th>
-                    <th>Khu vực / Ghi chú</th>
+                    <th>{t('staff.dashboard.table.date')}</th>
+                    <th>{t('staff.dashboard.table.shift')}</th>
+                    <th>{t('staff.dashboard.table.time')}</th>
+                    <th>{t('staff.dashboard.table.zone')}</th>
+                    <th>{t('staff.dashboard.table.notes')}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {nextWeekAssignments.length === 0 ? (
                     <tr>
                       <td
-                        colSpan={4}
+                        colSpan={5}
                         className="empty-state"
                         style={{ textAlign: 'center', padding: '1.5rem' }}
                       >
-                        Không có ca làm việc nào được phân công tuần tới.
+                        {t('staff.dashboard.noShiftsNextWeek')}
                       </td>
                     </tr>
                   ) : (
@@ -250,9 +290,7 @@ export const DashboardPage = () => {
                       )
                       .map((assign: any, index: number) => {
                         const shift = getShiftDetails(assign.shiftId);
-                        const timeRange = (shift && shift.startTime && shift.endTime)
-                          ? `${shift.startTime.slice(0, 5)} - ${shift.endTime.slice(0, 5)}`
-                          : `${assign.actualStart?.slice(0, 5) || 'N/A'} - ${assign.actualEnd?.slice(0, 5) || 'N/A'}`;
+                        const zone = getZoneDetails(assign.zoneId);
 
                         return (
                           <tr key={assign.id || index}>
@@ -260,21 +298,17 @@ export const DashboardPage = () => {
                               <strong>{formatDateVi(assign.workDate)}</strong>
                             </td>
                             <td>
-                              <span
-                                className="badge"
-                                style={{
-                                  background: shift?.colorCode || 'var(--primary)',
-                                  fontSize: '0.8rem',
-                                  padding: '4px 8px',
-                                  borderRadius: '6px',
-                                }}
-                              >
-                                {shift?.name || assign.shiftCode || 'Chưa rõ'}
+                              <span className="badge badge-primary">
+                                {shift?.name || 'Chưa rõ'}
                               </span>
                             </td>
-                            <td>{timeRange}</td>
                             <td>
-                              <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+                              <span className="badge badge-outline">
+                                {renderShiftTimeRange(shift)}
+                              </span>
+                            </td>
+                            <td>
+                              <span className="badge badge-outline">
                                 <MapPin
                                   size={12}
                                   style={{
@@ -283,7 +317,12 @@ export const DashboardPage = () => {
                                     verticalAlign: 'middle',
                                   }}
                                 />
-                                {assign.notes || 'Chung'}
+                                {zone?.name || t('staff.dashboard.general')}
+                              </span>
+                            </td>
+                            <td>
+                              <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+                                {assign.notes || '-'}
                               </span>
                             </td>
                           </tr>
@@ -304,7 +343,7 @@ export const DashboardPage = () => {
               style={{ fontSize: '1.1rem', fontWeight: 700 }}
             >
               <Bell size={18} style={{ color: '#FBBF24' }} />
-              <span>Tóm tắt trạng thái yêu cầu</span>
+              <span>{t('staff.dashboard.requestsSummary')}</span>
             </h3>
             <div className="d-flex flex-column gap-3" id="requestsSummaryBody">
               {/* Leave Requests Progress */}
@@ -317,10 +356,10 @@ export const DashboardPage = () => {
               >
                 <div className="d-flex justify-content-between mb-2">
                   <span className="fw-bold" style={{ fontSize: '0.9rem' }}>
-                    Yêu cầu nghỉ phép
+                    {t('staff.dashboard.leaveRequestLabel')}
                   </span>
                   <span className="badge bg-secondary" style={{ fontSize: '0.75rem' }}>
-                    {leaveTotal} tổng số
+                    {t('staff.dashboard.leaveTotal', { count: leaveTotal })}
                   </span>
                 </div>
                 <div
@@ -347,8 +386,8 @@ export const DashboardPage = () => {
                   className="d-flex justify-content-between mt-2"
                   style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}
                 >
-                  <span>{leaveApproved} Đã duyệt</span>
-                  <span>{leavePending} Chờ duyệt</span>
+                  <span>{t('staff.dashboard.leaveApproved', { count: leaveApproved })}</span>
+                  <span>{t('staff.dashboard.leavePendingSummary', { count: leavePending })}</span>
                 </div>
               </div>
 
@@ -362,10 +401,10 @@ export const DashboardPage = () => {
               >
                 <div className="d-flex justify-content-between mb-2">
                   <span className="fw-bold" style={{ fontSize: '0.9rem' }}>
-                    Ca đăng ký mong muốn
+                    {t('staff.dashboard.desiredShifts')}
                   </span>
                   <span className="badge bg-secondary" style={{ fontSize: '0.75rem' }}>
-                    {desiredTotal} tổng số
+                    {t('staff.dashboard.desiredTotal', { count: desiredTotal })}
                   </span>
                 </div>
                 <div
@@ -392,8 +431,8 @@ export const DashboardPage = () => {
                   className="d-flex justify-content-between mt-2"
                   style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}
                 >
-                  <span>{desiredApproved} Đã duyệt</span>
-                  <span>{desiredPending} Chờ duyệt</span>
+                  <span>{t('staff.dashboard.desiredApproved', { count: desiredApproved })}</span>
+                  <span>{t('staff.dashboard.desiredPending', { count: desiredPending })}</span>
                 </div>
               </div>
             </div>
