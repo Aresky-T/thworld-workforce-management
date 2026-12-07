@@ -1,0 +1,301 @@
+version: "3.8"
+
+x-service-registry-env: &service-registry-env
+  SERVICE_REGISTRY_HOST: thw-discovery-server
+  SERVICE_REGISTRY_PORT: 8761
+
+x-database-env: &database-env
+  DB_HOST: thw-main-db
+  DB_PORT: 5432
+  DB_USER: postgres
+  DB_PASS: 11052000
+
+x-redis-env: &redis-env
+  REDIS_SERVER_HOST: thw-redis-server
+  REDIS_SERVER_PORT: 6379
+  REDIS_SERVER_USER: superadmin
+  REDIS_SERVER_PASS: Thworld123!@#sa
+
+x-grpc-auth-service-env: &grpc-auth-service-env
+  GRPC_AUTH_SERVICE_HOST: thw-auth-service
+  GRPC_AUTH_SERVICE_PORT: 50083
+
+x-grpc-common-service-env: &grpc-common-service-env
+  GRPC_COMMON_SERVICE_HOST: thw-common-service
+  GRPC_COMMON_SERVICE_PORT: 50082
+
+x-jwt-env: &jwt-env
+  JWT_SECRET: ${JWT_SECRET:-Hn931U2xq+Kal2zVhGqNYLumWR1OHM93LQdA2wvNqCDzTselESUzK/kJWNVsQqq0ihDHDXjS2oFgF9zyADtetw==}
+  JWT_EXPIRATION: ${JWT_EXPIRATION:-900000}
+
+services:
+  # Database Service
+  database:
+    image: postgres:17
+    container_name: thw-main-db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: 11052000
+      POSTGRES_DB: postgres
+    ports:
+      - "127.0.0.1:5432:5432"
+    networks:
+      - thworld-net
+    volumes:
+      - thworld-db-data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  # PgAdmin Service
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: thw-pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: tn6354103@gmail.com
+      PGADMIN_DEFAULT_PASSWORD: 11052000
+    ports:
+      - "127.0.0.1:5050:80"
+    volumes:
+      - thworld-pgadmin-data:/var/lib/pgadmin
+    networks:
+      - thworld-net
+    restart: unless-stopped
+
+  # Redis Server Service
+  redis-server:
+    image: redis:8.2.1
+    container_name: thw-redis-server
+    ports:
+      - "127.0.0.1:6379:6379"
+    environment:
+      - TZ=Asia/Ho_Chi_Minh
+      - REDIS_PASSWORD=Thworld123!@#sa
+      - REDIS_READONLY_PASSWORD=Thworld123!@#readonly
+    volumes:
+      - thworld-redis-server-data:/data
+      - thworld-redis-server-logs:/var/log/redis
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        # Set timezone
+        ln -snf /usr/share/zoneinfo/$$TZ /etc/localtime && echo $$TZ > /etc/timezone
+
+        # Create redis.conf in /tmp
+        cat <<EOF > /tmp/redis.conf
+        bind 0.0.0.0
+        port 6379
+        protected-mode yes
+        requirepass $$REDIS_PASSWORD
+        dir /data
+        dbfilename dump.rdb
+        appendonly no
+        loglevel notice
+        logfile /var/log/redis/redis.log
+
+        # Timeout & Memory configs
+        timeout 300
+        tcp-keepalive 60
+        maxclients 1000
+        maxmemory 512mb
+        maxmemory-policy volatile-lru
+
+        # ACL rules
+        user default off
+        user superadmin on >$$REDIS_PASSWORD ~* &* +@all
+        user readonly on >$$REDIS_READONLY_PASSWORD ~* &* +@read -@write -@admin
+
+        # Other config
+        always-show-logo yes
+        EOF
+
+        # Copy and set permissions
+        cp /tmp/redis.conf /data/redis.conf
+        chmod 664 /data/redis.conf
+
+        # Start Redis server with the config file
+        exec redis-server /data/redis.conf
+
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "$$REDIS_PASSWORD", "ping"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+    networks:
+      - thworld-net
+
+  # Redis Insight Service
+  redis-insight:
+    image: redis/redisinsight:latest
+    container_name: redis-insight
+    ports:
+      - "127.0.0.1:5540:5540"
+    networks:
+      - thworld-net
+    restart: unless-stopped
+
+  # Service Registry (Discovery Server)
+  service-registry:
+    image: thworld-discovery-server-image:v1.0.0
+    container_name: thw-discovery-server
+    build:
+      context: ./backend/discovery-server
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:8761:8761"
+    networks:
+      - thworld-net
+    restart: unless-stopped
+
+  # API Gateway Service
+  api-gateway:
+    image: thworld-gateway-service-image:v1.0.0
+    container_name: thw-gateway
+    build:
+      context: ./backend/gateway-service
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      <<:
+        - *service-registry-env
+        - *redis-env
+        - *jwt-env
+      RATE_LIMIT_TRUSTED_PROXY_COUNT: 0
+    networks:
+      - thworld-net
+    depends_on:
+      - service-registry
+      - redis-server
+    restart: unless-stopped
+
+  # Auth Service
+  auth-service:
+    image: thworld-auth-service-image:v1.0.0
+    container_name: thw-auth-service
+    build:
+      context: ./backend/auth-service
+      dockerfile: Dockerfile
+    environment:
+      <<:
+        - *service-registry-env
+        - *database-env
+        - *redis-env
+        - *grpc-common-service-env
+        - *jwt-env
+      SERVER_PORT: 8083
+      GRPC_SERVER_PORT: 50083
+      DB_NAME: thworld-auth-db
+      FE_REDIRECT_URL: http://localhost:3000
+      MAX_PAGE_SIZE: 100
+      TRUST_FORWARDED_HEADERS: "true"
+    ports:
+      - "127.0.0.1:8083:8083"
+    networks:
+      - thworld-net
+    depends_on:
+      - database
+      - redis-server
+      - service-registry
+    restart: unless-stopped
+
+  # Common Service
+  common-service:
+    image: thworld-common-service-image:v1.0.0
+    container_name: thw-common-service
+    build:
+      context: ./backend/common-service
+      dockerfile: Dockerfile
+    environment:
+      <<:
+        - *service-registry-env
+        - *database-env
+        - *grpc-auth-service-env
+        - *redis-env
+        - *jwt-env
+      SERVER_PORT: 8082
+      DB_NAME: thworld-common-db
+      MAX_PAGE_SIZE: 100
+    ports:
+      - "127.0.0.1:8082:8082"
+    networks:
+      - thworld-net
+    depends_on:
+      - database
+      - redis-server
+      - service-registry
+      - auth-service
+    restart: unless-stopped
+
+  # Scheduling Service
+  scheduling-service:
+    image: thworld-scheduling-service-image:v1.0.0
+    container_name: thw-scheduling-service
+    build:
+      context: ./backend/scheduling-service
+      dockerfile: Dockerfile
+    environment:
+      <<:
+        - *service-registry-env
+        - *database-env
+        - *redis-env
+        - *grpc-auth-service-env
+        - *grpc-common-service-env
+        - *jwt-env
+      SERVER_PORT: 8081
+      DB_NAME: thworld-scheduling-db
+      GRPC_COMMON_SERVICE_DEADLINE_MS: 3000
+      MAX_PAGE_SIZE: 100
+      TIMEFOLD_PARALLEL_SOLVER_COUNT: 2
+      TIMEFOLD_SPENT_LIMIT: 60s
+      TIMEFOLD_BEST_SCORE_LIMIT: 0hard/0medium/*soft
+      SCHEDULING_MAX_PENDING_JOBS: 4
+      SCHEDULING_DAILY_QUOTA_PER_USER: 5
+    ports:
+      - "127.0.0.1:8081:8081"
+    networks:
+      - thworld-net
+    depends_on:
+      - database
+      - redis-server
+      - service-registry
+      - auth-service
+      - common-service
+    restart: unless-stopped
+
+  # Frontend Service
+  frontend:
+    image: thworld-client-image:v1.0.0
+    container_name: thw-frontend
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:80"
+    environment:
+      - WS_URL=ws://localhost:8080/ws
+      - API_GATEWAY_URL=http://localhost:8080
+    networks:
+      - thworld-net
+    depends_on:
+      - api-gateway
+    restart: unless-stopped
+
+networks:
+  thworld-net:
+    name: thworld-net
+    driver: bridge
+
+volumes:
+  thworld-db-data:
+    name: backend_thworld-db-data
+    external: true
+  thworld-pgadmin-data:
+    name: thworld-pgadmin-data
+    driver: local
+  thworld-redis-server-data:
+    name: thworld-redis-server-data
+    driver: local
+  thworld-redis-server-logs:
+    name: thworld-redis-server-logs
+    driver: local
