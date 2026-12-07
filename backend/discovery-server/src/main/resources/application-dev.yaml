@@ -31,8 +31,13 @@ management:
   endpoints:
     web:
       exposure:
-        include: "*"
-        exclude: shutdown
+        include: health,info,metrics,prometheus
+        exclude:
+          - env
+          - beans
+          - mappings
+          - logfile
+          - shutdown
   endpoint:
     health:
       show-details: always
