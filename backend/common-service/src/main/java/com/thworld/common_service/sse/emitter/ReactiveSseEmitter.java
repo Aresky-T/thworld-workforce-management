@@ -23,13 +23,23 @@ public class ReactiveSseEmitter implements ReactiveSseEmitterOperations {
     private final String sessionId;
     @Getter
     private final LocalDateTime createdAt;
-
+    @Getter
+    private final String groupCode;
 
     public ReactiveSseEmitter(String sessionId) {
         this.sessionId = sessionId;
         this.createdAt = LocalDateTime.now();
         this.sink = Sinks.many().multicast().directBestEffort();
+        this.groupCode = null;
         log.debug("[SSE Emitter] Created emitter for session [{}]", sessionId);
+    }
+
+    public ReactiveSseEmitter(String sessionId, String groupCode) {
+        this.sessionId = sessionId;
+        this.createdAt = LocalDateTime.now();
+        this.sink = Sinks.many().multicast().directBestEffort();
+        this.groupCode = groupCode;
+        log.debug("[SSE Emitter] Created emitter for session [{}] and group [{}]", sessionId, groupCode);
     }
 
     @Override

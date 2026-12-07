@@ -11,6 +11,7 @@ import java.util.List;
 
 public interface ReactiveSseEmitterRegistry {
     Flux<ServerSentEvent<CustomSseEvent>> subscribe(String userId, String sessionId);
+    Flux<ServerSentEvent<CustomSseEvent>> subscribe(String userId, String sessionId, String groupCode);
     Mono<Void> unsubscribe(String userId, String sessionId);
 
     Mono<List<ReactiveSseEmitter>> getEmitters(String userId);
