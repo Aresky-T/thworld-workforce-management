@@ -16,22 +16,43 @@ import java.util.List;
 public class ViewFunctionDetails {
     private String id;
     private String code;
-    private String name;
-    private String detailUrl;
+    private String nameVi;
+    private String nameEn;
+    private String titleVi;
+    private String titleEn;
+    private String routePath;
+    private String accessLevel;
     private String status;
     private String description;
+    private String parentId;
+    private String portalId;
+    private String portalCode;
+    private String icon;
+    private Integer sortOrder;
+    private String funcType;
     private List<GroupInfo> groups;
 
     public static ViewFunctionDetails toDTO(ViewFunction viewFunction) {
+        if (viewFunction == null) return null;
         return ViewFunctionDetails.builder()
-                .id(viewFunction.getId().toString())
+                .id(viewFunction.getId() != null ? viewFunction.getId().toString() : null)
                 .code(viewFunction.getCode())
-                .name(viewFunction.getName())
-                .detailUrl(viewFunction.getDetailUrl())
-                .status(viewFunction.getStatus().getId())
+                .nameVi(viewFunction.getNameVi())
+                .nameEn(viewFunction.getNameEn())
+                .titleVi(viewFunction.getTitleVi())
+                .titleEn(viewFunction.getTitleEn())
+                .routePath(viewFunction.getRoutePath())
+                .accessLevel(viewFunction.getAccessLevel() != null ? viewFunction.getAccessLevel().getId() : null)
+                .status(viewFunction.getStatus() != null ? viewFunction.getStatus().getId() : null)
                 .description(viewFunction.getDescription())
-                .groups(viewFunction.getRoleWfFuncPermissions() != null
-                    ? viewFunction.getRoleWfFuncPermissions().stream().map(GroupInfo::fromEntity).toList()
+                .parentId(viewFunction.getParent() != null && viewFunction.getParent().getId() != null ? viewFunction.getParent().getId().toString() : null)
+                .portalId(viewFunction.getPortal() != null && viewFunction.getPortal().getId() != null ? viewFunction.getPortal().getId().toString() : null)
+                .portalCode(viewFunction.getPortal() != null ? viewFunction.getPortal().getCode() : null)
+                .icon(viewFunction.getIcon())
+                .sortOrder(viewFunction.getSortOrder())
+                .funcType(viewFunction.getFuncType() != null ? viewFunction.getFuncType().getId() : null)
+                .groups(viewFunction.getRoleViewFuncPermissions() != null
+                    ? viewFunction.getRoleViewFuncPermissions().stream().map(GroupInfo::fromEntity).toList()
                     : List.of())
                 .build();
     }
@@ -61,3 +82,4 @@ public class ViewFunctionDetails {
         }
     }
 }
+
