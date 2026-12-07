@@ -3,11 +3,8 @@ package com.thworld.common_service.dto.staff;
 import com.thworld.common_service.entity.Staff;
 import com.thworld.common_service.enumerate.ActiveStatus;
 import com.thworld.common_service.enumerate.Gender;
-import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.*;
 //import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Pattern;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
@@ -26,10 +23,12 @@ public class StaffCreateForm {
 
     @NotNull(message = "Required full name")
     @NotBlank(message = "Full name cannot be blank!")
+    @Size(max = 150, message = "Full name must not exceed 150 characters")
     private String fullName;
 
     @NotNull(message = "Required full name normalized")
     @NotBlank(message = "Full name normalized cannot be blank!")
+    @Size(max = 150, message = "Full name normalized must not exceed 150 characters")
     @Pattern(
             regexp = "^[A-Z]+( [A-Z]+)*$",
             message = "Full name must be uppercase, no accents, no special characters, single spaces only"

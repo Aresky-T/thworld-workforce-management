@@ -5,6 +5,8 @@ import com.thworld.common_service.enumerate.ActiveStatus;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
@@ -18,6 +20,17 @@ import java.util.UUID;
 
 @Repository
 public interface StaffRepository extends JpaRepository<Staff, UUID>, JpaSpecificationExecutor<Staff> {
+
+    @Override
+    @EntityGraph(attributePaths = {"branch", "position"})
+    Page<Staff> findAll(Specification<Staff> spec, Pageable pageable);
+
+    @Override
+    @EntityGraph(attributePaths = {"branch", "position"})
+    Optional<Staff> findById(UUID id);
+
+    @EntityGraph(attributePaths = {"branch"})
+    Optional<Staff> findByIdOrAccountId(UUID id, UUID accountId);
 
     Optional<Staff> findByCode(String code);
 
@@ -35,7 +48,10 @@ public interface StaffRepository extends JpaRepository<Staff, UUID>, JpaSpecific
 
     boolean existsByAccountId(UUID accountId);
 
+    @EntityGraph(attributePaths = {"branch"})
     List<Staff> findByBranchId(UUID branchId);
+
+    List<Staff> findAllByBranchIdAndStatusIsAndAccountIdIsNotNull(UUID branchId, ActiveStatus status);
 
     List<Staff> findByStatus(ActiveStatus status);
 
@@ -57,4 +73,6 @@ public interface StaffRepository extends JpaRepository<Staff, UUID>, JpaSpecific
     List<Staff> findAllByIdInAndStatus(Collection<UUID> ids, ActiveStatus status);
 
     List<Staff> findAllByCodeInAndStatus(Collection<String> codes, ActiveStatus status);
+
+    List<Staff> findAllByAccountIdIn(Collection<UUID> accountIds);
 }

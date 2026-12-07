@@ -12,6 +12,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.UUID;
 
 @Slf4j
@@ -29,6 +30,15 @@ public class StaffController {
     public ResponseEntity<ApiResponse<Page<StaffResponse>>> getAll(Pageable pageable, StaffFilter filter) {
         log.info("GET /api/v1/staffs");
         return ResponseEntity.ok(ApiResponse.data(staffService.getAll(pageable, filter)));
+    }
+
+    /**
+     * GET /api/v1/staffs - Get all staffs with pagination
+     */
+    @GetMapping("/branch/{branchId}/details")
+    public ResponseEntity<ApiResponse<List<StaffDetails>>> getAllByBranchIdWithDetails(@PathVariable UUID branchId) {
+        log.info("GET /api/v1/staffs/branch/{branchId}/details");
+        return ResponseEntity.ok(ApiResponse.data(staffService.getAllByBranchIdWithDetails(branchId)));
     }
 
     /**
@@ -50,6 +60,15 @@ public class StaffController {
     }
 
     /**
+     * GET /api/v1/staffs/account/{accountId} - Get staff by accountId
+     */
+    @GetMapping("/account/{accountId}")
+    public ResponseEntity<ApiResponse<StaffDetails>> getByAccountId(@PathVariable String accountId) {
+        log.info("GET /api/v1/staff/account/{}", accountId);
+        return ResponseEntity.ok(ApiResponse.data(staffService.getByAccountId(UUID.fromString(accountId))));
+    }
+
+    /**
      * POST /api/v1/staffs - Create new staff
      */
     @PostMapping
@@ -59,9 +78,11 @@ public class StaffController {
     }
 
     @PostMapping("/{staffId}/account")
-    public ResponseEntity<ApiResponse<StaffAccountResponse>> createStaffAccount(@PathVariable UUID staffId) {
-        log.info("POST /api/v1/staffs/account", staffId);
-        StaffAccountResponse accountResponse = staffService.createStaffAccount(staffId);
+    public ResponseEntity<ApiResponse<StaffAccountResponse>> createStaffAccount(
+            @PathVariable UUID staffId,
+            @Valid @RequestBody StaffAccountCreateForm form) {
+        log.info("POST /api/v1/staffs/{}/account with username: {}", staffId, form.getUsername());
+        StaffAccountResponse accountResponse = staffService.createStaffAccount(staffId, form);
         return ResponseEntity.ok(ApiResponse.data(accountResponse));
     }
 

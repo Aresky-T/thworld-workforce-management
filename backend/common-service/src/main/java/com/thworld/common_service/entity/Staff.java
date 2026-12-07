@@ -72,14 +72,4 @@ public class Staff extends AuditableEntity {
 
     @OneToMany(mappedBy = "staff", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<StaffContract> contracts;
-
-    @OneToMany(mappedBy = "staff", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<StaffSkill> staffSkills;
-
-    public List<Skill> getSkills() {
-        if (staffSkills == null) {
-            staffSkills = new ArrayList<>();
-        }
-        return staffSkills.stream().map(StaffSkill::getSkill).toList();
-    };
 }
