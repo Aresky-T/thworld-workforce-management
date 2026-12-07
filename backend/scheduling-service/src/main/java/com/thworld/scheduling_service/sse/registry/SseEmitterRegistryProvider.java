@@ -1,0 +1,177 @@
+package com.thworld.scheduling_service.sse.registry;
+
+import com.thworld.scheduling_service.sse.SseEventType;
+import com.thworld.scheduling_service.sse.emitter.ReactiveSseEmitter;
+import com.thworld.scheduling_service.sse.event.CustomSseEvent;
+import jakarta.annotation.PreDestroy;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.codec.ServerSentEvent;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+import org.springframework.web.server.ResponseStatusException;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedDeque;
+import java.util.concurrent.atomic.AtomicInteger;
+
+@Slf4j
+@Component
+public class SseEmitterRegistryProvider implements ReactiveSseEmitterRegistry {
+    private static final Duration CONNECTION_TIMEOUT = Duration.ofMinutes(30);
+    private static final Duration RETRY_DURATION = Duration.ofSeconds(5);
+
+    //private final Map<String, List<ReactiveSseEmitter>> emitters = new ConcurrentHashMap<>();
+    private final Map<String, Deque<ReactiveSseEmitter>> emitters = new ConcurrentHashMap<>();
+    private final AtomicInteger activeConnectionCount = new AtomicInteger(0);
+
+    @Value("${sse.max-connections-per-user:5}")
+    private int maxConnectionsPerUser;
+    @Value("${sse.max-total-connections:2000}")
+    private int maxTotalConnections;
+
+    @PreDestroy
+    public void destroy() {
+        log.info("[SSE Registry] Shutting down, closing all active connections");
+        emitters.values().forEach(list -> list.forEach(ReactiveSseEmitter::complete));
+        emitters.clear();
+        activeConnectionCount.set(0);
+    }
+
+    @Override
+    public Flux<ServerSentEvent<CustomSseEvent>> subscribe(String id, String sessionId) {
+        return subscribe(id, sessionId, null);
+    }
+
+    @Override
+    public Flux<ServerSentEvent<CustomSseEvent>> subscribe(String id, String sessionId, String groupCode) {
+        if (activeConnectionCount.get() >= maxTotalConnections) {
+            log.warn("[SSE Registry] Global SSE limit ({}) reached, rejecting id [{}]", maxTotalConnections, id);
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "SSE server capacity reached");
+        }
+
+        ReactiveSseEmitter emitter = new ReactiveSseEmitter(sessionId, groupCode);
+        Deque<ReactiveSseEmitter> deque = emitters.computeIfAbsent(id, k -> new ConcurrentLinkedDeque<>());
+        synchronized (deque) {
+            while (deque.size() >= maxConnectionsPerUser) {
+                ReactiveSseEmitter oldest = deque.pollFirst();
+                if (oldest != null) {
+                    activeConnectionCount.decrementAndGet();
+                    oldest.complete();
+                    log.info("[SSE Registry] Evicted oldest SSE session [{}] for id [{}] (limit={})",
+                            oldest.getSessionId(), id, maxConnectionsPerUser);
+                }
+            }
+            deque.addLast(emitter);
+            activeConnectionCount.incrementAndGet();
+        }
+        log.info("[SSE Registry] User [{}] subscribed session [{}] with role [{}] (Total active connections: {})",
+                id, sessionId, groupCode, activeConnectionCount.get());
+        return createSseConnection(emitter, id, sessionId);
+    }
+
+    @Override
+    public Mono<Void> unsubscribe(String id, String sessionId) {
+        return Mono.fromRunnable(() -> {
+            Deque<ReactiveSseEmitter> queue = emitters.get(id);
+            if (queue != null) {
+                synchronized (queue) {
+                    queue.removeIf(emitter -> {
+                        if (emitter.getSessionId().equals(sessionId)) {
+                            activeConnectionCount.decrementAndGet();
+                            emitter.complete();
+                            return true;
+                        };
+                        return false;
+                    });
+                    if (queue.isEmpty()) {
+                        emitters.remove(id, queue);
+                    }
+                }
+            }
+        });
+    }
+
+    @Override
+    public Mono<List<ReactiveSseEmitter>> getEmitters(String id) {
+        Deque<ReactiveSseEmitter> deque = emitters.get(id);
+        return Mono.just(deque != null ? List.copyOf(deque) : Collections.emptyList());
+    }
+
+    @Override
+    public int getActiveConnectionCount() {
+        return activeConnectionCount.get();
+    }
+
+    /** Định kỳ dọn các connection chết hoặc quá timeout */
+    @Scheduled(fixedRate = 300_000)
+    public void cleanStaleConnections() {
+        log.info("[SSE Registry] Starting cleanup stale connections");
+        // int removed = 0;
+        LocalDateTime cutoffTime = LocalDateTime.now().minus(CONNECTION_TIMEOUT);
+
+        emitters.forEach((id, deque) -> {
+            synchronized (deque) {
+                deque.removeIf(emitter -> {
+                    if (!emitter.isActive() || emitter.getCreatedAt().isBefore(cutoffTime)) {
+                        activeConnectionCount.decrementAndGet();
+                        emitter.complete();
+                        log.debug("[SSE Registry] Removed stale emitter for id [{}] session [{}]", id, emitter.getSessionId());
+                        return true;
+                    }
+                    return false;
+                });
+                if (deque.isEmpty()) {
+                    emitters.remove(id, deque);
+                }
+            }
+        });
+    }
+
+    private Flux<ServerSentEvent<CustomSseEvent>> createSseConnection(ReactiveSseEmitter emitter, String id, String sessionId) {
+        return Flux.concat(
+                        Flux.just(buildServerSentEvent(CustomSseEvent.of(SseEventType.CONNECTION, "Connected successfully"))),
+                        emitter.outbound().map(this::buildServerSentEvent)
+                )
+                .timeout(CONNECTION_TIMEOUT)
+                .doOnError(error -> log.error("[SSE Registry] Error for id [{}], session [{}]: {}",
+                        id, sessionId, error.getMessage()))
+                .doFinally(signal -> {
+                    log.info("[SSE Registry] Connection closed for id [{}], session [{}]: Signal: {}",
+                            id, sessionId, signal);
+                    cleanup(id, emitter);
+                });
+    }
+
+    private ServerSentEvent<CustomSseEvent> buildServerSentEvent(CustomSseEvent event) {
+        String eventId = Optional.ofNullable(event.getId()).orElse(UUID.randomUUID().toString());
+        String eventType = Optional.ofNullable(event.getType()).orElse("notification");
+        return ServerSentEvent.<CustomSseEvent>builder()
+                .id(eventId)
+                .event(eventType)
+                .data(event)
+                .retry(RETRY_DURATION)
+                .build();
+    }
+
+    private void cleanup(String id, ReactiveSseEmitter emitter) {
+        Deque<ReactiveSseEmitter> deque = emitters.get(id);
+        if (deque != null) {
+            synchronized (deque) {
+                if (deque.remove(emitter)) {
+                    activeConnectionCount.decrementAndGet();
+                }
+                emitter.complete();
+                if (deque.isEmpty()) {
+                    emitters.remove(id, deque);
+                }
+            }
+        }
+    }
+}
