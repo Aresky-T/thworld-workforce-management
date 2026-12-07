@@ -10,6 +10,10 @@ import java.util.Date;
 public class DateUtils {
     public static final DateTimeFormatter INSTANT_FORMATTER = DateTimeFormatter.ISO_INSTANT;
     public static final DateTimeFormatter LOCAL_DATE_FORMATTER = DateTimeFormatter.ISO_LOCAL_DATE;
+    public static final DateTimeFormatter TIME_HH_MM_FORMATTER = DateTimeFormatter.ofPattern("HH:mm");
+    public static final DateTimeFormatter TIME_HH_MM_SS_FORMATTER = DateTimeFormatter.ofPattern("HH:mm:ss");
+    public static final String HH_MM_SS_DDMMYYY = "HH:MM:SS dd/MM/yyyy";
+    public static final String HH_MM_DDMMYYY = "HH:mm dd/MM/yyyy";
 
     public static String formatDateTime(ZonedDateTime date){
         return date == null ? null : INSTANT_FORMATTER.format(date);
@@ -35,6 +39,10 @@ public class DateUtils {
         return date == null ? null : formatter.format(date);
     }
 
+    public static String format(LocalDateTime date, DateTimeFormatter formatter){
+        return date == null ? null : formatter.format(date);
+    }
+
     public static LocalDate toLocalDate(Date date){
         return date == null ? null : date.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
     }
@@ -44,5 +52,9 @@ public class DateUtils {
                 date.toInstant(),
                 ZoneId.systemDefault()
         );
+    }
+
+    public static String formatTime(LocalDateTime datetime) {
+        return datetime.format(TIME_HH_MM_FORMATTER);
     }
 }

@@ -1,8 +1,7 @@
 package com.thworld.auth_service.util;
 
 import jakarta.servlet.http.HttpServletRequest;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
 
 import java.math.BigInteger;
@@ -14,9 +13,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+@Slf4j
 public class GeneralResources {
     public static final String BEARER_PREFIX = "Bearer ";
-    private static final Logger log = LoggerFactory.getLogger(GeneralResources.class);
 
     public static String generateRefreshToken() {
         String rawToken = RandomUtils.randomSecure32BytesString();
