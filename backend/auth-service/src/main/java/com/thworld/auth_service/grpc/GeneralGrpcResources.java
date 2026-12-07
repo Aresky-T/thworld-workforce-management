@@ -123,7 +123,7 @@ public class GeneralGrpcResources {
                 .build();
     }
 
-    public static ApiAccessLevel buildApiAccessLevel(com.thworld.auth_service.enumerate.ApiAccessLevel apiAccessLevel) {
+    public static ApiAccessLevel buildApiAccessLevel(com.thworld.auth_service.enumerate.AccessLevel apiAccessLevel) {
         return switch (apiAccessLevel) {
             case PUBLIC -> ApiAccessLevel.PUBLIC;
             case AUTHENTICATED -> ApiAccessLevel.AUTHENTICATED;

@@ -11,21 +11,28 @@ import io.grpc.stub.StreamObserver;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.devh.boot.grpc.server.service.GrpcService;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.util.Collections;
+import java.util.List;
 
 @Slf4j
 @GrpcService
 @RequiredArgsConstructor
 public class ApiConnectionGrpcProvider extends ApiConnectionServiceGrpc.ApiConnectionServiceImplBase {
     private final ApiConnectionRepository apiConnectionRepository;
+    private final TransactionTemplate transactionTemplate;
 
-    @Transactional
     @Override
     public void getAllApiConnections(GetAllApiConnectionsRequest request, StreamObserver<ApiConnectionListResponse> responseObserver) {
         try {
             log.info("[getAllApiConnections] request: {}", request);
-            var apiConnections = apiConnectionRepository.findAllByActiveStatus(ActiveStatus.ACTIVE)
-                    .stream().map(GeneralGrpcResources::convertApiConnectionToProto).toList();
+            List<com.thworld.grpc.entity.v1.ApiConnection> apiConnections = transactionTemplate.execute(status ->
+                    apiConnectionRepository.findAllByActiveStatus(ActiveStatus.ACTIVE)
+                            .stream()
+                            .map(GeneralGrpcResources::convertApiConnectionToProto)
+                            .toList()
+            );
             ApiConnectionListResponse response = ApiConnectionListResponse.newBuilder()
                     .addAllApiConnection(apiConnections)
                     .setSuccess(true)
@@ -43,14 +50,17 @@ public class ApiConnectionGrpcProvider extends ApiConnectionServiceGrpc.ApiConne
         }
     }
 
-    @Transactional
     @Override
     public void getAllApiConnectionsByService(GetAllApiConnectionsByServiceRequest request, StreamObserver<ApiConnectionListResponse> responseObserver) {
         try {
             log.info("[getAllApiConnectionsByService] request: {}", request);
             String service = request.getService();
-            var apiConnections = apiConnectionRepository.findAllByServiceAndActiveStatus(service, ActiveStatus.ACTIVE)
-                    .stream().map(GeneralGrpcResources::convertApiConnectionToProto).toList();
+            List<com.thworld.grpc.entity.v1.ApiConnection> apiConnections = transactionTemplate.execute(status ->
+                    apiConnectionRepository.findAllByServiceAndActiveStatus(service, ActiveStatus.ACTIVE)
+                            .stream()
+                            .map(GeneralGrpcResources::convertApiConnectionToProto)
+                            .toList()
+            );
             ApiConnectionListResponse response = ApiConnectionListResponse.newBuilder()
                     .addAllApiConnection(apiConnections)
                     .setSuccess(true)

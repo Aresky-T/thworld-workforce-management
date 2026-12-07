@@ -20,6 +20,9 @@ public class GroupResponse {
     private String createdBy;
     private String modifiedAt;
     private String modifiedBy;
+    private Boolean fullAccessApi;
+    private Boolean fullAccessView;
+    private Boolean enableStaffQueries;
 
     public static GroupResponse toDTO(Group group) {
         return GroupResponse.builder()
@@ -31,6 +34,9 @@ public class GroupResponse {
                 .createdBy(group.getCreatedBy())
                 .modifiedAt(DateUtils.formatDateTime(group.getModifiedAt()))
                 .modifiedBy(group.getModifiedBy())
+                .fullAccessApi(group.getFullAccessApi())
+                .fullAccessView(group.getFullAccessView())
+                .enableStaffQueries(group.getEnableStaffQueries())
                 .build();
     }
 }

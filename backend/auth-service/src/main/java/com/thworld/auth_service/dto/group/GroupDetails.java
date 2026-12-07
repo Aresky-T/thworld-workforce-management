@@ -10,7 +10,9 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 
 @Data
 @Builder
@@ -26,9 +28,13 @@ public class GroupDetails {
     private String createdBy;
     private String modifiedAt;
     private String modifiedBy;
+    private boolean fullAccessApi;
+    private boolean fullAccessView;
+    private boolean enableStaffQueries;
     private List<UserInfo> users;
     private List<GroupApiPermission> permissionTrees;
-    private List<ApiConnectionInfo> apiConnections;
+    private List<GroupViewFuncPermission> viewFuncPermissionTrees;
+    //private List<ApiConnectionInfo> apiConnections;
     private List<ViewFunctionInfo> viewFunctions;
 
     public static GroupDetails toDTO(Group group) {
@@ -42,12 +48,15 @@ public class GroupDetails {
                 .createdBy(group.getCreatedBy())
                 .modifiedAt(DateUtils.formatDateTime(group.getModifiedAt()))
                 .modifiedBy(group.getModifiedBy())
+                .fullAccessApi(group.getFullAccessApi())
+                .fullAccessView(group.getFullAccessView())
+                .enableStaffQueries(group.getEnableStaffQueries())
                 .users(group.getUserGroupMappings() != null
                     ? group.getUserGroupMappings().stream().map(UserInfo::fromEntity).toList()
                     : List.of())
-                .apiConnections(group.getRoleApiPermissions() != null
+                /*.apiConnections(group.getRoleApiPermissions() != null
                     ? group.getRoleApiPermissions().stream().map(ApiConnectionInfo::fromEntity).toList()
-                    : List.of())
+                    : List.of())*/
                 .viewFunctions(group.getRoleViewFuncPermissions() != null
                     ? group.getRoleViewFuncPermissions().stream().map(ViewFunctionInfo::fromEntity).toList()
                     : List.of())
@@ -65,6 +74,9 @@ public class GroupDetails {
                 .createdBy(group.getCreatedBy())
                 .modifiedAt(DateUtils.formatDateTime(group.getModifiedAt()))
                 .modifiedBy(group.getModifiedBy())
+                .fullAccessApi(group.getFullAccessApi())
+                .fullAccessView(group.getFullAccessView())
+                .enableStaffQueries(group.getEnableStaffQueries())
                 .users(group.getUserGroupMappings() != null
                     ? group.getUserGroupMappings().stream().map(UserInfo::fromEntity).toList()
                     : List.of())
@@ -72,6 +84,39 @@ public class GroupDetails {
                 .viewFunctions(group.getRoleViewFuncPermissions() != null
                     ? group.getRoleViewFuncPermissions().stream().map(ViewFunctionInfo::fromEntity).toList()
                     : List.of())
+                .build();
+    }
+
+    public static GroupDetails toDTO(
+            Group group, List<GroupApiPermission> apiPermissions, List<GroupViewFuncPermission> viewFuncPermissions
+    ) {
+        return GroupDetails.builder()
+                .id(group.getId().toString())
+                .code(group.getCode())
+                .name(group.getName())
+                .description(group.getDescription())
+                .status(group.getStatus().getId())
+                .createdAt(DateUtils.formatDateTime(group.getCreatedAt()))
+                .createdBy(group.getCreatedBy())
+                .modifiedAt(DateUtils.formatDateTime(group.getModifiedAt()))
+                .modifiedBy(group.getModifiedBy())
+                .fullAccessApi(group.getFullAccessApi())
+                .fullAccessView(group.getFullAccessView())
+                .enableStaffQueries(group.getEnableStaffQueries())
+                .users(group.getUserGroupMappings() != null
+                        ? group.getUserGroupMappings().stream()
+                            .map(UserInfo::fromEntity)
+                            .filter(Objects::nonNull)
+                            .sorted(Comparator.comparing(
+                                u -> u.getUsername() != null ? u.getUsername().toLowerCase() : ""
+                            ))
+                            .toList()
+                        : List.of())
+                .permissionTrees(apiPermissions)
+                .viewFuncPermissionTrees(viewFuncPermissions)
+                .viewFunctions(group.getRoleViewFuncPermissions() != null
+                        ? group.getRoleViewFuncPermissions().stream().map(ViewFunctionInfo::fromEntity).toList()
+                        : List.of())
                 .build();
     }
 
@@ -140,8 +185,9 @@ public class GroupDetails {
     public static class ViewFunctionInfo {
         private String id;
         private String code;
-        private String name;
-        private String detailUrl;
+        private String nameVi;
+        private String nameEn;
+        private String routePath;
         private String status;
         private String description;
 
@@ -154,11 +200,13 @@ public class GroupDetails {
             return ViewFunctionInfo.builder()
                     .id(wfFunction.getId().toString())
                     .code(wfFunction.getCode())
-                    .name(wfFunction.getName())
-                    .detailUrl(wfFunction.getDetailUrl())
+                    .nameVi(wfFunction.getNameVi())
+                    .nameEn(wfFunction.getNameEn())
+                    .routePath(wfFunction.getRoutePath())
                     .status(wfFunction.getStatus().getId())
                     .description(wfFunction.getDescription())
                     .build();
         }
     }
 }
+

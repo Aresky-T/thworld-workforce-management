@@ -10,7 +10,6 @@ import io.grpc.stub.StreamObserver;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.devh.boot.grpc.server.service.GrpcService;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
 
@@ -20,7 +19,6 @@ import java.util.UUID;
 public class GroupServiceGrpcProvider extends GroupServiceGrpc.GroupServiceImplBase {
     private final GroupRepository groupRepository;
 
-    @Transactional
     @Override
     public void getGroupById(GetGroupByIdRequest request, StreamObserver<GroupResponse> responseObserver) {
         try {
@@ -45,7 +43,6 @@ public class GroupServiceGrpcProvider extends GroupServiceGrpc.GroupServiceImplB
         }
     }
 
-    @Transactional
     @Override
     public void getGroupByCode(GetGroupByCodeRequest request, StreamObserver<GroupResponse> responseObserver) {
         try {

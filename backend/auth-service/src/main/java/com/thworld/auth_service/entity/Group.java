@@ -44,6 +44,10 @@ public class Group implements Serializable, Auditable {
     @Column(name = "full_access_view", nullable = false)
     private Boolean fullAccessView = Boolean.FALSE;
 
+    @Builder.Default
+    @Column(name = "enable_staff_queries", nullable = false)
+    private Boolean enableStaffQueries = Boolean.FALSE;
+
     @Column(name = "description", columnDefinition = "text")
     private String description;
 

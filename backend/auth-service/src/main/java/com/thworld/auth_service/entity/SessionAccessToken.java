@@ -30,7 +30,7 @@ public class SessionAccessToken implements Serializable {
     @JoinColumn(name = "session_id", nullable = false)
     private UserSession session;
 
-    @Column(name = "token_id", nullable = false, length = 100)
+    @Column(name = "token_id", nullable = false, unique = true)
     private String tokenId;
 
     @Builder.Default

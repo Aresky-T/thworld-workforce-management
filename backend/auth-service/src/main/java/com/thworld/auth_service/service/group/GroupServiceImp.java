@@ -3,16 +3,21 @@ package com.thworld.auth_service.service.group;
 import com.thworld.auth_service.dto.group.*;
 import com.thworld.auth_service.entity.*;
 import com.thworld.auth_service.enumerate.ActiveStatus;
+import com.thworld.auth_service.enumerate.ViewFunctionStatus;
 import com.thworld.auth_service.event.PermissionUpdateEvent;
 import com.thworld.auth_service.event.publisher.RoleApiPermissionEventPublisher;
 import com.thworld.auth_service.exception.AuthException;
 import com.thworld.auth_service.repository.*;
 import com.thworld.auth_service.security.DynamicSecurityService;
 import com.thworld.auth_service.util.GeneralResources;
+import com.thworld.auth_service.util.JpaSpecUtils;
+import com.thworld.auth_service.util.Messages;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +31,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+
+import static com.thworld.auth_service.util.JpaSpecUtils.*;
 
 @Slf4j
 @Service
@@ -41,12 +48,29 @@ public class GroupServiceImp implements GroupService {
     private final RoleViewFuncPermissionRepository roleViewFuncPermissionRepository;
     private final DynamicSecurityService dynamicSecurityService;
     private final RoleApiPermissionEventPublisher roleApiPermissionEventPublisher;
+    private final Messages messages;
+
+    private static final Set<String> ALLOWED_GROUP_SORT_FIELDS = Set.of(
+            "id", "code", "name",
+            "fullAccessApi", "fullAccessView", "enableStaffQueries", "status",
+            "createdAt", "createdBy", "modifiedAt", "modifiedBy"
+    );
+
+    @Value("${thworld.config.pageable.max-page-size:100}")
+    private Integer MAX_PAGE_SIZE;
 
     @Override
     public Page<GroupResponse> getAll(Pageable pageable, GroupFilter filter) {
         log.info("Getting groups with pagination: page={}, size={}", pageable.getPageNumber(), pageable.getPageSize());
         Specification<Group> spec = buildSpecification(filter);
-        Page<Group> pageResult = groupRepository.findAll(spec, pageable);
+        Page<Group> pageResult = groupRepository.findAll(
+                spec, JpaSpecUtils.sanitizePageable(
+                        pageable,
+                        ALLOWED_GROUP_SORT_FIELDS,
+                        Sort.by(Sort.Direction.DESC, "modifiedAt", "createdAt"),
+                        MAX_PAGE_SIZE
+                )
+        );
         return pageResult.map(GroupResponse::toDTO);
     }
 
@@ -55,8 +79,8 @@ public class GroupServiceImp implements GroupService {
     public GroupDetails getById(UUID id) {
         log.info("Getting group by id: {}", id);
         Group group = groupRepository.findById(id)
-                .orElseThrow(() -> new AuthException("Group not found with id: " + id));
-        return GroupDetails.toDTO(group, getGroupApiPermissions(group));
+                .orElseThrow(() -> AuthException.of(messages.get("com.thworld.auth_service/error.group_not_found_by_id", id)));
+        return GroupDetails.toDTO(group, getGroupApiPermissions(group), getGroupViewFuncPermissions(group));
     }
 
     @Transactional
@@ -64,8 +88,8 @@ public class GroupServiceImp implements GroupService {
     public GroupDetails getByCode(String code) {
         log.info("Getting group by code: {}", code);
         Group group = groupRepository.findByCode(code)
-                .orElseThrow(() -> new AuthException("Group not found with code: " + code));
-        return GroupDetails.toDTO(group, getGroupApiPermissions(group));
+                .orElseThrow(() -> AuthException.of(messages.get("com.thworld.auth_service/error.group_not_found_by_code", code)));
+        return GroupDetails.toDTO(group, getGroupApiPermissions(group), getGroupViewFuncPermissions(group));
     }
 
     @Transactional
@@ -76,7 +100,7 @@ public class GroupServiceImp implements GroupService {
         // Check if code already exists
         Group existing = groupRepository.findByCode(form.getCode()).orElse(null);
         if (existing != null) {
-            throw new AuthException("Group code already exists: " + form.getCode());
+            throw AuthException.of(messages.get("com.thworld.auth_service/error.group_code_already_exists", form.getCode()));
         }
 
         Group group = GroupCreateForm.toEntity(form);
@@ -115,7 +139,7 @@ public class GroupServiceImp implements GroupService {
     public GroupResponse update(UUID id, GroupUpdateForm form) {
         log.info("Updating group with id: {}", id);
         Group group = groupRepository.findById(id)
-                .orElseThrow(() -> new AuthException("Group not found with id: " + id));
+                .orElseThrow(() -> AuthException.of(messages.get("com.thworld.auth_service/error.group_not_found_by_id", id)));
 
         if (form.getName() != null) {
             group.setName(form.getName());
@@ -126,58 +150,18 @@ public class GroupServiceImp implements GroupService {
         if (form.getStatus() != null) {
             ActiveStatus status = ActiveStatus.fromId(form.getStatus());
             if (status == null) {
-                throw new AuthException("Status not found with id: " + form.getStatus());
+                throw AuthException.of(messages.get("com.thworld.auth_service/error.group_status_not_found", form.getStatus()));
             }
             group.setStatus(status);
         }
 
         group.setFullAccessApi(form.isFullAccessApi());
         group.setFullAccessView(form.isFullAccessView());
+        group.setEnableStaffQueries(form.isEnableStaffQueries());
 
-        var roleApiPermissions = group.getRoleApiPermissions();
-        if (roleApiPermissions == null) {
-            roleApiPermissions = new ArrayList<>();
-            group.setRoleApiPermissions(roleApiPermissions);
-        }
-
-        var mappedApiIds = roleApiPermissions.stream()
-                .map(rap -> rap.getId().getApiConnectionId())
-                .collect(Collectors.toSet());
-
-        if (form.getPermissionTrees() != null) {
-            Set<UUID> idsToAdd = new LinkedHashSet<>();
-            Set<UUID> idsToRemove = new LinkedHashSet<>();
-
-            for (var api : form.getPermissionTrees()) {
-                String apiIdStr = api.getId() != null ? api.getId() : api.getApiConnectionId();
-                if (apiIdStr == null) continue;
-                try {
-                    UUID apiId = UUID.fromString(apiIdStr);
-                    if (api.isMapped()) {
-                        if (!mappedApiIds.contains(apiId)) {
-                            idsToAdd.add(apiId);
-                        }
-                    } else {
-                        if (mappedApiIds.contains(apiId)) {
-                            idsToRemove.add(apiId);
-                        }
-                    }
-                } catch (IllegalArgumentException e) {
-                    log.warn("Invalid UUID format for apiConnectionId: {}", apiIdStr);
-                }
-            }
-
-            if (!idsToRemove.isEmpty()) {
-                roleApiPermissions.removeIf(rap -> idsToRemove.contains(rap.getId().getApiConnectionId()));
-            }
-
-            if (!idsToAdd.isEmpty()) {
-                List<ApiConnection> apiConnections = apiConnectionRepository.findAllById(idsToAdd);
-                for (ApiConnection apiConnection : apiConnections) {
-                    roleApiPermissions.add(buildRoleApiPermission(apiConnection, group));
-                }
-            }
-        }
+        updateGroupUsers(group, form.getUserIds());
+        updateGroupApiPermissions(group, form.getPermissionTrees());
+        updateGroupViewFunctionPermissions(group, form.getViewFuncPermissionTrees());
 
         Group saved = groupRepository.save(group);
         dynamicSecurityService.refreshPermissionCache();
@@ -185,12 +169,152 @@ public class GroupServiceImp implements GroupService {
         return GroupResponse.toDTO(saved);
     }
 
+    private void updateGroupUsers(Group group, List<String> inputUserIds) {
+        if (inputUserIds != null) {
+            var userGroupMappings = group.getUserGroupMappings();
+            if (userGroupMappings == null) {
+                userGroupMappings = new ArrayList<>();
+                group.setUserGroupMappings(userGroupMappings);
+            }
+
+            var mappedUserIds = userGroupMappings.stream()
+                    .map(ugm -> ugm.getId().getUserId())
+                    .collect(Collectors.toSet());
+
+            Set<UUID> targetUserIds = new LinkedHashSet<>();
+            for (String userIdStr : inputUserIds) {
+                if (!StringUtils.hasText(userIdStr)) continue;
+                try {
+                    targetUserIds.add(UUID.fromString(userIdStr.trim()));
+                } catch (IllegalArgumentException e) {
+                    log.warn("Invalid UUID format for userId: {}", userIdStr);
+                }
+            }
+
+            Set<UUID> idsToRemove = mappedUserIds.stream()
+                    .filter(uid -> !targetUserIds.contains(uid))
+                    .collect(Collectors.toCollection(LinkedHashSet::new));
+
+            Set<UUID> idsToAdd = targetUserIds.stream()
+                    .filter(uid -> !mappedUserIds.contains(uid))
+                    .collect(Collectors.toCollection(LinkedHashSet::new));
+
+            if (!idsToRemove.isEmpty()) {
+                userGroupMappings.removeIf(ugm -> idsToRemove.contains(ugm.getId().getUserId()));
+            }
+
+            if (!idsToAdd.isEmpty()) {
+                List<User> users = userRepository.findAllById(idsToAdd);
+                for (User user : users) {
+                    userGroupMappings.add(buildUserGroupMapping(user, group));
+                }
+            }
+        }
+    }
+
+    private void updateGroupApiPermissions(Group group, List<GroupApiPermission> inputApiPermissions) {
+        if (inputApiPermissions != null) {
+            var roleApiPermissions = group.getRoleApiPermissions();
+            if (roleApiPermissions == null) {
+                roleApiPermissions = new ArrayList<>();
+                group.setRoleApiPermissions(roleApiPermissions);
+            }
+
+            var mappedApiIds = roleApiPermissions.stream()
+                    .map(rap -> rap.getId().getApiConnectionId())
+                    .collect(Collectors.toSet());
+
+            if (inputApiPermissions != null) {
+                Set<UUID> idsToAdd = new LinkedHashSet<>();
+                Set<UUID> idsToRemove = new LinkedHashSet<>();
+
+                for (var api : inputApiPermissions) {
+                    String apiIdStr = api.getId() != null ? api.getId() : api.getApiConnectionId();
+                    if (apiIdStr == null) continue;
+                    try {
+                        UUID apiId = UUID.fromString(apiIdStr);
+                        if (api.isMapped()) {
+                            if (!mappedApiIds.contains(apiId)) {
+                                idsToAdd.add(apiId);
+                            }
+                        } else {
+                            if (mappedApiIds.contains(apiId)) {
+                                idsToRemove.add(apiId);
+                            }
+                        }
+                    } catch (IllegalArgumentException e) {
+                        log.warn("Invalid UUID format for apiConnectionId: {}", apiIdStr);
+                    }
+                }
+
+                if (!idsToRemove.isEmpty()) {
+                    roleApiPermissions.removeIf(rap -> idsToRemove.contains(rap.getId().getApiConnectionId()));
+                }
+
+                if (!idsToAdd.isEmpty()) {
+                    List<ApiConnection> apiConnections = apiConnectionRepository.findAllById(idsToAdd);
+                    for (ApiConnection apiConnection : apiConnections) {
+                        roleApiPermissions.add(buildRoleApiPermission(apiConnection, group));
+                    }
+                }
+            }
+        }
+    }
+
+    private void updateGroupViewFunctionPermissions(Group group, List<GroupViewFuncPermission> inputViewFuncPermissions) {
+        // Update View Function permissions (diff-based approach tương tự API permissions)
+        if (inputViewFuncPermissions != null) {
+            var roleViewFuncPermissions = group.getRoleViewFuncPermissions();
+            if (roleViewFuncPermissions == null) {
+                roleViewFuncPermissions = new ArrayList<>();
+                group.setRoleViewFuncPermissions(roleViewFuncPermissions);
+            }
+
+            var mappedViewFuncIds = roleViewFuncPermissions.stream()
+                    .map(rvfp -> rvfp.getId().getViewFuncId())
+                    .collect(Collectors.toSet());
+
+            Set<UUID> idsToAdd = new LinkedHashSet<>();
+            Set<UUID> idsToRemove = new LinkedHashSet<>();
+
+            for (var vfPerm : inputViewFuncPermissions) {
+                String vfIdStr = vfPerm.getId();
+                if (vfIdStr == null) continue;
+                try {
+                    UUID vfId = UUID.fromString(vfIdStr);
+                    if (vfPerm.isMapped()) {
+                        if (!mappedViewFuncIds.contains(vfId)) {
+                            idsToAdd.add(vfId);
+                        }
+                    } else {
+                        if (mappedViewFuncIds.contains(vfId)) {
+                            idsToRemove.add(vfId);
+                        }
+                    }
+                } catch (IllegalArgumentException e) {
+                    log.warn("Invalid UUID for view function: {}", vfIdStr);
+                }
+            }
+
+            if (!idsToRemove.isEmpty()) {
+                roleViewFuncPermissions.removeIf(rvfp -> idsToRemove.contains(rvfp.getId().getViewFuncId()));
+            }
+
+            if (!idsToAdd.isEmpty()) {
+                List<ViewFunction> viewFunctions = viewFunctionRepository.findAllById(idsToAdd);
+                for (ViewFunction viewFunction : viewFunctions) {
+                    roleViewFuncPermissions.add(buildRoleViewFuncPermission(viewFunction, group));
+                }
+            }
+        }
+    }
+
     @Transactional
     @Override
     public void delete(UUID id) {
         log.info("Deleting group with id: {}", id);
         if (!groupRepository.existsById(id)) {
-            throw new AuthException("Group not found with id: " + id);
+            throw AuthException.of(messages.get("com.thworld.auth_service/error.group_not_found_by_id", id));
         }
         groupRepository.deleteById(id);
     }
@@ -200,7 +324,7 @@ public class GroupServiceImp implements GroupService {
         Group group = getGroupById(groupId);
         User user = getUserById(userId);
         if (userGroupMappingRepository.existsById(buildUserGroupMappingId(userId, groupId))) {
-            throw new AuthException("User already mapped to group");
+            throw AuthException.of(messages.get("com.thworld.auth_service/error.group_user_already_mapped"));
         }
         group.getUserGroupMappings().add(buildUserGroupMapping(user, group));
         return GroupResponse.toDTO(groupRepository.save(group));
@@ -212,7 +336,7 @@ public class GroupServiceImp implements GroupService {
         validateUserId(userId);
         // UserGroupMapping userGroupMapping = userGroupMappingRepository
         //         .findById(buildUserGroupMappingId(userId, groupId))
-        //         .orElseThrow(() -> new AuthException("User mapping not found!"));
+        //         .orElseThrow(() -> AuthException.of("User mapping not found!"));
         group.getUserGroupMappings().removeIf(ugm -> Objects.equals(ugm.getId().getGroupId(), groupId)
                 && Objects.equals(ugm.getId().getUserId(), userId));
         return GroupResponse.toDTO(groupRepository.save(group));
@@ -223,7 +347,7 @@ public class GroupServiceImp implements GroupService {
         Group group = getGroupById(groupId);
         ApiConnection apiConnection = getApiConnectionById(apiConnectionId);
         if (roleApiPermissionRepository.existsById(buildRoleApiPermissionId(groupId, apiConnectionId))) {
-            throw new AuthException("Api connection already mapped to group!");
+            throw AuthException.of(messages.get("com.thworld.auth_service/error.group_apiconnection_already_mapped"));
         }
         group.getRoleApiPermissions().add(buildRoleApiPermission(apiConnection, group));
         return GroupResponse.toDTO(groupRepository.save(group));
@@ -235,7 +359,7 @@ public class GroupServiceImp implements GroupService {
         validateApiConnectionId(apiConnectionId);
         // RoleApiPermission roleApiPermission = roleApiPermissionRepository
         //         .findById(buildRoleApiPermissionId(groupId, apiConnectionId))
-        //         .orElseThrow(() -> new AuthException("Role api permission not found!"));
+        //         .orElseThrow(() -> AuthException.of("Role api permission not found!"));
         group.getRoleApiPermissions().removeIf(rap -> Objects.equals(rap.getId().getGroupId(), groupId)
                         && Objects.equals(rap.getId().getApiConnectionId(), apiConnectionId));
         return GroupResponse.toDTO(groupRepository.save(group));
@@ -246,7 +370,7 @@ public class GroupServiceImp implements GroupService {
         Group group = getGroupById(groupId);
         ViewFunction viewFunction = getViewFunctionById(viewFunctionId);
         if (roleViewFuncPermissionRepository.existsById(buildRoleViewFuncPermissionId(groupId, viewFunctionId))) {
-            throw new AuthException("View Function already mapped to group!");
+            throw AuthException.of(messages.get("com.thworld.auth_service/error.group_viewfunction_already_mapped"));
         }
         group.getRoleViewFuncPermissions().add(buildRoleViewFuncPermission(viewFunction, group));
         return GroupResponse.toDTO(groupRepository.save(group));
@@ -258,10 +382,15 @@ public class GroupServiceImp implements GroupService {
         validateViewFunctionId(viewFunctionId);
         // RoleViewFuncPermission viewFuncPermission = roleViewFuncPermissionRepository
         //         .findById(buildRoleViewFuncPermissionId(groupId, viewFunctionId))
-        //         .orElseThrow(() -> new AuthException("View Function permission not found!"));
+        //         .orElseThrow(() -> AuthException.of("View Function permission not found!"));
         group.getRoleViewFuncPermissions().removeIf(vfp -> Objects.equals(vfp.getId().getGroupId(), groupId)
                 && Objects.equals(vfp.getId().getViewFuncId(), viewFunctionId));
         return GroupResponse.toDTO(groupRepository.save(group));
+    }
+
+    @Override
+    public boolean existsGroupByUserId(UUID userId) {
+        return userGroupMappingRepository.existsByUserId(userId);
     }
 
     private List<GroupApiPermission> getGroupApiPermissions(Group group) {
@@ -280,81 +409,72 @@ public class GroupServiceImp implements GroupService {
         return apiPermissions;
     }
 
+    private List<GroupViewFuncPermission> getGroupViewFuncPermissions(Group group) {
+        var allActiveViewFuncs = viewFunctionRepository.findAllByStatus(ViewFunctionStatus.ACTIVE);
+
+        var mappingViewFuncsByIdMap = group.getViewFunctions()
+                .stream().collect(Collectors.toMap(ViewFunction::getId, Function.identity()));
+
+        List<GroupViewFuncPermission> viewFuncPermissions = new ArrayList<>();
+        for (ViewFunction viewFunction : allActiveViewFuncs) {
+            boolean isMapped = mappingViewFuncsByIdMap.containsKey(viewFunction.getId());
+            GroupViewFuncPermission permission = GroupViewFuncPermission.of(viewFunction, isMapped);
+            viewFuncPermissions.add(permission);
+        }
+
+        return viewFuncPermissions;
+    }
+
     private Specification<Group> buildSpecification(GroupFilter filter) {
-        return (root, query, criteriaBuilder) -> {
-            if (filter == null) {
-                return criteriaBuilder.conjunction();
-            }
-
-            List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();
-
-            if (StringUtils.hasText(filter.getCode())) {
-                predicates.add(criteriaBuilder.like(
-                        criteriaBuilder.lower(root.get("code")),
-                        "%" + filter.getCode().toLowerCase() + "%"
-                ));
-            }
-
-            if (StringUtils.hasText(filter.getName())) {
-                predicates.add(criteriaBuilder.like(
-                        criteriaBuilder.lower(root.get("name")),
-                        "%" + filter.getName().toLowerCase() + "%"
-                ));
-            }
-
-            if (StringUtils.hasText(filter.getStatus())) {
-                predicates.add(criteriaBuilder.equal(
-                        root.get("status"),
-                        filter.getStatus()
-                ));
-            }
-
-            return criteriaBuilder.and(predicates.toArray(new jakarta.persistence.criteria.Predicate[0]));
-        };
+        return JpaSpecUtils.buildSpecification(filter, (root, query, cb, f, where) -> {
+            addIfHasText(where, f.getCode(), val -> containsIgnoreCase(cb, root.get("code"), val));
+            addIfHasText(where, f.getName(), val -> containsIgnoreCase(cb, root.get("name"), val));
+            addIfNonNull(where, ActiveStatus.fromId(f.getStatus()), val -> cb.equal(root.get("status"), val));
+        });
     }
 
     private Group getGroupById(UUID groupId) throws AuthException {
         return groupRepository.findById(groupId)
-                .orElseThrow(() -> new AuthException("Group not found with id: " + groupId));
+                .orElseThrow(() -> AuthException.of(messages.get("com.thworld.auth_service/error.group_not_found_by_id", groupId)));
     }
 
     private User getUserById(UUID userId) throws AuthException {
         return userRepository.findById(userId)
-                .orElseThrow(() -> new AuthException("User not found with id: " + userId));
+                .orElseThrow(() -> AuthException.of(messages.get("com.thworld.auth_service/error.user_not_found_by_id", userId)));
     }
 
     private ViewFunction getViewFunctionById(UUID viewFunctionId) throws AuthException {
         return viewFunctionRepository.findById(viewFunctionId)
-                .orElseThrow(() -> new AuthException("View function not found with id: " + viewFunctionId));
+                .orElseThrow(() -> AuthException.of(messages.get("com.thworld.auth_service/error.viewfunction_not_found", viewFunctionId)));
     }
 
     private ApiConnection getApiConnectionById(UUID apiConnectionId) throws AuthException {
         return apiConnectionRepository.findById(apiConnectionId)
-                .orElseThrow(() -> new AuthException("Api connection not found with id: " + apiConnectionId));
+                .orElseThrow(() -> AuthException.of(messages.get("com.thworld.auth_service/error.apiconnection_not_found", apiConnectionId)));
     }
 
     @SuppressWarnings({"unused"})
     private void validateGroupId(UUID groupId) throws AuthException {
         if (!groupRepository.existsById(groupId)) {
-            throw new AuthException("Group not found with id: " + groupId);
+            throw AuthException.of(messages.get("com.thworld.auth_service/error.group_not_found_by_id", groupId));
         }
     }
 
     private void validateUserId(UUID userId) throws AuthException {
         if (!userRepository.existsById(userId)) {
-            throw new AuthException("User not found with id: " + userId);
+            throw AuthException.of(messages.get("com.thworld.auth_service/error.user_not_found_by_id", userId));
         }
     }
 
     private void validateViewFunctionId(UUID viewFunctionId) throws AuthException {
         if (!viewFunctionRepository.existsById(viewFunctionId)) {
-            throw new AuthException("View Function not found with id: " + viewFunctionId);
+            throw AuthException.of(messages.get("com.thworld.auth_service/error.viewfunction_not_found", viewFunctionId));
         }
     }
 
     private void validateApiConnectionId(UUID apiConnectionId) throws AuthException {
         if (!apiConnectionRepository.existsById(apiConnectionId)) {
-            throw new AuthException("Api connection not found with id: " + apiConnectionId);
+            throw AuthException.of(messages.get("com.thworld.auth_service/error.apiconnection_not_found", apiConnectionId));
         }
     }
 

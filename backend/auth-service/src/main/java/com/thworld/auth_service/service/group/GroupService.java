@@ -34,5 +34,7 @@ public interface GroupService {
 
     GroupResponse deleteViewFunction(UUID groupId, UUID viewFunctionId);
 
+    boolean existsGroupByUserId(UUID userId);
+
     void delete(UUID id);
 }

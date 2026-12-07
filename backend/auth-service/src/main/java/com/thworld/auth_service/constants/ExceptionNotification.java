@@ -3,8 +3,8 @@ package com.thworld.auth_service.constants;
 public class ExceptionNotification {
     public static final String ACCOUNT_ALREADY_EXISTS = "Tài khoản đã tồn tại!";
     public static final String ACCOUNT_NOT_EXISTS = "Tài khoản không tồn tại!";
-    public static final String ACCOUNT_HAS_LOCKED = "Tài khoản này đã bị khóa!";
-    public static final String ACCOUNT_HAS_ACTIVATED = "Tài khoản này đã được kích hoạt!";
+    public static final String ACCOUNT_HAS_LOCKED = "Tài khoản của bạn đã bị khóa!";
+    public static final String ACCOUNT_HAS_ACTIVATED = "Tài khoản của bạn đã được kích hoạt!";
 
     public static final String BAD_CREDENTIALS = "Thông tin xác thực không hợp lệ!";
 

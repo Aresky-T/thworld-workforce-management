@@ -22,6 +22,7 @@ public class GroupCreateForm {
 
     private boolean fullAccessApi;
     private boolean fullAccessView;
+    private boolean enableStaffQueries;
     private String description;
     private List<String> userIds;
     private List<String> apiConnectionIds;
@@ -33,6 +34,7 @@ public class GroupCreateForm {
                 .name(form.getName())
                 .fullAccessApi(form.isFullAccessApi())
                 .fullAccessView(form.isFullAccessView())
+                .enableStaffQueries(form.isEnableStaffQueries())
                 .description(form.getDescription())
                 .status(ActiveStatus.ACTIVE)
                 .build();
