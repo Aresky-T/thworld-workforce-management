@@ -49,7 +49,7 @@
 
 Thay vì xếp ca thủ công bằng bảng tính, quản lý chỉ cần khai báo nhu cầu nhân sự theo từng ca/phân khu; **bộ giải tối ưu ràng buộc (Timefold Solver)** sẽ tự động sinh lịch làm việc công bằng, không xung đột và truyền trực tiếp tiến trình giải cũng như thông báo vận hành tới người dùng theo thời gian thực qua **Server-Sent Events (SSE)**.
 
-> **Ảnh/Video Demo:** *(Bổ sung ảnh chụp giao diện lịch làm việc hoặc ảnh GIF luồng tự động xếp lịch nhận kết quả real-time tại đây — ví dụ: `docs/images/demo-schedule.gif`)*
+> **Ảnh/Video Demo:** *`docs/images/auto-schedule-demo.gif`*
 
 ---
 
