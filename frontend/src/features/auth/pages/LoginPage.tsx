@@ -1,15 +1,21 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import type { FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '@/store/useAuthStore';
 import apis from '@/apis';
+import { useCompleteLogin } from '@/features/auth/hooks/useCompleteLogin';
 
 export const LoginPage = () => {
+  const { t } = useTranslation();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const login = useAuthStore((state) => state.login);
+  const setPendingChangePassword = useAuthStore((state) => state.setPendingChangePassword);
+  const setPendingSelectRole = useAuthStore((state) => state.setPendingSelectRole);
+  const { isAuthenticated } = useAuthStore();
+  const { completeLogin } = useCompleteLogin();
   const navigate = useNavigate();
 
   const handleSubmit = async (e: FormEvent) => {
@@ -19,99 +25,56 @@ export const LoginPage = () => {
     try {
       // 1. Call sign-in microservice API
       const signinRes = await apis.auth.signin({ username, password });
-      const token = signinRes.data.data;
+      const data = signinRes.data.data;
 
-      if (!token) {
-        throw new Error('Không nhận được token từ server');
+      if (!data) {
+        throw new Error(t('auth.login.noServerResponse'));
       }
 
-      // Temporarily store token in localStorage for subsequent API requests
-      localStorage.setItem('accessToken', token);
-      apis.setAccessToken(token);
-
-      // 2. Fetch User Profile
-      const userRes = await apis.auth.getUserByUsername(username);
-      const user = userRes.data.data;
-
-      if (!user) {
-        throw new Error('Không lấy được thông tin người dùng.');
+      // Case 1: First login -> must change password
+      if (data.nextAction === 'CHANGE_PASSWORD') {
+        setPendingChangePassword(username);
+        toast(t('auth.login.firstLoginChangePassword'), { icon: 'ℹ️' });
+        navigate('/change-password');
+        return;
       }
 
-      // 3. If STAFF role, try fetching additional details (like active branch)
-      const userRoles: string[] = (user.groups || []).map((gr: any) => gr.code.toUpperCase());
-      let branchCode = null;
-      let branchId = null;
-      let staffId = '';
-
-      if (
-        userRoles.includes('GR_STAFF') ||
-        userRoles.includes('STAFF') ||
-        userRoles.includes('SUP') ||
-        userRoles.includes('GR_SUP') ||
-        userRoles.includes('SM') ||
-        userRoles.includes('GR_SM')
-      ) {
-        try {
-          const staffDetails = await apis.common.getStaffByCode(username);
-          const staff = staffDetails.data.data;
-          if (staff) {
-            staffId = staff.id;
-            if (staff.branch) {
-              branchCode = staff.branch.code;
-              branchId = staff.branch.id;
-            }
-          }
-        } catch (staffErr: any) {
-          toast.error(
-            'Lỗi tải thông tin nhân viên: ' +
-              (staffErr.error?.message || staffErr.message || 'Unknown error')
-          );
-        }
+      // Case 2a: Multiple roles -> must select a role
+      if (data.nextAction === 'SELECT_ROLE') {
+        setPendingSelectRole(username, data.roles || []);
+        toast(t('auth.login.selectRolePrompt'), { icon: 'ℹ️' });
+        navigate('/select-role');
+        return;
       }
 
-      // 4. Save into Zustand State Store
-      login(token, '', {
-        id: staffId || '',
-        username: user.username || '',
-        email: user.email || '',
-        fullName: user.fullName || undefined,
-        roles: userRoles,
-        branchCode: branchCode || undefined,
-        branchId: branchId || undefined,
-        avatarUrl: user.avatarUrl || undefined,
-        phone: user.phone || undefined,
-      });
-
-      toast.success('Đăng nhập thành công!');
-
-      // 5. Redirect based on role
-      if (userRoles.includes('ADMIN') || userRoles.includes('GR_ADMIN')) {
-        navigate('/admin/users');
-      } else if (
-        userRoles.includes('SUP') ||
-        userRoles.includes('GR_SUP') ||
-        userRoles.includes('SM') ||
-        userRoles.includes('GR_SM')
-      ) {
-        navigate('/manager/schedule');
-      } else {
-        navigate('/staff/dashboard');
+      // Case 2b: Single role -> complete login immediately
+      if (data.accessToken) {
+        await completeLogin(data.accessToken, username, data.activeRole);
+        return;
       }
+
+      throw new Error(t('auth.login.invalidServerData'));
     } catch (error: any) {
-      toast.error(error.error?.message || error.message || 'Lỗi kết nối khi đăng nhập');
+      toast.error(error.error?.message || error.message || t('auth.login.connectionError'));
       await apis.auth.logout();
     } finally {
       setLoading(false);
     }
   };
 
+  useEffect(() => {
+    if (isAuthenticated) {
+      navigate('/');
+    }
+  }, [isAuthenticated, navigate]);
+
   return (
     <div className="admin-login-overlay">
       <div className="admin-login-card">
-        <h2>TH WORLD Đăng nhập</h2>
-        <form onSubmit={handleSubmit} id="loginForm">
-          <div className="form-group">
-            <label htmlFor="loginUsername">Tài khoản</label>
+        <h2>{t('auth.login.title')}</h2>
+        <form className="d-flex gap-4" onSubmit={handleSubmit} id="loginForm">
+          <div className="form-item">
+            <label htmlFor="loginUsername">{t('auth.login.username')}</label>
             <input
               type="text"
               id="loginUsername"
@@ -120,11 +83,11 @@ export const LoginPage = () => {
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               autoComplete="username"
-              placeholder="Nhập tài khoản (admin/manager/staff)"
+              placeholder={t('auth.login.usernamePlaceholder')}
             />
           </div>
-          <div className="form-group">
-            <label htmlFor="loginPassword">Mật khẩu</label>
+          <div className="form-item">
+            <label htmlFor="loginPassword">{t('auth.login.password')}</label>
             <input
               type="password"
               id="loginPassword"
@@ -133,11 +96,27 @@ export const LoginPage = () => {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               autoComplete="current-password"
-              placeholder="Nhập mật khẩu"
+              placeholder={t('auth.login.passwordPlaceholder')}
             />
+            <div style={{ textAlign: 'right', marginTop: '0.5rem' }}>
+              <a
+                href="/forgot-password"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigate('/forgot-password');
+                }}
+                style={{
+                  fontSize: '0.85rem',
+                  color: 'var(--primary-color)',
+                  textDecoration: 'none',
+                }}
+              >
+                {t('auth.login.forgotPassword')}
+              </a>
+            </div>
           </div>
           <button type="submit" disabled={loading} className="btn btn-primary">
-            {loading ? 'Đang xử lý...' : 'Đăng nhập'}
+            {loading ? t('common.processing') : t('auth.login.submit')}
           </button>
         </form>
       </div>
