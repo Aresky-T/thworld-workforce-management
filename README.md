@@ -49,7 +49,7 @@
 
 Instead of manual spreadsheet rostering, managers define staffing requirements per zone and shift, while the system's **Constraint-Satisfaction Optimization Engine (Timefold Solver)** automatically generates conflict-free, fair work schedules and streams solver progress and operational notifications to users in real time via **Server-Sent Events (SSE)**.
 
-> **Demo Preview:** *(Add screenshots or a short GIF of the Auto-Scheduling calendar & real-time notification UI here — e.g. `docs/images/demo-schedule.gif`)*
+> **Demo Preview:** *`docs/images/auto-schedule-demo.gif`*
 
 ---
 
