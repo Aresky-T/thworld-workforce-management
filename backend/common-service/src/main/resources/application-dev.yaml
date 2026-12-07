@@ -20,11 +20,18 @@ spring:
           min-idle: 2
           max-wait: 2000ms
           time-between-eviction-runs: 30s
+#logging:
+#  level:
+#    liquibase: DEBUG
+#    org.liquibase: DEBUG
+#    "[org.springframework.core.env]": DEBUG
+#    "[org.hibernate.SQL]": DEBUG
+#    "[org.hibernate.type.descriptor.sql.BasicBinder]": TRACE
 management:
   endpoints:
     web:
       exposure:
-        include: "*"
+        include: health,info,metrics,prometheus
         exclude:
           - env
           - beans

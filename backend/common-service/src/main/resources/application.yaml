@@ -2,11 +2,18 @@ server:
   port: ${SERVER_PORT:8082}
   http2:
     enabled: true
+  max-http-request-header-size: 16KB
   tomcat:
     threads:
       max: 200
       min-spare: 20
-    connection-timeout: 60000 # Timeout ngắt kết nối TCP bị treo
+    connection-timeout: 10000 # 10s: Timeout ngắt kết nối TCP bị treo
+    keep-alive-timeout: 15000 # 15s: đóng kết nối HTTP keep-alive nhàn rỗi
+    max-keep-alive-requests: 100
+    max-connections: 2000 # Giới hạn tổng socket đồng thời
+    accept-count: 100 # Hàng đợi backlog cho max-connections
+    max-http-form-post-size: 2MB
+    max-swallow-size: 2MB
 spring:
   application:
     name: common-service
@@ -18,11 +25,20 @@ spring:
         implicit-strategy: org.hibernate.boot.model.naming.ImplicitNamingStrategyLegacyJpaImpl
         physical-strategy: org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl
     properties:
-      "[hibernate.dialect]": org.hibernate.dialect.PostgreSQLDialect
       "[hibernate.format_sql]": true
+      "[hibernate.default_batch_fetch_size]": 50
+  liquibase:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:thworld-common-db}
+    user: ${DB_USER:postgres}
+    password: ${DB_PASS:11052000}
+    change-log: classpath:db/changelog/changelog-master.xml
   jackson:
     deserialization:
       fail-on-unknown-properties: true
+  servlet:
+    multipart:
+      max-request-size: 5MB
+      max-file-size: 5MB
   mvc:
     async:
       request-timeout: 1800000 # Bắt buộc cho Production: Tăng timeout xử lý bất đồng bộ (Async Request Timeout) 1800000 ms = 30 phút
@@ -32,6 +48,11 @@ spring:
 grpc:
   server:
     port: 50082
+    max-inbound-message-size: 4194304 # 4MB
+    enable-keep-alive: true
+    permit-keep-alive-time: 30s
+    keep-alive-time: 60s
+    keep-alive-timeout: 10s
 # ---------------
 # Actuator config
 # ---------------
@@ -44,8 +65,13 @@ management:
   endpoints:
     web:
       exposure:
-        include: "*"
-        exclude: shutdown
+        include: health,info
+        exclude:
+          - env
+          - beans
+          - mappings
+          - logfile
+          - shutdown
 # ---------------
 # Logging config
 # ---------------
@@ -68,8 +94,8 @@ auth:
   jwt:
     header: Authorization
     prefix: Bearer
-    secret: ${JWT_SECRET:thworld-jwt-secret-test-123456789-abcdefghijklmnopqrstuvw-abc123xyz456-aresky}
-    expiration: ${JWT_EXPIRATION:3600000}
+    secret: ${JWT_SECRET:Hn931U2xq+Kal2zVhGqNYLumWR1OHM93LQdA2wvNqCDzTselESUzK/kJWNVsQqq0ihDHDXjS2oFgF9zyADtetw==}
+    expiration: ${JWT_EXPIRATION:900000}
 # ---------------
 # Custom config
 # ---------------
@@ -79,3 +105,6 @@ thworld:
       auth-service:
         host: ${GRPC_AUTH_SERVICE_HOST:172.20.0.5}
         port: ${GRPC_AUTH_SERVICE_PORT:50083}
+        deadline-ms: 3000
+    pageable:
+      max-page-size: ${MAX_PAGE_SIZE:100}
