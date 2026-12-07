@@ -1,19 +1,24 @@
 import { create } from 'zustand';
 import toast from 'react-hot-toast';
-import { type NotificationDTO } from '../types/notification.types';
 import api from '@/apis';
+import i18n from '@/config/i18n';
+import type { NotificationDTO, NotificationPreferenceDTO, UpdatePreferenceRequest } from '@/features/notification/types/notification.types';
 
 interface NotificationState {
   notifications: NotificationDTO[];
   allowNotifications: boolean;
+  preferences: NotificationPreferenceDTO[];
+  isPreferencesLoading: boolean;
   isLoading: boolean;
+  viewMode?: 'dropdown' | 'page';
   hasMore: boolean;
   page: number;
   unreadCount: number;
   unseenCount: number;
+  senderTypes?: string[];
 
   // Actions
-  fetchNotifications: (reset?: boolean) => Promise<void>;
+  fetchNotifications: (reset?: boolean, senderTypes?: string[]) => Promise<void>;
   fetchUnreadCount: () => Promise<void>;
   fetchUnseenCount: () => Promise<void>;
   seenNotifications: () => Promise<void>;
@@ -22,52 +27,47 @@ interface NotificationState {
   deleteAllNotifications: () => Promise<void>;
   deleteNotification: (id: string) => Promise<void>;
   toggleAllowNotifications: () => void;
+  fetchPreferences: () => Promise<void>;
+  updatePreferences: (requests: UpdatePreferenceRequest[]) => Promise<void>;
   addSseNotification: (payload: any) => void;
   receiveMockNotification: (customNotification?: Partial<NotificationDTO>) => void;
+  setViewMode: (viewMode?: 'dropdown' | 'page') => void;
 }
 
-// Helper to update the browser tab title
-const updateBrowserTabTitle = (unreadCount: number, allowed: boolean) => {
-  const originalTitle = 'TH WORLD WFM';
-
-  if (allowed && unreadCount > 0) {
-    document.title = `(${unreadCount}) ${originalTitle}`;
-  } else {
-    document.title = originalTitle;
-  }
-};
-
 export const useNotificationStore = create<NotificationState>((set, get) => {
-  // Try loading settings from localStorage
-  const savedAllowNotifications = localStorage.getItem('allowNotifications');
-  const allowNotifications = savedAllowNotifications !== 'false'; // default to true
-
   return {
+    viewMode: undefined,
     notifications: [],
-    allowNotifications,
+    allowNotifications: true,
+    preferences: [],
+    isPreferencesLoading: false,
     isLoading: false,
     hasMore: true,
     page: 0,
     unreadCount: 0,
     unseenCount: 0,
+    senderTypes: undefined,
 
-    fetchNotifications: async (reset = false) => {
+
+    fetchNotifications: async (reset = false, senderTypes) => {
       if (get().isLoading) return;
       set({ isLoading: true });
       try {
         const pageToFetch = reset ? 0 : get().page;
-        const response = await api.common.getNotifications(pageToFetch, 10, false);
+        const currentSenderTypes = senderTypes !== undefined ? senderTypes : get().senderTypes;
+        const response = await api.common.getNotifications(pageToFetch, 10, false, currentSenderTypes);
 
         const paginatedData = response.data?.data;
         const newNotifications = paginatedData?.content || [];
-        const isLast = paginatedData ? (paginatedData.number + 1 >= paginatedData.totalPages) : true;
+        const isLastPage = paginatedData ? (paginatedData.number + 1 >= paginatedData.totalPages) : true;
 
         set((state) => {
           const merged = reset ? newNotifications : [...state.notifications, ...newNotifications];
           return {
             notifications: merged,
             page: pageToFetch + 1,
-            hasMore: !isLast,
+            hasMore: !isLastPage,
+            senderTypes: currentSenderTypes,
           };
         });
       } catch (error) {
@@ -82,7 +82,7 @@ export const useNotificationStore = create<NotificationState>((set, get) => {
         const response = await api.common.getUnseenCount();
         const count = response.data?.data?.count ?? 0;
         set({ unseenCount: count });
-        updateBrowserTabTitle(count, get().allowNotifications);
+        // updateBrowserTabTitle(count, get().allowNotifications);
       } catch (error) {
         console.error('Failed to fetch unseen count:', error);
       }
@@ -93,7 +93,7 @@ export const useNotificationStore = create<NotificationState>((set, get) => {
         const response = await api.common.getUnreadCount();
         const count = response.data?.data?.count ?? 0;
         set({ unreadCount: count });
-        updateBrowserTabTitle(count, get().allowNotifications);
+        // updateBrowserTabTitle(count, get().allowNotifications);
       } catch (error) {
         console.error('Failed to fetch unread count:', error);
       }
@@ -118,7 +118,7 @@ export const useNotificationStore = create<NotificationState>((set, get) => {
             return item;
           })
         }));
-        updateBrowserTabTitle(Number(unseenCount - count), get().allowNotifications);
+        // updateBrowserTabTitle(Number(unseenCount - count), get().allowNotifications);
       } catch (error) {
         console.error('Failed to fetch unread count:', error);
       }
@@ -134,11 +134,11 @@ export const useNotificationStore = create<NotificationState>((set, get) => {
           readAt: n.readAt || now
         }));
         set({ notifications: updated, unseenCount: 0, unreadCount: 0 });
-        updateBrowserTabTitle(0, get().allowNotifications);
-        toast.success('Đã đánh dấu tất cả thông báo là đã đọc');
+        // updateBrowserTabTitle(0, get().allowNotifications);
+        toast.success(i18n.t('notificationStore.markAllReadSuccess'));
       } catch (err) {
         console.error('Failed to mark all notifications as read:', err);
-        toast.error('Không thể đánh dấu tất cả là đã đọc');
+        toast.error(i18n.t('notificationStore.markAllReadError'));
       }
     },
 
@@ -156,7 +156,7 @@ export const useNotificationStore = create<NotificationState>((set, get) => {
           notifications: updated,
           unreadCount: nextUnreadCount
         });
-        updateBrowserTabTitle(nextUnreadCount, get().allowNotifications);
+        // updateBrowserTabTitle(nextUnreadCount, get().allowNotifications);
       } catch (err) {
         console.error('Failed to mark notification as read:', err);
       }
@@ -167,11 +167,11 @@ export const useNotificationStore = create<NotificationState>((set, get) => {
         const activeIds = get().notifications.map(n => n.id);
         await Promise.all(activeIds.map(id => api.common.deleteNotification(id)));
         set({ notifications: [], unseenCount: 0, unreadCount: 0 });
-        updateBrowserTabTitle(0, get().allowNotifications);
-        toast.success('Đã xóa tất cả thông báo');
+        // updateBrowserTabTitle(0, get().allowNotifications);
+        toast.success(i18n.t('notificationStore.deleteAllSuccess'));
       } catch (err) {
         console.error('Failed to delete all notifications:', err);
-        toast.error('Không thể xóa tất cả thông báo');
+        toast.error(i18n.t('notificationStore.deleteAllError'));
       }
     },
 
@@ -187,29 +187,51 @@ export const useNotificationStore = create<NotificationState>((set, get) => {
           notifications: updated,
           unreadCount: nextUnreadCount
         });
-        updateBrowserTabTitle(nextUnreadCount, get().allowNotifications);
-        toast.success('Đã xóa thông báo');
+        // updateBrowserTabTitle(nextUnreadCount, get().allowNotifications);
+        toast.success(i18n.t('notificationStore.deleteOneSuccess'));
       } catch (err) {
         console.error('Failed to delete notification:', err);
-        toast.error('Không thể xóa thông báo');
+        toast.error(i18n.t('notificationStore.deleteOneError'));
       }
     },
 
     toggleAllowNotifications: () => {
       const current = get().allowNotifications;
       const next = !current;
-      localStorage.setItem('allowNotifications', String(next));
       set({ allowNotifications: next });
+    },
 
-      // Update tab title instantly
-      updateBrowserTabTitle(get().unreadCount, next);
-
-      if (next) {
-        toast.success('Đã bật nhận thông báo hệ thống');
-      } else {
-        toast.error('Đã tắt nhận thông báo (Không hiển thị thông báo mới)');
+    fetchPreferences: async () => {
+      set({ isPreferencesLoading: true });
+      try {
+        const response = await api.common.getNotificationPreferences();
+        const prefs = response.data?.data || [];
+        const hasAnyEnabled = prefs.length === 0 || prefs.some(p => p.enabled);
+        set({ preferences: prefs, allowNotifications: hasAnyEnabled });
+      } catch (err) {
+        console.error('Failed to fetch notification preferences:', err);
+      } finally {
+        set({ isPreferencesLoading: false });
       }
     },
+
+    updatePreferences: async (requests: UpdatePreferenceRequest[]) => {
+      try {
+        await api.common.updateNotificationPreferences(requests);
+        const updated = get().preferences.map(pref => {
+          const req = requests.find(r => r.templateId === pref.templateId);
+          return req ? { ...pref, enabled: req.enabled } : pref;
+        });
+        const hasAnyEnabled = updated.length === 0 || updated.some(p => p.enabled);
+        set({ preferences: updated, allowNotifications: hasAnyEnabled });
+        toast.success(i18n.t('notifications.page.settingsUpdateSuccess'));
+      } catch (err) {
+        console.error('Failed to update notification preferences:', err);
+        toast.error(i18n.t('notifications.page.settingsUpdateError'));
+        throw err;
+      }
+    },
+
 
     addSseNotification: (payload: any) => {
       const isAllowed = get().allowNotifications;
@@ -223,7 +245,7 @@ export const useNotificationStore = create<NotificationState>((set, get) => {
         entityId: payload.entityId,
         senderType: 'SYSTEM',
         senderName: 'Hệ thống WFM',
-        senderAvatarUrl: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=100&h=100&q=80',
+        senderAvatarUrl: payload.senderAvatarUrl,
         priority: payload.priority,
         status: payload.status === 'ACTIVE' ? 'ACTIVE' : 'EXPIRED',
         seenAt: null,
@@ -233,13 +255,15 @@ export const useNotificationStore = create<NotificationState>((set, get) => {
 
       const updated = [newNotification, ...get().notifications];
       const nextUnreadCount = get().unreadCount + 1;
+      const nextUnseenCount = get().unseenCount + 1;
 
       set({
         notifications: updated,
-        unreadCount: nextUnreadCount
+        unreadCount: nextUnreadCount,
+        unseenCount: nextUnseenCount,
       });
 
-      updateBrowserTabTitle(nextUnreadCount, isAllowed);
+      // updateBrowserTabTitle(nextUnseenCount, isAllowed);
 
       if (isAllowed) {
         toast(`${newNotification.title} - ${newNotification.message.slice(0, 50)}...`, {
@@ -300,7 +324,7 @@ export const useNotificationStore = create<NotificationState>((set, get) => {
         unreadCount: nextUnreadCount
       });
 
-      updateBrowserTabTitle(nextUnreadCount, isAllowed);
+      // updateBrowserTabTitle(nextUnreadCount, isAllowed);
 
       if (isAllowed) {
         toast(`${newNotification.senderName || 'Hệ thống'}: ${newNotification.title} - ${newNotification.message.slice(0, 50)}...`, {
@@ -311,6 +335,8 @@ export const useNotificationStore = create<NotificationState>((set, get) => {
           }
         });
       }
-    }
+    },
+
+    setViewMode: (viewMode) => set({ viewMode })
   };
 });
