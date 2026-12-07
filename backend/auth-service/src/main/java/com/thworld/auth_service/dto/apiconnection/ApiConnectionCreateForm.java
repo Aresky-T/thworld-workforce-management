@@ -2,7 +2,7 @@ package com.thworld.auth_service.dto.apiconnection;
 
 import com.thworld.auth_service.entity.ApiConnection;
 import com.thworld.auth_service.enumerate.ActiveStatus;
-import com.thworld.auth_service.enumerate.ApiAccessLevel;
+import com.thworld.auth_service.enumerate.AccessLevel;
 import com.thworld.auth_service.enumerate.ApiMethod;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -35,7 +35,7 @@ public class ApiConnectionCreateForm {
                 .service(form.getService())
                 .controller(form.getController())
                 .endpoint(form.getEndpoint())
-                .accessLevel(ApiAccessLevel.fromId(form.getAccessLevel()))
+                .accessLevel(AccessLevel.fromId(form.getAccessLevel()))
                 .method(form.getMethod() != null ? ApiMethod.fromId(form.getMethod()) : null)
                 .description(form.getDescription())
                 .activeStatus(ActiveStatus.ACTIVE)

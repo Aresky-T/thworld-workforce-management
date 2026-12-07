@@ -18,4 +18,5 @@ public interface RoleApiPermissionRepository extends JpaRepository<RoleApiPermis
 
     void deleteByApiConnectionId(UUID apiConnectionId);
 
+    boolean existsByApiConnection_Id(UUID apiConnectionId);
 }
