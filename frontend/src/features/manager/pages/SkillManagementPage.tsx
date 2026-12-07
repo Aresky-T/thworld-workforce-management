@@ -1,21 +1,23 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import api from '@/apis';
-import Pagination from '@/components/common/Pagination';
-import { formatDateTimeVi } from '@/utils/dateHelper';
-import { Search } from 'lucide-react';
+import Modal from '@/components/common/Modal';
+import { formatDateTime } from '@/utils/dateHelper';
+import { useTranslation } from 'react-i18next';
+import AdminLayout from '@/layouts/AdminLayout';
+import FilterPanel from '@/components/common/FilterPanel';
+import DataGrid from '@/components/common/DataGrid';
+import type { SortItem } from '@/types/api.types';
+import { buildSortParam } from '@/apis/config';
 
 export const SkillManagementPage = () => {
+  const { t } = useTranslation();
   // Filters & Pagination state
   const [page, setPage] = useState(0);
   const [size, setSize] = useState(10);
+  const [sorts, setSorts] = useState<SortItem[]>([{ colId: 'createdAt', direction: 'desc' }]);
 
-  // Local input states for filters
-  const [inputCode, setInputCode] = useState('');
-  const [inputName, setInputName] = useState('');
-  const [inputStatus, setInputStatus] = useState('');
-
-  // Active query parameters (updated only on clicking "Tìm kiếm")
+  // Active query parameters
   const [filterCode, setFilterCode] = useState('');
   const [filterName, setFilterName] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
@@ -32,7 +34,7 @@ export const SkillManagementPage = () => {
 
   // Query: Fetch skills list
   const { data: skillsRes, isLoading } = useQuery({
-    queryKey: ['skillsManagerList', page, size, filterCode, filterName, filterStatus],
+    queryKey: ['skillsManagerList', page, size, sorts, filterCode, filterName, filterStatus],
     queryFn: () =>
       api.common.getAllSkillsWithFilter(
         {
@@ -40,7 +42,7 @@ export const SkillManagementPage = () => {
           name: filterName || undefined,
           status: filterStatus || undefined,
         },
-        { page, size, sort: ['createdAt,desc'] }
+        { page, size, sort: buildSortParam(sorts) }
       ),
   });
 
@@ -50,13 +52,6 @@ export const SkillManagementPage = () => {
   const totalElements = skillsData?.totalElements || 0;
 
   // Action handlers
-  const handleSearch = () => {
-    setFilterCode(inputCode);
-    setFilterName(inputName);
-    setFilterStatus(inputStatus);
-    setPage(0);
-  };
-
   const handleOpenEdit = (skill: any) => {
     setEditingSkill(skill);
     setSkillCode(skill.code || '');
@@ -72,225 +67,210 @@ export const SkillManagementPage = () => {
   };
 
   return (
-    <div className="tab-pane active">
-      {/* Header bar */}
-      <div
-        className="glass-panel mb-3 d-flex justify-content-between align-items-center"
-        style={{ padding: '1rem 1.5rem' }}
-      >
-        <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0 }}>Quản lý Kỹ năng (Skills)</h3>
-      </div>
-
-      {/* Search filters panel */}
-      <div className="glass-panel search-panel mb-3">
-        <div className="search-grid">
-          <div className="form-group">
-            <label htmlFor="filterSkillCode">Mã kỹ năng</label>
-            <input
-              type="text"
-              id="filterSkillCode"
-              className="form-control"
-              placeholder="Tìm theo mã..."
-              value={inputCode}
-              onChange={(e) => setInputCode(e.target.value)}
-            />
-          </div>
-          <div className="form-group">
-            <label htmlFor="filterSkillName">Tên kỹ năng</label>
-            <input
-              type="text"
-              id="filterSkillName"
-              className="form-control"
-              placeholder="Tìm theo tên..."
-              value={inputName}
-              onChange={(e) => setInputName(e.target.value)}
-            />
-          </div>
-          <div className="form-group">
-            <label htmlFor="filterSkillStatus">Trạng thái</label>
-            <select
-              id="filterSkillStatus"
-              className="form-control"
-              value={inputStatus}
-              onChange={(e) => setInputStatus(e.target.value)}
+    <AdminLayout
+      title={t('manager.skills.title')}
+      filter={
+        <FilterPanel
+          fields={[
+            {
+              name: 'code',
+              label: t('manager.skills.code'),
+              placeholder: t('manager.skills.placeholderCode'),
+            },
+            {
+              name: 'name',
+              label: t('manager.skills.name'),
+              placeholder: t('manager.skills.placeholderName'),
+            },
+            {
+              name: 'status',
+              label: t('manager.skills.status'),
+              type: 'select',
+              options: [
+                { label: t('common.status.all'), value: '' },
+                { label: t('common.status.active'), value: 'A' },
+                { label: t('common.status.inactive'), value: 'D' },
+              ],
+            },
+          ]}
+          initialValues={{
+            code: filterCode,
+            name: filterName,
+            status: filterStatus,
+          }}
+          onSearch={(filters) => {
+            setFilterCode(filters.code || '');
+            setFilterName(filters.name || '');
+            setFilterStatus(filters.status || '');
+            setPage(0);
+          }}
+          showReset
+          onReset={() => {
+            setFilterCode('');
+            setFilterName('');
+            setFilterStatus('');
+            setPage(0);
+          }}
+        />
+      }
+      modal={
+        <Modal
+          isOpen={isOpen}
+          onClose={handleClose}
+          title={t('manager.skills.detailTitle', { name: skillName })}
+          size="md"
+          readOnly={true}
+          closeOnOverlayClick={true}
+        >
+          <form onSubmit={(e) => e.preventDefault()}>
+            <fieldset
+              disabled
+              className="d-flex flex-column gap-3"
+              style={{ border: 'none', padding: 0, margin: 0 }}
             >
-              <option value="">Tất cả</option>
-              <option value="A">Hoạt động</option>
-              <option value="D">Ngừng hoạt động</option>
-            </select>
-          </div>
-          <div className="form-group flex-end">
-            <button onClick={handleSearch} className="btn btn-primary">
-              <Search size={18} /> Tìm kiếm
+              <div className="form-item">
+                <label htmlFor="skillFormCode">{t('manager.skills.code')}</label>
+                <input
+                  type="text"
+                  id="skillFormCode"
+                  required
+                  placeholder="Ví dụ: SKILL_SECURITY"
+                  pattern="^[a-zA-Z0-9_]+$"
+                  value={skillCode}
+                  onChange={(e) => setSkillCode(e.target.value)}
+                />
+              </div>
+
+              <div className="form-item">
+                <label htmlFor="skillFormName">{t('manager.skills.name')}</label>
+                <input
+                  type="text"
+                  id="skillFormName"
+                  required
+                  placeholder="Ví dụ: Bảo vệ an ninh"
+                  value={skillName}
+                  onChange={(e) => setSkillName(e.target.value)}
+                />
+              </div>
+
+              <div className="form-item">
+                <label htmlFor="skillFormDesc">{t('manager.skills.descriptionLabel')}</label>
+                <textarea
+                  id="skillFormDesc"
+                  rows={3}
+                  placeholder={t('manager.skills.desc')}
+                  value={skillDesc}
+                  onChange={(e) => setSkillDesc(e.target.value)}
+                  className="form-control"
+                  style={{
+                    width: '100%',
+                    padding: '0.5rem',
+                    borderRadius: '8px',
+                    border: '1px solid var(--surface-border)',
+                    background: 'rgba(255,255,255,0.03)',
+                    color: 'var(--text-main)',
+                  }}
+                />
+              </div>
+
+              {editingSkill && (
+                <div className="form-item">
+                  <label htmlFor="skillFormStatus">{t('manager.skills.status')}</label>
+                  <select
+                    id="skillFormStatus"
+                    className="form-control"
+                    value={skillStatus}
+                    onChange={(e) => setSkillStatus(e.target.value as 'A' | 'D')}
+                  >
+                    <option value="A">{t('common.status.active')}</option>
+                    <option value="D">{t('common.status.inactive')}</option>
+                  </select>
+                </div>
+              )}
+            </fieldset>
+          </form>
+        </Modal>
+      }
+    >
+      <DataGrid
+        rows={skillsList}
+        loading={isLoading}
+        showIndexColumn
+        showActionColumn
+        actionColumnHeader={t('common.table.actions')}
+        emptyDataText={t('manager.skills.empty')}
+        loadingText={t('manager.skills.loading')}
+        multiSort
+        sorts={sorts}
+        onSort={setSorts}
+        onRowClick={handleOpenEdit}
+        columns={[
+          {
+            id: 'code',
+            header: t('manager.skills.code'),
+            sortable: true,
+            render: (skill: any) => (
+              <code>
+                <strong>{skill.code}</strong>
+              </code>
+            ),
+          },
+          {
+            id: 'name',
+            header: t('manager.skills.name'),
+            sortable: true,
+            render: (skill: any) => (
+              <strong className="d-flex text-nowrap align-items-center gap-3">{skill.name}</strong>
+            ),
+          },
+          {
+            id: 'status',
+            header: t('manager.skills.status'),
+            sortable: true,
+            render: (skill: any) => {
+              const isActive = skill.status === 'A' || skill.status === 'ACTIVE';
+              return (
+                <span className={`badge ${isActive ? 'badge-success' : 'badge-error'}`}>
+                  {isActive ? t('common.status.active') : t('common.status.inactive')}
+                </span>
+              );
+            },
+          },
+          {
+            id: 'createdAt',
+            header: t('common.table.createdAt'),
+            sortable: true,
+            render: (skill: any) => (
+              <span className="badge badge-outline">{formatDateTime(skill.createdAt || '')}</span>
+            ),
+          },
+        ]}
+        actionColumnRender={(skill: any) => (
+          <div className="cell-actions" style={{ display: 'flex', gap: '0.5rem' }}>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                handleOpenEdit(skill);
+              }}
+              className="btn btn-outline btn-sm"
+              title={t('common.action.view')}
+            >
+              {t('common.action.view')}
             </button>
           </div>
-        </div>
-      </div>
-
-      {/* Skills list table */}
-      <div className="glass-panel">
-        <div className="table-container">
-          {isLoading ? (
-            <div className="text-center py-5 text-muted">Đang tải danh sách kỹ năng...</div>
-          ) : (
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>STT</th>
-                  <th>Mã kỹ năng</th>
-                  <th>Tên kỹ năng</th>
-                  <th>Trạng thái</th>
-                  <th>Ngày tạo</th>
-                  <th>Thao tác</th>
-                </tr>
-              </thead>
-              <tbody>
-                {skillsList.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="empty-state">
-                      Không tìm thấy kỹ năng nào.
-                    </td>
-                  </tr>
-                ) : (
-                  skillsList.map((skill, index) => {
-                    const isActive = skill.status === 'A' || skill.status === 'ACTIVE';
-                    return (
-                      <tr key={skill.id}>
-                        <td>{page * size + index + 1}</td>
-                        <td>
-                          <strong>{skill.code}</strong>
-                        </td>
-                        <td>{skill.name}</td>
-                        <td>
-                          <span className={`badge ${isActive ? 'badge-success' : 'badge-error'}`}>
-                            {isActive ? 'Hoạt động' : 'Ngừng hoạt động'}
-                          </span>
-                        </td>
-                        <td>
-                          <span className="badge badge-outline">
-                            {formatDateTimeVi(skill.createdAt || '')}
-                          </span>
-                        </td>
-                        <td className="cell-actions">
-                          <div className="cell-actions" style={{ display: 'flex', gap: '0.5rem' }}>
-                            <button
-                              onClick={() => handleOpenEdit(skill)}
-                              className="btn btn-outline btn-sm"
-                              title="Chi tiết"
-                            >
-                              Chi tiết
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          )}
-        </div>
-
-        {/* Pagination */}
-        {totalPages > 1 && (
-          <Pagination
-            page={page}
-            size={size}
-            totalPages={totalPages}
-            totalElements={totalElements}
-            setPage={setPage}
-            setSize={setSize}
-          />
         )}
-      </div>
-
-      {/* Create / Edit Modal */}
-      {isOpen && (
-        <div className="modal-overlay show" onClick={handleClose}>
-          <div
-            className="modal-container"
-            onClick={(e) => e.stopPropagation()}
-            style={{ maxWidth: '500px' }}
-          >
-            <div className="modal-header">
-              <h2>Chi tiết Kỹ năng: {skillName}</h2>
-              <button className="close-modal" onClick={handleClose}>
-                &times;
-              </button>
-            </div>
-            <form onSubmit={(e) => e.preventDefault()}>
-              <fieldset disabled style={{ border: 'none', padding: 0, margin: 0 }}>
-                <div className="form-group">
-                  <label htmlFor="skillFormCode">Mã kỹ năng</label>
-                  <input
-                    type="text"
-                    id="skillFormCode"
-                    required
-                    placeholder="Ví dụ: SKILL_SECURITY"
-                    pattern="^[a-zA-Z0-9_]+$"
-                    value={skillCode}
-                    onChange={(e) => setSkillCode(e.target.value)}
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label htmlFor="skillFormName">Tên kỹ năng</label>
-                  <input
-                    type="text"
-                    id="skillFormName"
-                    required
-                    placeholder="Ví dụ: Bảo vệ an ninh"
-                    value={skillName}
-                    onChange={(e) => setSkillName(e.target.value)}
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label htmlFor="skillFormDesc">Mô tả</label>
-                  <textarea
-                    id="skillFormDesc"
-                    rows={3}
-                    placeholder="Mô tả kỹ năng (không bắt buộc)..."
-                    value={skillDesc}
-                    onChange={(e) => setSkillDesc(e.target.value)}
-                    className="form-control"
-                    style={{
-                      width: '100%',
-                      padding: '0.5rem',
-                      borderRadius: '8px',
-                      border: '1px solid var(--surface-border)',
-                      background: 'rgba(255,255,255,0.03)',
-                      color: 'var(--text-main)',
-                    }}
-                  />
-                </div>
-
-                {editingSkill && (
-                  <div className="form-group">
-                    <label htmlFor="skillFormStatus">Trạng thái</label>
-                    <select
-                      id="skillFormStatus"
-                      className="form-control"
-                      value={skillStatus}
-                      onChange={(e) => setSkillStatus(e.target.value as 'A' | 'D')}
-                    >
-                      <option value="A">Hoạt động</option>
-                      <option value="D">Ngừng hoạt động</option>
-                    </select>
-                  </div>
-                )}
-              </fieldset>
-
-              <div className="modal-footer mt-4 pt-3 border-top">
-                <button type="button" onClick={handleClose} className="btn btn-outline">
-                  Đóng
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-    </div>
+        pagination={{
+          page,
+          size,
+          totalPages,
+          totalElements,
+          setPage,
+          setSize,
+          show: totalElements > 0,
+        }}
+      />
+    </AdminLayout>
   );
 };
+
 export default SkillManagementPage;

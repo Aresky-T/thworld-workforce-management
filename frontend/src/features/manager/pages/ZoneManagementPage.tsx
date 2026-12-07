@@ -1,34 +1,30 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useAuthStore } from '@/store/useAuthStore';
 import api from '@/apis';
-import { Layers, Search } from 'lucide-react';
-import Pagination from '@/components/common/Pagination';
-import { formatDateTimeVi } from '@/utils/dateHelper';
+import { MapPinCheckInside } from 'lucide-react';
+import { formatDateTime } from '@/utils/dateHelper';
+import { useTranslation } from 'react-i18next';
+import { useStaffStore } from '@/store/useStaffStore';
+import Modal from '@/components/common/Modal';
+import AdminLayout from '@/layouts/AdminLayout';
+import FilterPanel from '@/components/common/FilterPanel';
+import DataGrid from '@/components/common/DataGrid';
+import type { SortItem } from '@/types/api.types';
+import { buildSortParam } from '@/apis/config';
 
 export const ZoneManagementPage = () => {
-  const { activeBranchId } = useAuthStore();
+  const { t } = useTranslation();
+  const branchId = useStaffStore().branchId;
 
   // Filters & Pagination
   const [page, setPage] = useState(0);
   const [size, setSize] = useState(10);
-
-  // Local input states
-  const [inputCode, setInputCode] = useState('');
-  const [inputName, setInputName] = useState('');
-  const [inputStatus, setInputStatus] = useState('');
+  const [sorts, setSorts] = useState<SortItem[]>([{ colId: 'createdAt', direction: 'desc' }]);
 
   // Actual search query states
   const [filterCode, setFilterCode] = useState('');
   const [filterName, setFilterName] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
-
-  const handleSearch = () => {
-    setFilterCode(inputCode);
-    setFilterName(inputName);
-    setFilterStatus(inputStatus);
-    setPage(0);
-  };
 
   // Modals state
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -44,9 +40,10 @@ export const ZoneManagementPage = () => {
   const { data: zonesRes, isLoading } = useQuery({
     queryKey: [
       'branchZonesManager',
-      activeBranchId,
+      branchId,
       page,
       size,
+      sorts,
       filterCode,
       filterName,
       filterStatus,
@@ -54,14 +51,14 @@ export const ZoneManagementPage = () => {
     queryFn: () =>
       api.common.getAllZonesWithFilter(
         {
-          branchId: activeBranchId,
+          branchId: branchId,
           code: filterCode || undefined,
           name: filterName || undefined,
           status: filterStatus || undefined,
         },
-        { page, size, sort: ['createdAt,desc'] }
+        { page, size, sort: buildSortParam(sorts) }
       ),
-    enabled: !!activeBranchId,
+    enabled: !!branchId,
   });
   const zonesResData = zonesRes?.data?.data;
   const zones = zonesResData?.content || [];
@@ -84,238 +81,206 @@ export const ZoneManagementPage = () => {
   };
 
   return (
-    <div className="tab-pane active">
-      {/* Top action bar */}
-      <div
-        className="glass-panel mb-3 d-flex justify-content-between align-items-center"
-        style={{ padding: '1rem 1.5rem' }}
-      >
-        <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0 }}>Quản lý Khu vực (Zones)</h3>
-      </div>
-
-      {/* Filter panel */}
-      <div className="glass-panel search-panel mb-3" style={{ padding: '1.25rem' }}>
-        <div
-          className="search-grid"
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-            gap: '1rem',
+    <AdminLayout
+      title={t('manager.zones.title')}
+      filter={
+        <FilterPanel
+          fields={[
+            {
+              name: 'code',
+              label: t('manager.zones.code'),
+              placeholder: t('manager.zones.placeholderCode'),
+            },
+            {
+              name: 'name',
+              label: t('manager.zones.name'),
+              placeholder: t('manager.zones.placeholderName'),
+            },
+            {
+              name: 'status',
+              label: t('common.table.status'),
+              type: 'select',
+              options: [
+                { label: t('common.status.all'), value: '' },
+                { label: t('common.status.active'), value: 'A' },
+                { label: t('common.status.inactive'), value: 'D' },
+              ],
+            },
+          ]}
+          initialValues={{
+            code: filterCode,
+            name: filterName,
+            status: filterStatus,
           }}
+          onSearch={(filters) => {
+            setFilterCode(filters.code || '');
+            setFilterName(filters.name || '');
+            setFilterStatus(filters.status || '');
+            setPage(0);
+          }}
+          showReset
+          onReset={() => {
+            setFilterCode('');
+            setFilterName('');
+            setFilterStatus('');
+            setPage(0);
+          }}
+        />
+      }
+      modal={
+        <Modal
+          isOpen={isModalOpen}
+          onClose={handleCloseModal}
+          title={t('manager.zones.detailTitle', { name })}
+          size="md"
+          readOnly={true}
+          closeOnOverlayClick={true}
         >
-          <div className="form-group mb-0">
-            <label htmlFor="filterZoneCode">Mã khu vực</label>
-            <input
-              id="filterZoneCode"
-              type="text"
-              className="form-control"
-              placeholder="Tìm theo mã khu vực..."
-              value={inputCode}
-              onChange={(e) => setInputCode(e.target.value)}
-            />
-          </div>
-          <div className="form-group mb-0">
-            <label htmlFor="filterZoneName">Tên khu vực</label>
-            <input
-              id="filterZoneName"
-              type="text"
-              className="form-control"
-              placeholder="Tìm theo tên khu vực..."
-              value={inputName}
-              onChange={(e) => setInputName(e.target.value)}
-            />
-          </div>
-          <div className="form-group mb-0">
-            <label htmlFor="filterZoneStatus">Trạng thái</label>
-            <select
-              id="filterZoneStatus"
-              className="form-control"
-              value={inputStatus}
-              onChange={(e) => setInputStatus(e.target.value)}
+          <fieldset
+            disabled
+            className="d-flex flex-column gap-3"
+            style={{ border: 'none', padding: 0, margin: 0 }}
+          >
+            <div className="form-item">
+              <label>{t('manager.zones.code')}</label>
+              <input
+                type="text"
+                required
+                value={code}
+                onChange={(e) => setCode(e.target.value.toUpperCase())}
+                placeholder={t('manager.zones.placeholderCode')}
+              />
+            </div>
+
+            <div className="form-item">
+              <label>{t('manager.zones.name')}</label>
+              <input
+                type="text"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder={t('manager.zones.placeholderName')}
+              />
+            </div>
+
+            <div className="form-item">
+              <label>{t('manager.zones.capacity')}</label>
+              <input
+                type="number"
+                required
+                min={1}
+                value={capacity}
+                onChange={(e) => setCapacity(Number(e.target.value))}
+                placeholder="10"
+              />
+            </div>
+
+            <div className="form-item">
+              <label>{t('manager.zones.descriptionLabel')}</label>
+              <textarea
+                className="form-control"
+                rows={3}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder={t('manager.zones.desc')}
+              />
+            </div>
+
+            <div className="form-item">
+              <label>{t('common.table.status')}</label>
+              <select
+                className="form-control"
+                value={status}
+                onChange={(e) => setStatus(e.target.value as any)}
+              >
+                <option value="A">{t('common.status.active')}</option>
+                <option value="D">{t('common.status.inactive')}</option>
+              </select>
+            </div>
+          </fieldset>
+        </Modal>
+      }
+    >
+      <DataGrid
+        rows={zones}
+        loading={isLoading}
+        showIndexColumn
+        showActionColumn
+        actionColumnHeader={t('common.table.actions')}
+        emptyDataText={t('manager.zones.empty')}
+        loadingText={t('manager.zones.loading')}
+        multiSort
+        sorts={sorts}
+        onSort={setSorts}
+        onRowClick={handleOpenEdit}
+        columns={[
+          {
+            id: 'code',
+            header: t('manager.zones.code'),
+            sortable: true,
+            render: (zone: any) => (
+              <code>
+                <strong>{zone.code}</strong>
+              </code>
+            ),
+          },
+          {
+            id: 'name',
+            header: t('manager.zones.name'),
+            sortable: true,
+            render: (zone: any) => (
+              <strong className="d-flex text-nowrap align-items-center gap-3">
+                <MapPinCheckInside size={14} className="text-primary" /> {zone.name}
+              </strong>
+            ),
+          },
+          {
+            id: 'status',
+            header: t('common.table.status'),
+            sortable: true,
+            render: (zone: any) => {
+              const isActive = zone.status === 'A';
+              return (
+                <span className={`badge ${isActive ? 'badge-success' : 'badge-error'}`}>
+                  {isActive ? t('common.status.active') : t('common.status.inactive')}
+                </span>
+              );
+            },
+          },
+          {
+            id: 'createdAt',
+            header: t('common.table.createdAt'),
+            sortable: true,
+            render: (zone: any) => (
+              <span className="badge badge-outline">{formatDateTime(zone.createdAt || '')}</span>
+            ),
+          },
+        ]}
+        actionColumnRender={(zone: any) => (
+          <div className="cell-actions" style={{ display: 'flex', gap: '0.5rem' }}>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                handleOpenEdit(zone);
+              }}
+              className="btn btn-outline btn-sm"
+              title={t('common.action.view')}
             >
-              <option value="">Tất cả trạng thái</option>
-              <option value="A">Hoạt động</option>
-              <option value="D">Ngừng hoạt động</option>
-            </select>
-          </div>
-          <div className="form-group mb-0 flex-end">
-            <button type="button" className="btn btn-primary" onClick={handleSearch}>
-              <Search size={18} /> Tìm kiếm
+              {t('common.action.view')}
             </button>
           </div>
-        </div>
-      </div>
-
-      {/* Zones table */}
-      <div className="glass-panel">
-        <div className="table-container">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>STT</th>
-                <th>Mã khu vực</th>
-                <th>Tên khu vực làm việc</th>
-                <th>Trạng thái</th>
-                <th>Ngày tạo</th>
-                <th>Thao tác</th>
-              </tr>
-            </thead>
-            <tbody>
-              {isLoading ? (
-                <tr>
-                  <td
-                    colSpan={6}
-                    style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}
-                  >
-                    Đang tải danh sách khu vực...
-                  </td>
-                </tr>
-              ) : zones.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={6}
-                    className="empty-state"
-                    style={{ textAlign: 'center', padding: '2rem' }}
-                  >
-                    Không tìm thấy khu vực nào cho chi nhánh này.
-                  </td>
-                </tr>
-              ) : (
-                zones.map((zone, index) => {
-                  const isActive = zone.status === 'A';
-                  return (
-                    <tr key={zone.id}>
-                      <td>{page * size + index + 1}</td>
-                      <td>
-                        <code>{zone.code}</code>
-                      </td>
-                      <td>
-                        <strong className="d-flex align-items-center gap-3">
-                          <Layers size={14} className="text-primary" /> {zone.name}
-                        </strong>
-                      </td>
-                      <td>
-                        <span className={`badge ${isActive ? 'badge-success' : 'badge-error'}`}>
-                          {isActive ? 'Hoạt động' : 'Tạm dừng'}
-                        </span>
-                      </td>
-                      <td>
-                        <span className="badge badge-outline">
-                          {formatDateTimeVi(zone.createdAt || '')}
-                        </span>
-                      </td>
-                      <td>
-                        <div className="cell-actions" style={{ display: 'flex', gap: '0.5rem' }}>
-                          <button
-                            onClick={() => handleOpenEdit(zone)}
-                            className="btn btn-outline btn-sm"
-                            title="Chi tiết khu vực"
-                          >
-                            Chi tiết
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Pagination */}
-        {pageData.totalElements > 0 && (
-          <Pagination
-            page={page}
-            size={size}
-            totalPages={pageData.totalPages}
-            totalElements={pageData.totalElements}
-            setPage={setPage}
-            setSize={setSize}
-          />
         )}
-      </div>
-
-      {/* Create / Edit Modal */}
-      {isModalOpen && (
-        <div className="modal-overlay show" onClick={handleCloseModal}>
-          <div className="modal-container" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h2>Chi tiết khu vực làm việc: {name}</h2>
-              <button className="close-modal" onClick={handleCloseModal}>
-                &times;
-              </button>
-            </div>
-            <form onSubmit={(e) => e.preventDefault()}>
-              <fieldset disabled style={{ border: 'none', padding: 0, margin: 0 }}>
-                <div className="form-group">
-                  <label>Mã khu vực (Ví dụ: Z_A, ZONE_1)</label>
-                  <input
-                    type="text"
-                    required
-                    value={code}
-                    onChange={(e) => setCode(e.target.value.toUpperCase())}
-                    placeholder="Mã vùng..."
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label>Tên khu vực</label>
-                  <input
-                    type="text"
-                    required
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Ví dụ: Phân xưởng A, Kho hàng..."
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label>Sức chứa nhân viên tối đa / ca trực</label>
-                  <input
-                    type="number"
-                    required
-                    min={1}
-                    value={capacity}
-                    onChange={(e) => setCapacity(Number(e.target.value))}
-                    placeholder="Nhập số lượng người tối đa..."
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label>Mô tả chi tiết</label>
-                  <textarea
-                    className="form-control"
-                    rows={3}
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    placeholder="Vị trí địa lý, nhiệm vụ..."
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label>Trạng thái hoạt động</label>
-                  <select
-                    className="form-control"
-                    value={status}
-                    onChange={(e) => setStatus(e.target.value as any)}
-                  >
-                    <option value="A">Hoạt động</option>
-                    <option value="D">Ngừng hoạt động</option>
-                  </select>
-                </div>
-              </fieldset>
-
-              <div className="modal-footer mt-4 pt-3 border-top">
-                <button type="button" onClick={handleCloseModal} className="btn btn-outline">
-                  Đóng
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-    </div>
+        pagination={{
+          page,
+          size,
+          totalPages: pageData.totalPages,
+          totalElements: pageData.totalElements,
+          setPage,
+          setSize,
+          show: pageData.totalElements > 0,
+        }}
+      />
+    </AdminLayout>
   );
 };
 

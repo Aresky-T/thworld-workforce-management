@@ -1,37 +1,30 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useAuthStore } from '@/store/useAuthStore';
 import api from '@/apis';
-import Pagination from '@/components/common/Pagination';
-import { formatDateTimeVi } from '@/utils/dateHelper';
-import { Search } from 'lucide-react';
+import Modal from '@/components/common/Modal';
+import { formatDateTime } from '@/utils/dateHelper';
+import { useTranslation } from 'react-i18next';
+import { useStaffStore } from '@/store/useStaffStore';
+import AdminLayout from '@/layouts/AdminLayout';
+import FilterPanel from '@/components/common/FilterPanel';
+import DataGrid from '@/components/common/DataGrid';
+import type { SortItem } from '@/types/api.types';
+import { buildSortParam } from '@/apis/config';
 
 export const ShiftManagementPage = () => {
-  const { activeBranchId } = useAuthStore();
+  const { t } = useTranslation();
+  const branchId = useStaffStore().branchId;
 
   // Filters & Pagination
   const [page, setPage] = useState(0);
   const [size, setSize] = useState(10);
-
-  // Local input states
-  const [inputCode, setInputCode] = useState('');
-  const [inputName, setInputName] = useState('');
-  const [inputShiftType, setInputShiftType] = useState('');
-  const [inputStatus, setInputStatus] = useState('');
+  const [sorts, setSorts] = useState<SortItem[]>([{ colId: 'createdAt', direction: 'desc' }]);
 
   // Actual search query states
   const [filterCode, setFilterCode] = useState('');
   const [filterName, setFilterName] = useState('');
   const [filterShiftType, setFilterShiftType] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
-
-  const handleSearch = () => {
-    setFilterCode(inputCode);
-    setFilterName(inputName);
-    setFilterShiftType(inputShiftType);
-    setFilterStatus(inputStatus);
-    setPage(0);
-  };
 
   // Modals state
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -50,9 +43,10 @@ export const ShiftManagementPage = () => {
   const { data: shiftsRes, isLoading } = useQuery({
     queryKey: [
       'branchShiftsManager',
-      activeBranchId,
+      branchId,
       page,
       size,
+      sorts,
       filterCode,
       filterName,
       filterShiftType,
@@ -61,15 +55,15 @@ export const ShiftManagementPage = () => {
     queryFn: () =>
       api.common.getAllShiftsWithFilter(
         {
-          branchId: activeBranchId,
+          branchId: branchId,
           code: filterCode || undefined,
           name: filterName || undefined,
           shiftType: filterShiftType || undefined,
           status: filterStatus || undefined,
         },
-        { page, size, sort: ['createdAt,desc'] }
+        { page, size, sort: buildSortParam(sorts) }
       ),
-    enabled: !!activeBranchId,
+    enabled: !!branchId,
   });
   const shiftsResData = shiftsRes?.data?.data;
   const shifts = shiftsResData?.content || [];
@@ -95,310 +89,288 @@ export const ShiftManagementPage = () => {
   };
 
   const renderShiftType = (type: string) => {
-    switch (type) {
-      case 'MORNING':
-        return <span className="badge badge-outline">Ca sáng (Morning)</span>;
-      case 'AFTERNOON':
-        return <span className="badge badge-outline">Ca chiều (Afternoon)</span>;
-      case 'NIGHT':
-        return <span className="badge badge-outline">Ca đêm (Night)</span>;
-      default:
-        return <span className="badge badge-outline">{type}</span>;
+    const key = `manager.shifts.typeOption.${type}`;
+    if (t(key) !== key) {
+      return <span className="badge badge-outline">{t(key)}</span>;
     }
+    return <span className="badge badge-outline">{type}</span>;
   };
 
   return (
-    <div className="tab-pane active">
-      {/* Top action bar */}
-      <div
-        className="glass-panel mb-3 d-flex justify-content-between align-items-center"
-        style={{ padding: '1rem 1.5rem' }}
-      >
-        <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0 }}>
-          Quản lý Ca làm việc (Shifts)
-        </h3>
-      </div>
-
-      {/* Filter panel */}
-      <div className="glass-panel search-panel mb-3" style={{ padding: '1.25rem' }}>
-        <div
-          className="search-grid"
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-            gap: '1rem',
+    <AdminLayout
+      title={t('manager.shifts.title')}
+      filter={
+        <FilterPanel
+          fields={[
+            {
+              name: 'code',
+              label: t('manager.shifts.code'),
+              placeholder: t('manager.shifts.placeholderCode'),
+            },
+            {
+              name: 'name',
+              label: t('manager.shifts.name'),
+              placeholder: t('manager.shifts.placeholderName'),
+            },
+            {
+              name: 'shiftType',
+              label: t('manager.shifts.shiftType'),
+              type: 'select',
+              options: [
+                { label: t('manager.shifts.allTypes'), value: '' },
+                { label: t('manager.shifts.typeOption.MORNING'), value: 'MORNING' },
+                { label: t('manager.shifts.typeOption.AFTERNOON'), value: 'AFTERNOON' },
+                { label: t('manager.shifts.typeOption.NIGHT'), value: 'NIGHT' },
+              ],
+            },
+            {
+              name: 'status',
+              label: t('common.table.status'),
+              type: 'select',
+              options: [
+                { label: t('common.status.all'), value: '' },
+                { label: t('common.status.active'), value: 'A' },
+                { label: t('common.status.inactive'), value: 'D' },
+              ],
+            },
+          ]}
+          initialValues={{
+            code: filterCode,
+            name: filterName,
+            shiftType: filterShiftType,
+            status: filterStatus,
           }}
+          onSearch={(filters) => {
+            setFilterCode(filters.code || '');
+            setFilterName(filters.name || '');
+            setFilterShiftType(filters.shiftType || '');
+            setFilterStatus(filters.status || '');
+            setPage(0);
+          }}
+          showReset
+          onReset={() => {
+            setFilterCode('');
+            setFilterName('');
+            setFilterShiftType('');
+            setFilterStatus('');
+            setPage(0);
+          }}
+        />
+      }
+      modal={
+        <Modal
+          isOpen={isModalOpen}
+          onClose={handleCloseModal}
+          title={t('manager.shifts.detailTitle', { name })}
+          size="md"
+          readOnly={true}
+          closeOnOverlayClick={true}
         >
-          <div className="form-group mb-0">
-            <label htmlFor="filterShiftCode">Mã ca làm</label>
-            <input
-              id="filterShiftCode"
-              type="text"
-              className="form-control"
-              placeholder="Tìm theo mã ca..."
-              value={inputCode}
-              onChange={(e) => setInputCode(e.target.value)}
-            />
-          </div>
-          <div className="form-group mb-0">
-            <label htmlFor="filterShiftName">Tên ca làm</label>
-            <input
-              id="filterShiftName"
-              type="text"
-              className="form-control"
-              placeholder="Tìm theo tên ca..."
-              value={inputName}
-              onChange={(e) => setInputName(e.target.value)}
-            />
-          </div>
-          <div className="form-group mb-0">
-            <label htmlFor="filterShiftType">Loại ca</label>
-            <select
-              id="filterShiftType"
-              className="form-control"
-              value={inputShiftType}
-              onChange={(e) => setInputShiftType(e.target.value)}
+          <form onSubmit={(e) => e.preventDefault()}>
+            <fieldset
+              disabled
+              className="d-flex flex-column gap-3"
+              style={{ border: 'none', padding: 0, margin: 0 }}
             >
-              <option value="">Tất cả loại ca</option>
-              <option value="MORNING">Ca sáng (Morning)</option>
-              <option value="AFTERNOON">Ca chiều (Afternoon)</option>
-              <option value="NIGHT">Ca đêm (Night)</option>
-            </select>
-          </div>
-          <div className="form-group mb-0">
-            <label htmlFor="filterShiftStatus">Trạng thái</label>
-            <select
-              id="filterShiftStatus"
-              className="form-control"
-              value={inputStatus}
-              onChange={(e) => setInputStatus(e.target.value)}
+              <div className="form-item">
+                <label>{t('manager.shifts.code')}</label>
+                <input
+                  type="text"
+                  required
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.toUpperCase())}
+                  placeholder={t('manager.shifts.placeholderCode')}
+                />
+              </div>
+
+              <div className="form-item">
+                <label>{t('manager.shifts.name')}</label>
+                <input
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder={t('manager.shifts.placeholderName')}
+                />
+              </div>
+
+              <div className="form-row">
+                <div className="form-item">
+                  <label>{t('manager.shifts.startTime')}</label>
+                  <input
+                    type="time"
+                    required
+                    value={startTime}
+                    onChange={(e) => setStartTime(e.target.value)}
+                  />
+                </div>
+                <div className="form-item">
+                  <label>{t('manager.shifts.endTime')}</label>
+                  <input
+                    type="time"
+                    required
+                    value={endTime}
+                    onChange={(e) => setEndTime(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="form-row">
+                <div className="form-item">
+                  <label>{t('manager.shifts.duration')}</label>
+                  <input
+                    type="number"
+                    step="0.5"
+                    required
+                    value={durationHours}
+                    onChange={(e) => setDurationHours(Number(e.target.value))}
+                  />
+                </div>
+                <div className="form-item">
+                  <label>{t('manager.shifts.breakTime')}</label>
+                  <input
+                    type="number"
+                    required
+                    value={breakMinutes}
+                    onChange={(e) => setBreakMinutes(Number(e.target.value))}
+                  />
+                </div>
+              </div>
+
+              <div className="form-row">
+                <div className="form-item">
+                  <label>{t('manager.shifts.color')}</label>
+                  <input
+                    type="color"
+                    value={colorCode}
+                    onChange={(e) => setColorCode(e.target.value)}
+                    style={{ height: '38px', padding: '2px', cursor: 'pointer' }}
+                  />
+                </div>
+                <div className="form-item">
+                  <label>{t('common.table.status')}</label>
+                  <select
+                    className="form-control"
+                    value={status}
+                    onChange={(e) => setStatus(e.target.value as any)}
+                  >
+                    <option value="A">{t('common.status.active')}</option>
+                    <option value="D">{t('common.status.inactive')}</option>
+                  </select>
+                </div>
+              </div>
+            </fieldset>
+          </form>
+        </Modal>
+      }
+    >
+      <DataGrid
+        rows={shifts}
+        loading={isLoading}
+        showIndexColumn
+        showActionColumn
+        actionColumnHeader={t('common.table.actions')}
+        emptyDataText={t('manager.shifts.empty')}
+        loadingText={t('manager.shifts.loading')}
+        multiSort
+        sorts={sorts}
+        onSort={setSorts}
+        onRowClick={handleOpenEdit}
+        columns={[
+          {
+            id: 'code',
+            header: t('manager.shifts.code'),
+            sortable: true,
+            render: (shift: any) => (
+              <code>
+                <strong>{shift.code}</strong>
+              </code>
+            ),
+          },
+          {
+            id: 'name',
+            header: t('manager.shifts.name'),
+            sortable: true,
+            render: (shift: any) => (
+              <strong className="d-flex text-nowrap align-items-center gap-3">{shift.name}</strong>
+            ),
+          },
+          {
+            id: 'time',
+            header: t('manager.shifts.time'),
+            render: (shift: any) => (
+              <span className="badge badge-primary">
+                <strong>
+                  {shift.startTime?.slice(0, 5)} - {shift.endTime?.slice(0, 5)}
+                </strong>
+              </span>
+            ),
+          },
+          {
+            id: 'durationHours',
+            header: t('manager.shifts.duration'),
+            sortable: true,
+            render: (shift: any) => t('manager.shifts.hours', { count: shift.durationHours }),
+          },
+          {
+            id: 'breakMinutes',
+            header: t('manager.shifts.breakTime'),
+            sortable: true,
+            render: (shift: any) => t('manager.shifts.minutes', { count: shift.breakMinutes }),
+          },
+          {
+            id: 'shiftType',
+            header: t('manager.shifts.shiftType'),
+            sortable: true,
+            render: (shift: any) => <small>{renderShiftType(shift.shiftType || '')}</small>,
+          },
+          {
+            id: 'status',
+            header: t('common.table.status'),
+            sortable: true,
+            render: (shift: any) => {
+              const isActive = shift.status === 'A';
+              return (
+                <span className={`badge ${isActive ? 'badge-success' : 'badge-error'}`}>
+                  {isActive ? t('common.status.active') : t('common.status.inactive')}
+                </span>
+              );
+            },
+          },
+          {
+            id: 'createdAt',
+            header: t('common.table.createdAt'),
+            sortable: true,
+            render: (shift: any) => (
+              <span className="badge badge-outline">{formatDateTime(shift.createdAt || '')}</span>
+            ),
+          },
+        ]}
+        actionColumnRender={(shift: any) => (
+          <div className="cell-actions" style={{ display: 'flex', gap: '0.5rem' }}>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                handleOpenEdit(shift);
+              }}
+              className="btn btn-outline btn-sm"
+              title={t('common.action.view')}
             >
-              <option value="">Tất cả trạng thái</option>
-              <option value="A">Hoạt động</option>
-              <option value="D">Ngừng hoạt động</option>
-            </select>
-          </div>
-          <div className="form-group mb-0 flex-end">
-            <button type="button" className="btn btn-primary" onClick={handleSearch}>
-              <Search size={18} /> Tìm kiếm
+              {t('common.action.view')}
             </button>
           </div>
-        </div>
-      </div>
-
-      {/* Shifts table */}
-      <div className="glass-panel">
-        <div className="table-container">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>STT</th>
-                <th>Mã ca</th>
-                <th>Tên ca trực</th>
-                <th>Thời gian</th>
-                <th>Thời lượng</th>
-                <th>Nghỉ giữa ca</th>
-                <th>Loại ca</th>
-                <th>Trạng thái</th>
-                <th>Ngày tạo</th>
-                <th>Thao tác</th>
-              </tr>
-            </thead>
-            <tbody>
-              {isLoading ? (
-                <tr>
-                  <td
-                    colSpan={10}
-                    style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}
-                  >
-                    Đang tải danh sách ca trực...
-                  </td>
-                </tr>
-              ) : shifts.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={10}
-                    className="empty-state"
-                    style={{ textAlign: 'center', padding: '2rem' }}
-                  >
-                    Không tìm thấy ca trực nào cho chi nhánh này.
-                  </td>
-                </tr>
-              ) : (
-                shifts.map((shift, index) => {
-                  const isActive = shift.status === 'A';
-                  return (
-                    <tr key={shift.id}>
-                      <td>{page * size + index + 1}</td>
-                      <td>
-                        <code>{shift.code}</code>
-                      </td>
-                      <td>{shift.name}</td>
-                      <td>
-                        <span className="badge badge-primary">
-                          <strong>
-                            {shift.startTime?.slice(0, 5)} - {shift.endTime?.slice(0, 5)}
-                          </strong>
-                        </span>
-                      </td>
-                      <td>{shift.durationHours} giờ</td>
-                      <td>{shift.breakMinutes} phút</td>
-                      <td>
-                        <small>{renderShiftType(shift.shiftType || '')}</small>
-                      </td>
-                      <td>
-                        <span className={`badge ${isActive ? 'badge-success' : 'badge-error'}`}>
-                          {isActive ? 'Hoạt động' : 'Tạm dừng'}
-                        </span>
-                      </td>
-                      <td>
-                        <span className="badge badge-outline">
-                          {formatDateTimeVi(shift.createdAt || '')}
-                        </span>
-                      </td>
-                      <td>
-                        <div className="cell-actions" style={{ display: 'flex', gap: '0.5rem' }}>
-                          <button
-                            onClick={() => handleOpenEdit(shift)}
-                            className="btn btn-outline btn-sm"
-                            title="Chi tiết ca trực"
-                          >
-                            Chi tiết
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Pagination */}
-        {pageData.totalElements > 0 && (
-          <Pagination
-            page={page}
-            size={size}
-            totalPages={pageData.totalPages}
-            totalElements={pageData.totalElements}
-            setPage={setPage}
-            setSize={setSize}
-          />
         )}
-      </div>
-
-      {/* Create / Edit Modal */}
-      {isModalOpen && (
-        <div className="modal-overlay show" onClick={handleCloseModal}>
-          <div className="modal-container" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h2>Chi tiết ca trực: {name}</h2>
-              <button className="close-modal" onClick={handleCloseModal}>
-                &times;
-              </button>
-            </div>
-            <form onSubmit={(e) => e.preventDefault()}>
-              <fieldset disabled style={{ border: 'none', padding: 0, margin: 0 }}>
-                <div className="form-group">
-                  <label>Mã ca trực (Ví dụ: HC, CA_1)</label>
-                  <input
-                    type="text"
-                    required
-                    value={code}
-                    onChange={(e) => setCode(e.target.value.toUpperCase())}
-                    placeholder="Mã ca trực..."
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label>Tên ca trực</label>
-                  <input
-                    type="text"
-                    required
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Ví dụ: Hành chính, Ca sáng..."
-                  />
-                </div>
-
-                <div className="form-row">
-                  <div className="form-group">
-                    <label>Giờ bắt đầu</label>
-                    <input
-                      type="time"
-                      required
-                      value={startTime}
-                      onChange={(e) => setStartTime(e.target.value)}
-                    />
-                  </div>
-                  <div className="form-group">
-                    <label>Giờ kết thúc</label>
-                    <input
-                      type="time"
-                      required
-                      value={endTime}
-                      onChange={(e) => setEndTime(e.target.value)}
-                    />
-                  </div>
-                </div>
-
-                <div className="form-row">
-                  <div className="form-group">
-                    <label>Thời lượng làm việc (Giờ)</label>
-                    <input
-                      type="number"
-                      step="0.5"
-                      required
-                      value={durationHours}
-                      onChange={(e) => setDurationHours(Number(e.target.value))}
-                    />
-                  </div>
-                  <div className="form-group">
-                    <label>Thời gian nghỉ ngơi (Phút)</label>
-                    <input
-                      type="number"
-                      required
-                      value={breakMinutes}
-                      onChange={(e) => setBreakMinutes(Number(e.target.value))}
-                    />
-                  </div>
-                </div>
-
-                <div className="form-row">
-                  <div className="form-group">
-                    <label>Màu sắc nhận diện lịch</label>
-                    <input
-                      type="color"
-                      value={colorCode}
-                      onChange={(e) => setColorCode(e.target.value)}
-                      style={{ height: '38px', padding: '2px', cursor: 'pointer' }}
-                    />
-                  </div>
-                  <div className="form-group">
-                    <label>Trạng thái hoạt động</label>
-                    <select
-                      className="form-control"
-                      value={status}
-                      onChange={(e) => setStatus(e.target.value as any)}
-                    >
-                      <option value="A">Hoạt động</option>
-                      <option value="D">Ngừng hoạt động</option>
-                    </select>
-                  </div>
-                </div>
-              </fieldset>
-
-              <div className="modal-footer mt-4 pt-3 border-top">
-                <button type="button" onClick={handleCloseModal} className="btn btn-outline">
-                  Đóng
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-    </div>
+        pagination={{
+          page,
+          size,
+          totalPages: pageData.totalPages,
+          totalElements: pageData.totalElements,
+          setPage,
+          setSize,
+          show: pageData.totalElements > 0,
+        }}
+      />
+    </AdminLayout>
   );
 };
 
