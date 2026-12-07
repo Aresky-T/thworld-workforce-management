@@ -1,17 +1,49 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useAuthStore } from '@/store/useAuthStore';
 import api from '@/apis';
 import toast from 'react-hot-toast';
 import { showConfirm } from '@/components/common/ConfirmModal';
+import { useTranslation } from 'react-i18next';
+import type { ScheduleRequirementCreateForm } from '@/types/schedule.types';
+import { useStaffStore } from '@/store/useStaffStore';
+import { resolveIdempotencyErrorMessage } from '@/utils/idempotency';
+import useForm from '@/hooks/useForm';
+import type { SortItem } from '@/types/api.types';
+import { buildSortParam } from '@/apis/config';
 
-export const useScheduleRequirements = (isConfigOpen: boolean, modalTab: string) => {
-  const { activeBranchId, activeBranch } = useAuthStore();
+export interface ScheduleRequirementForm {
+  code: string,
+  name: string;
+  type: 'BY_POSITION' | 'BY_SKILLS',
+  zoneCode: string;
+  shiftCode: string;
+  positionCode: string;
+  dayType: 'WEEKDAY' | 'WEEKEND' | 'HOLIDAY' | 'SPECIFIC_DATE' | '';
+  specificDate: string;
+  priority: number;
+  minStaff: number;
+  effectDate: string;
+  expiryDate: string;
+  status: string;
+  description: string;
+  skills: {
+    skillCode: string,
+    mandatory: boolean,
+  }[];
+}
+
+export const useScheduleRequirements = (isConfigOpen: boolean, zonesCache?: any[], shiftsCache?: any[]) => {
+  const { branchId, branchCode } = useStaffStore();
   const queryClient = useQueryClient();
+  const { t } = useTranslation();
 
   // Filters & Pagination state
   const [reqPage, setReqPage] = useState(0);
   const [reqSize, setReqSize] = useState(10);
+  const [reqSorts, setReqSorts] = useState<SortItem[]>([
+    { colId: 'modifiedAt', direction: 'desc' },
+    { colId: 'createdAt', direction: 'desc' }]
+  )
 
   // Local filter states for requirements
   const [inputReqZoneId, setInputReqZoneId] = useState('');
@@ -19,6 +51,9 @@ export const useScheduleRequirements = (isConfigOpen: boolean, modalTab: string)
   const [inputReqDayType, setInputReqDayType] = useState('');
 
   // Active query parameters for requirements
+  const [filterReqCode, setFilterReqCode] = useState('');
+  const [filterReqName, setFilterReqName] = useState('');
+  const [filterReqType, setFilterReqType] = useState('');
   const [filterReqZoneId, setFilterReqZoneId] = useState('');
   const [filterReqShiftId, setFilterReqShiftId] = useState('');
   const [filterReqDayType, setFilterReqDayType] = useState('');
@@ -26,44 +61,33 @@ export const useScheduleRequirements = (isConfigOpen: boolean, modalTab: string)
   // Form input states for requirements modal
   const [isReqFormOpen, setIsReqFormOpen] = useState(false);
   const [editingReq, setEditingReq] = useState<any>(null);
-  const [reqCode, setReqCode] = useState('');
-  const [reqName, setReqName] = useState('');
-  const [reqType, setReqType] = useState<'BY_POSITION' | 'BY_SKILLS'>('BY_POSITION');
-  const [reqZoneCode, setReqZoneCode] = useState('');
-  const [reqShiftCode, setReqShiftCode] = useState('');
-  const [reqPositionCode, setReqPositionCode] = useState('');
-  const [reqDayType, setReqDayType] = useState<'WEEKDAY' | 'WEEKEND' | 'HOLIDAY' | 'SPECIFIC_DATE'>('WEEKDAY');
-  const [reqSpecificDate, setReqSpecificDate] = useState('');
-  const [reqPriority, setReqPriority] = useState<number>(1);
-  const [reqMinStaff, setReqMinStaff] = useState<number>(1);
-  const [reqEffectDate, setReqEffectDate] = useState('');
-  const [reqExpiryDate, setReqExpiryDate] = useState('');
-  const [reqStatus, setReqStatus] = useState('A');
-  const [reqDesc, setReqDesc] = useState('');
-  const [skillReqs, setSkillReqs] = useState<any[]>([]);
 
   // Fetch Master Data
   const { data: positionsRes } = useQuery({
     queryKey: ['positionsListDropdown'],
     queryFn: () => api.common.getAllPositionsWithFilter({}, { page: 0, size: 1000 }),
-    enabled: isConfigOpen && modalTab === 'requirements',
+    enabled: isConfigOpen,
   });
-  const positionsList = positionsRes?.data?.data?.content || [];
+  const positionsList = useMemo(() => positionsRes?.data?.data?.content || [], [positionsRes]);
 
   const { data: allSkillsRes } = useQuery({
     queryKey: ['allSkillsDropdown'],
     queryFn: () => api.common.getAllSkillsWithFilter({ status: 'A' }, { page: 0, size: 1000 }),
-    enabled: isConfigOpen && modalTab === 'requirements',
+    enabled: isConfigOpen,
   });
-  const activeSkillsList = allSkillsRes?.data?.data?.content || [];
+  const activeSkillsList = useMemo(() => allSkillsRes?.data?.data?.content || [], [allSkillsRes]);
 
   // Fetch schedule requirements list
   const { data: requirementsRes, isLoading: isReqLoading } = useQuery({
     queryKey: [
       'scheduleRequirementsList',
-      activeBranchId,
+      branchId,
       reqPage,
       reqSize,
+      reqSorts,
+      filterReqCode,
+      filterReqName,
+      filterReqType,
       filterReqZoneId,
       filterReqShiftId,
       filterReqDayType,
@@ -71,30 +95,108 @@ export const useScheduleRequirements = (isConfigOpen: boolean, modalTab: string)
     queryFn: () =>
       api.schedule.getAllScheduleRequirementsWithFilter(
         {
-          branchId: activeBranchId,
+          branchId: branchId,
+          code: filterReqCode || undefined,
+          name: filterReqName || undefined,
+          type: filterReqType || undefined,
           zoneId: filterReqZoneId || undefined,
           shiftId: filterReqShiftId || undefined,
           dayType: (filterReqDayType as any) || undefined,
         },
-        { page: reqPage, size: reqSize, sort: ['createdAt,desc'] }
+        { page: reqPage, size: reqSize, sort: buildSortParam(reqSorts) }
       ),
-    enabled: !!activeBranchId && isConfigOpen && modalTab === 'requirements',
+    enabled: !!branchId && isConfigOpen,
   });
   const requirementsData = requirementsRes?.data?.data;
   const requirementsList = requirementsData?.content || [];
-  const totalPages = requirementsData?.totalPages || 0;
-  const totalElements = requirementsData?.totalElements || 0;
+  const totalPages = requirementsData?.page.totalPages || 0;
+  const totalElements = requirementsData?.page.totalElements || 0;
+
+  const initialReqValues = useMemo<ScheduleRequirementForm>(() => {
+    const zone = editingReq ? (zonesCache || []).find((z: any) => z.id === editingReq.zoneId) : null;
+    const shift = editingReq ? (shiftsCache || []).find((s: any) => s.id === editingReq.shiftId) : null;
+    const pos = editingReq ? positionsList.find((p: any) => p.id === editingReq.positionId) : null;
+
+    return {
+      code: editingReq?.code || '',
+      name: editingReq?.name || '',
+      type: (editingReq?.type as 'BY_POSITION' | 'BY_SKILLS') || 'BY_POSITION',
+      zoneCode: zone?.code || '',
+      shiftCode: shift?.code || '',
+      positionCode: pos?.code || '',
+      dayType: editingReq?.dayType || '',
+      specificDate: editingReq?.specificDate || '',
+      priority: editingReq?.priority || 1,
+      minStaff: editingReq?.minStaffCount || 1,
+      effectDate: editingReq?.effectDate || '',
+      expiryDate: editingReq?.expiryDate || '',
+      status: editingReq?.activeStatus || 'A',
+      description: editingReq?.description || '',
+      skills: (editingReq?.skillRequirements || []).map((sr: any) => {
+        const skill = activeSkillsList.find((s: any) => s.id === sr.skillId);
+        return {
+          skillCode: skill ? skill.code : '',
+          mandatory: sr.mandatory || false,
+        };
+      })
+    }
+  }, [editingReq, activeSkillsList, positionsList, zonesCache, shiftsCache])
+
+  const requirementForm = useForm<ScheduleRequirementForm>({
+    initialValues: initialReqValues,
+    onSubmit: (values) => {
+      if (!branchId) {
+        toast.error(t('manager.schedule.requirements.branchNotFound'));
+        return;
+      }
+
+      const filteredSkills = values.skills.filter((s) => s.skillCode);
+
+      const commonPayload = {
+        name: values.name,
+        type: values.type,
+        shiftCode: values.shiftCode || undefined,
+        zoneCode: values.zoneCode || undefined,
+        positionCode: values.type === 'BY_POSITION' ? values.positionCode || undefined : undefined,
+        dayType: values.dayType || undefined,
+        specificDate: values.dayType === 'SPECIFIC_DATE' ? values.specificDate || undefined : undefined,
+        priority: Number(values.priority),
+        minStaffCount: Number(values.minStaff),
+        effectDate: values.effectDate,
+        expiryDate: values.expiryDate || undefined,
+        description: values.description.trim() || undefined,
+        skillRequirements: values.type === 'BY_SKILLS' ? filteredSkills : [],
+      };
+
+      if (editingReq) {
+        updateReqMutation.mutate({
+          id: editingReq.id,
+          payload: {
+            ...commonPayload,
+            activeStatus: values.status,
+          },
+        });
+      } else {
+        createReqMutation.mutate({
+          ...commonPayload,
+          code: values.code,
+          branchCode: branchCode || '',
+        });
+      }
+    }
+  });
 
   // Requirement mutations
   const createReqMutation = useMutation({
-    mutationFn: api.schedule.createScheduleRequirement,
+    mutationFn: (form: ScheduleRequirementCreateForm) => api.schedule.createScheduleRequirement(form),
     onSuccess: () => {
-      toast.success('Thêm ràng buộc lập lịch thành công!');
+      toast.success(t('manager.schedule.requirements.createSuccess'));
       queryClient.invalidateQueries({ queryKey: ['scheduleRequirementsList'] });
       setIsReqFormOpen(false);
     },
     onError: (err: any) => {
-      toast.error(err.response?.data?.error?.message || err.message || 'Lỗi thêm ràng buộc');
+      const idempotencyMsg = resolveIdempotencyErrorMessage(err, t);
+      toast.error(idempotencyMsg || err?.error?.message || err.message || t('manager.schedule.requirements.createError'));
     },
   });
 
@@ -102,99 +204,54 @@ export const useScheduleRequirements = (isConfigOpen: boolean, modalTab: string)
     mutationFn: ({ id, payload }: { id: string; payload: any }) =>
       api.schedule.updateScheduleRequirement(id, payload),
     onSuccess: () => {
-      toast.success('Cập nhật ràng buộc thành công!');
+      toast.success(t('manager.schedule.requirements.updateSuccess'));
       queryClient.invalidateQueries({ queryKey: ['scheduleRequirementsList'] });
       setIsReqFormOpen(false);
     },
     onError: (err: any) => {
-      toast.error(err.response?.data?.error?.message || err.message || 'Lỗi cập nhật ràng buộc');
+      const idempotencyMsg = resolveIdempotencyErrorMessage(err, t);
+      toast.error(idempotencyMsg || err?.error?.message || err.message || t('manager.schedule.requirements.updateError'));
     },
   });
 
   const deleteReqMutation = useMutation({
-    mutationFn: api.schedule.deleteScheduleRequirement,
+    mutationFn: (requirementId: string) => api.schedule.deleteScheduleRequirement(requirementId),
     onSuccess: () => {
-      toast.success('Xóa ràng buộc thành công!');
+      toast.success(t('manager.schedule.requirements.deleteSuccess'));
       queryClient.invalidateQueries({ queryKey: ['scheduleRequirementsList'] });
     },
     onError: (err: any) => {
-      toast.error(err.response?.data?.error?.message || err.message || 'Lỗi xóa ràng buộc');
+      const idempotencyMsg = resolveIdempotencyErrorMessage(err, t);
+      toast.error(idempotencyMsg || err?.error?.message || err.message || t('manager.schedule.requirements.deleteError'));
     },
   });
 
   // Action handlers
-  const handleReqSearch = () => {
-    setFilterReqZoneId(inputReqZoneId);
-    setFilterReqShiftId(inputReqShiftId);
-    setFilterReqDayType(inputReqDayType);
+  const handleReqSearch = (fields?: { code: string, name: string, type: string, zoneId: string, shiftId: string, dayType: string }) => {
+    setFilterReqCode(fields?.code || '');
+    setFilterReqName(fields?.name || '');
+    setFilterReqType(fields?.type || '');
+    setFilterReqZoneId(fields?.zoneId || inputReqZoneId);
+    setFilterReqShiftId(fields?.shiftId || inputReqShiftId);
+    setFilterReqDayType(fields?.dayType || inputReqDayType);
     setReqPage(0);
   };
 
   const handleOpenCreateReq = () => {
     setEditingReq(null);
-    setReqCode('');
-    setReqName('');
-    setReqType('BY_POSITION');
-    setReqZoneCode('');
-    setReqShiftCode('');
-    setReqPositionCode('');
-    setReqDayType('WEEKDAY');
-    setReqSpecificDate('');
-    setReqPriority(1);
-    setReqMinStaff(1);
-    setReqEffectDate('');
-    setReqExpiryDate('');
-    setReqStatus('A');
-    setReqDesc('');
-    setSkillReqs([]);
     setIsReqFormOpen(true);
   };
 
-  const handleOpenEditReq = (req: any, zonesCache: any[], shiftsCache: any[]) => {
+  const handleOpenEditReq = (req: any) => {
     setEditingReq(req);
-    setReqCode(req.code || '');
-    setReqName(req.name || '');
-    setReqType((req.type as 'BY_POSITION' | 'BY_SKILLS') || 'BY_POSITION');
-
-    const zone = zonesCache.find((z: any) => z.id === req.zoneId);
-    setReqZoneCode(zone?.code || '');
-
-    const shift = shiftsCache.find((s: any) => s.id === req.shiftId);
-    setReqShiftCode(shift?.code || '');
-
-    const pos = positionsList.find((p: any) => p.id === req.positionId);
-    setReqPositionCode(pos?.code || '');
-
-    setReqDayType(req.dayType || 'WEEKDAY');
-    setReqSpecificDate(req.specificDate || '');
-    setReqPriority(req.priority || 1);
-    setReqMinStaff(req.minStaffCount || 1);
-    setReqEffectDate(req.effectDate || '');
-    setReqExpiryDate(req.expiryDate || '');
-    setReqStatus(req.activeStatus || 'A');
-    setReqDesc(req.description || '');
-
-    if (req.skillRequirements) {
-      const mapped = req.skillRequirements.map((sr: any) => {
-        const skill = activeSkillsList.find((s: any) => s.id === sr.skillId);
-        return {
-          skillCode: skill ? skill.code : '',
-          mandatory: sr.mandatory || false,
-        };
-      });
-      setSkillReqs(mapped);
-    } else {
-      setSkillReqs([]);
-    }
-
     setIsReqFormOpen(true);
   };
 
   const handleDeleteReq = async (id: string, name: string) => {
-    const confirm = await showConfirm(`Bạn có chắc chắn muốn xóa ràng buộc "${name}"?`, {
-      title: 'Xóa ràng buộc lập lịch',
-      confirmText: 'Xác nhận xóa',
-      cancelText: 'Quay lại',
+    const confirm = await showConfirm(t('manager.schedule.requirements.deleteConfirm.text', { name }), {
+      title: t('manager.schedule.requirements.deleteConfirm.title'),
+      confirmText: t('manager.schedule.requirements.deleteConfirm.confirmText'),
+      cancelText: t('manager.schedule.requirements.deleteConfirm.cancelText'),
       type: 'danger',
     });
     if (confirm) {
@@ -202,54 +259,14 @@ export const useScheduleRequirements = (isConfigOpen: boolean, modalTab: string)
     }
   };
 
-  const handleSubmitReq = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activeBranchId) {
-      toast.error('Không tìm thấy chi nhánh hoạt động');
-      return;
-    }
-
-    const filteredSkills = skillReqs.filter((s) => s.skillCode);
-    const branchCode = activeBranch || '';
-
-    const commonPayload = {
-      name: reqName,
-      type: reqType,
-      shiftCode: reqShiftCode || undefined,
-      zoneCode: reqZoneCode || undefined,
-      positionCode: reqType === 'BY_POSITION' ? reqPositionCode || undefined : undefined,
-      dayType: reqDayType,
-      specificDate: reqDayType === 'SPECIFIC_DATE' ? reqSpecificDate || undefined : undefined,
-      priority: Number(reqPriority),
-      minStaffCount: Number(reqMinStaff),
-      effectDate: reqEffectDate,
-      expiryDate: reqExpiryDate || undefined,
-      description: reqDesc || undefined,
-      skillRequirements: reqType === 'BY_SKILLS' ? filteredSkills : [],
-    };
-
-    if (editingReq) {
-      updateReqMutation.mutate({
-        id: editingReq.id,
-        payload: {
-          ...commonPayload,
-          activeStatus: reqStatus,
-        },
-      });
-    } else {
-      createReqMutation.mutate({
-        ...commonPayload,
-        code: reqCode,
-        branchCode,
-      });
-    }
-  };
-
   return {
+    form: requirementForm,
     reqPage,
     setReqPage,
     reqSize,
     setReqSize,
+    reqSorts,
+    setReqSorts,
     inputReqZoneId,
     setInputReqZoneId,
     inputReqShiftId,
@@ -262,36 +279,6 @@ export const useScheduleRequirements = (isConfigOpen: boolean, modalTab: string)
     isReqFormOpen,
     setIsReqFormOpen,
     editingReq,
-    reqCode,
-    setReqCode,
-    reqName,
-    setReqName,
-    reqType,
-    setReqType,
-    reqZoneCode,
-    setReqZoneCode,
-    reqShiftCode,
-    setReqShiftCode,
-    reqPositionCode,
-    setReqPositionCode,
-    reqDayType,
-    setReqDayType,
-    reqSpecificDate,
-    setReqSpecificDate,
-    reqPriority,
-    setReqPriority,
-    reqMinStaff,
-    setReqMinStaff,
-    reqEffectDate,
-    setReqEffectDate,
-    reqExpiryDate,
-    setReqExpiryDate,
-    reqStatus,
-    setReqStatus,
-    reqDesc,
-    setReqDesc,
-    skillReqs,
-    setSkillReqs,
     positionsList,
     activeSkillsList,
     requirementsList,
@@ -302,7 +289,6 @@ export const useScheduleRequirements = (isConfigOpen: boolean, modalTab: string)
     handleOpenCreateReq,
     handleOpenEditReq,
     handleDeleteReq,
-    handleSubmitReq,
     createReqMutation,
     updateReqMutation,
     deleteReqMutation,

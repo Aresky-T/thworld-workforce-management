@@ -1,7 +1,10 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useAuthStore } from '@/store/useAuthStore';
 import api from '@/apis';
 import toast from 'react-hot-toast';
+import { useTranslation } from 'react-i18next';
+import { useStaffStore } from '@/store/useStaffStore';
+import { resolveIdempotencyErrorMessage } from '@/utils/idempotency';
+import showConfirm from '@/components/common/ConfirmModal';
 
 export const useShiftSwaps = (
   startStr: string,
@@ -9,41 +12,72 @@ export const useShiftSwaps = (
   status: string,
   enabled: boolean
 ) => {
-  const { activeBranchId } = useAuthStore();
+  const branchId = useStaffStore().branchId;
   const queryClient = useQueryClient();
+  const { t } = useTranslation();
 
   const { data: shiftSwapsRes, isLoading: isSwapsLoading } = useQuery({
-    queryKey: ['shiftSwaps', activeBranchId, startStr, endStr, status],
+    queryKey: ['shiftSwaps', branchId, startStr, endStr, status],
     queryFn: () =>
       api.schedule.getBranchShiftSwapRequestsForManager(
-        activeBranchId!,
+        branchId!,
         startStr,
         endStr,
         status
       ),
-    enabled: !!activeBranchId && enabled,
+    enabled: !!branchId && enabled,
   });
   const shiftSwaps = shiftSwapsRes?.data?.data?.content || [];
 
   const approveSwapMutation = useMutation({
-    mutationFn: (requestId: string) => api.schedule.approveShiftSwapRequest(requestId),
+    mutationFn: ({ requestId, version }: { requestId: string; version: number }) =>
+      api.schedule.approveShiftSwapRequest(requestId, version),
     onSuccess: () => {
-      toast.success('Đã duyệt yêu cầu đổi ca!');
+      toast.success(t('manager.schedule.shiftSwapsHook.approveSuccess'));
       queryClient.invalidateQueries({ queryKey: ['shiftSwaps'] });
     },
     onError: (err: any) => {
-      toast.error(`Lỗi: ${err.message}`);
+      const errorCode = err?.error?.code;
+      const errorMsg = err?.error?.message || err?.message || err;
+      if (errorCode && errorCode === 'CONFLICT_VERSION') {
+        showConfirm(errorMsg, {
+          type: 'warning',
+          confirmText: t('manager.schedule.warningModal.refreshBtn', 'Tải lại'),
+        }).then((isConfirmed) => {
+          if (isConfirmed) {
+            queryClient.invalidateQueries({ queryKey: ['shiftSwaps'] });
+          }
+        });
+      } else {
+        const idempotencyMsg = resolveIdempotencyErrorMessage(err, t);
+        toast.error(idempotencyMsg || t('manager.schedule.shiftSwapsHook.operationError', { error: errorMsg }));
+      }
     },
   });
 
   const rejectSwapMutation = useMutation({
-    mutationFn: (requestId: string) => api.schedule.rejectShiftSwapRequest(requestId),
+    mutationFn: ({ requestId, version }: { requestId: string; version: number }) =>
+      api.schedule.rejectShiftSwapRequest(requestId, version),
     onSuccess: () => {
-      toast.success('Đã từ chối yêu cầu đổi ca!');
+      toast.success(t('manager.schedule.shiftSwapsHook.rejectSuccess'));
       queryClient.invalidateQueries({ queryKey: ['shiftSwaps'] });
     },
     onError: (err: any) => {
-      toast.error(`Lỗi: ${err.message}`);
+      const errorCode = err?.error?.code;
+      const errorMsg = err?.error?.message || err?.message || err;
+      if (errorCode && errorCode === 'CONFLICT_VERSION') {
+        showConfirm(errorMsg, {
+          type: 'warning',
+          confirmText: t('manager.schedule.warningModal.refreshBtn', 'Tải lại'),
+        }).then((isConfirmed) => {
+          if (isConfirmed) {
+            queryClient.invalidateQueries({ queryKey: ['shiftSwaps'] });
+          }
+        });
+      } else {
+        const idempotencyMsg = resolveIdempotencyErrorMessage(err, t);
+        toast.error(idempotencyMsg || t('manager.schedule.shiftSwapsHook.operationError', { error: errorMsg }));
+      }
     },
   });
 

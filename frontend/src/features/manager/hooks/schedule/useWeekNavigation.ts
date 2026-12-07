@@ -79,7 +79,7 @@ export const useWeekNavigation = (initialDate?: Date): WeekNavigation => {
     // Case B: Viewed week is the current week
     if (viewedMonday.getTime() === currentMondayOfToday.getTime()) {
       // If today is Saturday (6) or Sunday (0), skip edit for this week entirely
-      if (today.getDay() === 6 || today.getDay() === 0) {
+      if (today.getDay() === 0) {
         return false;
       }
       return true;
@@ -88,6 +88,18 @@ export const useWeekNavigation = (initialDate?: Date): WeekNavigation => {
     // Case C: Viewed week is a future week
     return true;
   };
+
+  const navigateToWeekOf = (targetDate: Date) => {
+    const day = targetDate.getDay();
+    const diff = targetDate.getDate() - day + (day === 0 ? -6 : 1);
+    const monday = new Date(targetDate);
+    monday.setDate(diff);
+    monday.setHours(0, 0, 0, 0);
+
+    if (weekStart.getTime() !== monday.getTime()) {
+      setWeekStart(monday);
+    }
+  }
 
   return {
     weekStart,
@@ -100,6 +112,7 @@ export const useWeekNavigation = (initialDate?: Date): WeekNavigation => {
     handleThisWeek,
     isWeekEditable,
     setWeekStart,
+    navigateToWeekOf,
   };
 };
 

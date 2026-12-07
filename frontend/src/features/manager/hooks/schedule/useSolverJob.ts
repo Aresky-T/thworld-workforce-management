@@ -1,21 +1,27 @@
 import { useState, useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useAuthStore } from '@/store/useAuthStore';
 import api from '@/apis';
 import toast from 'react-hot-toast';
 import { showConfirm } from '@/components/common/ConfirmModal';
-import type { WeekNavigation, SolverJobState } from '../../types/schedule.types';
+import { useTranslation } from 'react-i18next';
+import type { WeekNavigation, SolverJobState, ScoreAnalysis } from '../../types/schedule.types';
+import { useStaffStore } from '@/store/useStaffStore';
+import { resolveIdempotencyErrorMessage } from '@/utils/idempotency';
 
-export const useSolverJob = (
+/**
+ * Hook chạy job lập lịch gọi rest api mỗi 3 giây để fetch data mới.
+ * Nên dùng hook useSolverJobSse thay thế
+ */
+const useSolverJob = (
   week: WeekNavigation,
   currentScheduleId: string | null
 ): SolverJobState => {
-  const { activeBranchId } = useAuthStore();
   const queryClient = useQueryClient();
+  const { t } = useTranslation();
+  const branchId = useStaffStore().branchId;
   const wasSolving = useRef(false);
-
   const [currentJobId, setCurrentJobId] = useState<string | null>(null);
-  const [analysisData, setAnalysisData] = useState<any>(null);
+  const [analysisData, setAnalysisData] = useState<ScoreAnalysis | null>(null);
   const [isAnalysisVisible, setIsAnalysisVisible] = useState(false);
 
   // Query: Fetch Solver Job Status if one is running
@@ -36,86 +42,116 @@ export const useSolverJob = (
   useEffect(() => {
     if (isSolving) {
       wasSolving.current = true;
-    } else if (wasSolving.current && activeJobData && activeJobData.solverStatus !== 'SOLVING_ACTIVE') {
+    } else if (wasSolving.current && activeJobData?.solverStatus !== 'SOLVING_ACTIVE') {
       wasSolving.current = false;
-      toast.success('Tối ưu hóa lập lịch hoàn tất!');
+      toast.success(t('manager.schedule.solverJob.completed'));
       queryClient.invalidateQueries({ queryKey: ['branchSchedule'] });
     }
-  }, [isSolving, activeJobData?.solverStatus, queryClient]);
+  }, [isSolving, activeJobData?.solverStatus, queryClient, t]);
 
   // Mutations
   const startSolverMutation = useMutation({
     mutationFn: (data: any) => api.schedule.createScheduleJob(data),
-    onSuccess: (res: any) => {
-      const responseData = res?.data;
-      const scheduleId = responseData?.data?.scheduleId || responseData?.scheduleId;
+    onSuccess: (res) => {
+      const solverData = res.data.data;
+      const scheduleId = solverData?.scheduleId || solverData?.scheduleId;
       if (scheduleId) {
         setCurrentJobId(scheduleId);
-        toast.success('Đã kích hoạt Solver tối ưu hóa lịch làm việc!');
+        toast.success(t('manager.schedule.solverJob.startSuccess'));
       } else {
-        toast.error('Không tìm thấy ID phiên làm việc tối ưu hóa.');
+        toast.error(t('manager.schedule.solverJob.startJobIdNotFound'));
       }
       setAnalysisData(null);
       setIsAnalysisVisible(false);
     },
     onError: (err: any) => {
-      const errorMsg = err.response?.data?.error?.message || err.message || 'Lập lịch thất bại';
-      toast.error(`Không thể kích hoạt Solver: ${errorMsg}`);
+      const idempotencyMsg = resolveIdempotencyErrorMessage(err, t);
+      const errorMsg = idempotencyMsg || err?.error?.message || err.message || t('manager.schedule.processBar.failed');
+      toast.error(t('manager.schedule.solverJob.startError', { errorMsg }));
     },
   });
 
   const stopSolverMutation = useMutation({
     mutationFn: (jobId: string) => api.schedule.stopScheduleJob(jobId),
     onSuccess: () => {
-      toast.success('Đã dừng tối ưu sớm. Bạn có thể xem và lưu lịch trực tạm thời.');
+      toast.success(t('manager.schedule.solverJob.stopSuccess'));
       queryClient.invalidateQueries({ queryKey: ['solverJob'] });
     },
     onError: (err: any) => {
-      toast.error(`Thao tác thất bại: ${err.message}`);
+      toast.error(`${t('common.operationFailed')}: ${err?.error?.message || err.message}`);
     },
   });
+
+  const deleteSolverMutation = useMutation({
+    mutationFn: (jobId: string) => api.schedule.deleteScheduleJob(jobId),
+    onSuccess: () => {
+      setCurrentJobId(null);
+      setAnalysisData(null);
+      setIsAnalysisVisible(false);
+
+      toast.success(t('manager.schedule.solverJob.deleteSuccess'));
+    },
+    onError: (err: any) => {
+      toast.error(`${t('common.operationFailed')}: ${err?.error?.message || err.message}`);
+    }
+  })
 
   const saveScheduleMutation = useMutation({
     mutationFn: (jobId: string) => api.schedule.saveScheduleJob(jobId),
     onSuccess: () => {
-      toast.success('Đã lưu lịch trực của chi nhánh vào CSDL thành công!');
+      toast.success(t('manager.schedule.solverJob.saveSuccess'));
       setCurrentJobId(null);
       setAnalysisData(null);
       setIsAnalysisVisible(false);
       queryClient.invalidateQueries({ queryKey: ['branchSchedule'] });
     },
     onError: (err: any) => {
-      toast.error(`Lỗi khi lưu lịch trực: ${err.message}`);
+      const idempotencyMsg = resolveIdempotencyErrorMessage(err, t);
+      const errorMsg = idempotencyMsg || err?.error?.message || err.message;
+      toast.error(t('manager.schedule.solverJob.saveError', { errorMsg }));
     },
   });
 
   const publishScheduleMutation = useMutation({
     mutationFn: (scheduleId: string) => api.schedule.publishScheduleById(scheduleId),
     onSuccess: () => {
-      toast.success('Đã phát hành lịch trực tuần này cho nhân viên chi nhánh!');
+      toast.success(t('manager.schedule.solverJob.publishSuccess'));
       queryClient.invalidateQueries({ queryKey: ['branchSchedule'] });
     },
     onError: (err: any) => {
-      toast.error(`Lỗi phát hành lịch trực: ${err.message}`);
+      const idempotencyMsg = resolveIdempotencyErrorMessage(err, t);
+      const errorMsg = idempotencyMsg || err?.error?.message || err.message;
+      toast.error(t('manager.schedule.solverJob.publishError', { errorMsg }));
     },
   });
 
   const analyzeMutation = useMutation({
     mutationFn: (jobId: string) => api.schedule.analyzeScheduleJob(jobId),
-    onSuccess: (res: any) => {
-      const data = res?.data?.data || res?.data || res;
-      setAnalysisData(data);
+    onSuccess: (res) => {
+      setAnalysisData(res.data.data || null);
     },
     onError: (err: any) => {
-      toast.error(`Không thể phân tích: ${err.message}`);
+      const errorMsg = err?.error?.message || err.message;
+      toast.error(t('manager.schedule.solverJob.analyzeError', { errorMsg }));
     },
   });
 
+  const deleteScheduleMutation = useMutation({
+    mutationFn: (scheduleId: string) => api.schedule.deleteScheduleById(scheduleId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['branchSchedule'] });
+      toast.success(t('manager.schedule.actionBar.deleteSuccess'))
+    },
+    onError: (err: any) => {
+      toast.error(`${t('manager.schedule.actionBar.deleteError')}: ${err?.error?.message || err?.message}`)
+    }
+  })
+
   // Event handlers
   const handleStartSolver = (scheduleName: string) => {
-    if (!activeBranchId) return;
+    if (!branchId) return;
     startSolverMutation.mutate({
-      branchId: activeBranchId,
+      branchId: branchId,
       scheduleName,
       weekStart: week.startStr,
       weekEnd: week.endStr,
@@ -124,16 +160,29 @@ export const useSolverJob = (
 
   const handleStopSolver = async () => {
     if (!currentJobId) return;
-    const confirm = await showConfirm('Bạn có chắc muốn dừng tối ưu hóa Solver sớm?', {
-      title: 'Dừng Solver',
-      confirmText: 'Dừng Solver',
-      cancelText: 'Quay lại',
+    const confirm = await showConfirm(t('manager.schedule.solverJob.stopConfirm.text'), {
+      title: t('manager.schedule.solverJob.stopConfirm.title'),
+      confirmText: t('manager.schedule.solverJob.stopConfirm.confirmText'),
+      cancelText: t('manager.schedule.solverJob.stopConfirm.cancelText'),
       type: 'warning',
     });
     if (confirm) {
       await stopSolverMutation.mutateAsync(currentJobId);
     }
   };
+
+  const handleDeleteSolver = async () => {
+    if (!currentJobId) return;
+    const confirm = await showConfirm(t('manager.schedule.solverJob.deleteConfirm.text'), {
+      title: t('manager.schedule.solverJob.deleteConfirm.title'),
+      confirmText: t('manager.schedule.solverJob.deleteConfirm.confirmText'),
+      cancelText: t('manager.schedule.solverJob.deleteConfirm.cancelText'),
+      type: 'warning',
+    });
+    if (confirm) {
+      await deleteSolverMutation.mutateAsync(currentJobId);
+    }
+  }
 
   const handleSaveSchedule = () => {
     if (!currentJobId) return;
@@ -144,11 +193,11 @@ export const useSolverJob = (
     const pubId = currentScheduleId;
     if (!pubId) return;
     const confirm = await showConfirm(
-      'Bạn có chắc muốn phát hành lịch trực tuần này? Tất cả nhân viên sẽ nhận được thông báo.',
+      t('manager.schedule.solverJob.publishConfirm.text'),
       {
-        title: 'Phát hành lịch trực',
-        confirmText: 'Phát hành',
-        cancelText: 'Quay lại',
+        title: t('manager.schedule.solverJob.publishConfirm.title'),
+        confirmText: t('manager.schedule.solverJob.publishConfirm.confirmText'),
+        cancelText: t('manager.schedule.solverJob.publishConfirm.cancelText'),
         type: 'info',
       }
     );
@@ -157,10 +206,31 @@ export const useSolverJob = (
     }
   };
 
+  const handleDeleteSchedule = async (onSuccess?: () => void) => {
+    const deleteId = currentScheduleId;
+    if (!deleteId) return;
+    const confirm = await showConfirm(
+      t('manager.schedule.solverJob.deleteScheduleConfirm.text'),
+      {
+        title: t('manager.schedule.solverJob.deleteScheduleConfirm.title'),
+        confirmText: t('manager.schedule.solverJob.deleteScheduleConfirm.confirmText'),
+        cancelText: t('manager.schedule.solverJob.deleteScheduleConfirm.cancelText'),
+        type: 'danger',
+      }
+    );
+    if (confirm) {
+      await deleteScheduleMutation.mutateAsync(deleteId, {
+        onSuccess: () => {
+          onSuccess?.();
+        }
+      });
+    }
+  }
+
   const handleAnalyze = () => {
     const jobId = currentJobId || (currentScheduleId ? String(currentScheduleId) : null);
     if (!jobId) {
-      toast.error('Không tìm thấy lịch trực hoặc công việc tối ưu để phân tích');
+      toast.error(t('manager.schedule.solverJob.analyzeNotFound'));
       return;
     }
     if (isAnalysisVisible) {
@@ -168,9 +238,8 @@ export const useSolverJob = (
       return;
     }
     analyzeMutation.mutate(jobId, {
-      onSuccess: (res: any) => {
-        const data = res?.data || res;
-        setAnalysisData(data);
+      onSuccess: (res) => {
+        setAnalysisData(res.data.data || null);
         setIsAnalysisVisible(true);
       },
     });
@@ -189,18 +258,22 @@ export const useSolverJob = (
     isSolving,
     analysisData,
     isAnalysisVisible,
-    setIsAnalysisVisible,
-    handleStartSolver,
-    handleStopSolver,
-    handleSaveSchedule,
-    handlePublishSchedule,
-    handleAnalyze,
-    handleClearJob,
     startSolverMutation,
     stopSolverMutation,
+    deleteSolverMutation,
     saveScheduleMutation,
     publishScheduleMutation,
     analyzeMutation,
+    deleteScheduleMutation,
+    setIsAnalysisVisible,
+    handleStartSolver,
+    handleStopSolver,
+    handleDeleteSolver,
+    handleAnalyze,
+    handleClearJob,
+    handleSaveSchedule,
+    handlePublishSchedule,
+    handleDeleteSchedule,
   };
 };
 

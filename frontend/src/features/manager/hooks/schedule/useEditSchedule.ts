@@ -1,36 +1,46 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import api from '@/apis';
+import apis from '@/apis';
 import toast from 'react-hot-toast';
-import type { LocalAssignment } from '../../types/schedule.types';
+import { useTranslation } from 'react-i18next';
+import type { LocalAssignment, ScheduleDataState } from '../../types/schedule.types';
+import showConfirm from '@/components/common/ConfirmModal';
 
 export const useEditSchedule = (
-  dbAssignments: LocalAssignment[],
-  currentScheduleId: string | null
+  schedule: ScheduleDataState,
 ) => {
   const queryClient = useQueryClient();
+  const { t } = useTranslation();
   const [isEditMode, setIsEditMode] = useState<boolean>(false);
   const [draftAssignments, setDraftAssignments] = useState<LocalAssignment[]>([]);
 
+  const { scheduleId, scheduleVersion, dbAssignments, refreshSchedule } = schedule;
+
   // Mutation to save edited schedule assignments to database
   const saveEditMutation = useMutation({
-    mutationFn: (payload: { scheduleId: string; assignments: any[] }) =>
-      api.schedule.updateScheduleById(payload.scheduleId, { assignments: payload.assignments }),
+    mutationFn: (payload: { scheduleId: string; version: number; assignments: any[] }) =>
+      apis.schedule.updateScheduleById(payload.scheduleId, { version: payload.version, assignments: payload.assignments }),
     onSuccess: () => {
-      toast.success('Cập nhật lịch làm việc thành công!');
+      toast.success(t('manager.schedule.editScheduleHook.saveSuccess'));
       setIsEditMode(false);
       setDraftAssignments([]);
       queryClient.invalidateQueries({ queryKey: ['branchSchedule'] });
     },
     onError: (err: any) => {
-      const errorMsg = err.response?.data?.error?.message || err.message || 'Lỗi khi lưu chỉnh sửa';
-      toast.error(`Không thể cập nhật lịch làm việc: ${errorMsg}`);
+      const errorCode = err?.error?.code;
+      const errorMsg = err?.error?.message || err || t('manager.schedule.editScheduleHook.saveErrorDefault');
+      if (errorCode && errorCode === "CONFLICT_VERSION") {
+        showConfirm(errorMsg, { type: 'warning', confirmText: t("manager.schedule.warningModal.refreshBtn") })
+          .then((isConfirmed) => isConfirmed && refreshSchedule({ onSuccess: () => setIsEditMode(false) }))
+      } else {
+        toast.error(t('manager.schedule.editScheduleHook.saveError', { errorMsg }));
+      }
     },
   });
 
   const handleStartEdit = () => {
-    if (!currentScheduleId) {
-      toast.error('Chưa tải lịch làm việc để chỉnh sửa.');
+    if (!scheduleId) {
+      toast.error(t('manager.schedule.editScheduleHook.noScheduleLoaded'));
       return;
     }
 
@@ -44,18 +54,23 @@ export const useEditSchedule = (
 
     setDraftAssignments(initialDrafts);
     setIsEditMode(true);
-    toast.success('Bắt đầu chế độ chỉnh sửa');
+    toast.success(t('manager.schedule.editScheduleHook.startEdit'));
   };
 
   const handleCancelEdit = () => {
     setIsEditMode(false);
     setDraftAssignments([]);
-    toast.success('Đã hủy chỉnh sửa. Khôi phục các thay đổi.');
+    toast.success(t('manager.schedule.editScheduleHook.cancelEdit'));
   };
 
   const handleSaveEdit = () => {
-    if (!currentScheduleId) {
-      toast.error('Không tìm thấy ID lịch làm việc hoạt động.');
+    if (!scheduleId) {
+      toast.error(t('manager.schedule.editScheduleHook.noScheduleId'));
+      return;
+    }
+
+    if (!scheduleVersion) {
+      toast.error(t('manager.schedule.editScheduleHook.noScheduleId'));
       return;
     }
 
@@ -70,7 +85,8 @@ export const useEditSchedule = (
     }));
 
     saveEditMutation.mutate({
-      scheduleId: currentScheduleId,
+      scheduleId: scheduleId,
+      version: scheduleVersion,
       assignments: payloadAssignments,
     });
   };

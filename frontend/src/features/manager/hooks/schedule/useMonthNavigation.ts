@@ -2,9 +2,9 @@ import { useState } from "react";
 import type { MonthNavigation } from "../../types/schedule.types";
 import { formatYMD, getMonthGridRange } from "@/utils/dateHelper";
 
-export const useMonthNavigation = (): MonthNavigation => {
+export const useMonthNavigation = (dayOfMonth?: Date): MonthNavigation => {
     const [monthStart, setMonthStart] = useState<Date>(() => {
-        const today = new Date();
+        const today = dayOfMonth || new Date();
         const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
         monthStart.setHours(0, 0, 0, 0);
         return monthStart;
@@ -47,6 +47,13 @@ export const useMonthNavigation = (): MonthNavigation => {
         setMonthStart(monthStart);
     }
 
+    const handleNavigate = (year: number, month: number) => {
+        if (year < 0 || month < 0 || month > 11) return;
+        const monthStart = new Date(year, month, 1);
+        monthStart.setHours(0, 0, 0, 0);
+        setMonthStart(monthStart)
+    }
+
     const isMonthEditable = (): boolean => {
         const today = new Date();
         today.setHours(0, 0, 0, 0);
@@ -63,6 +70,7 @@ export const useMonthNavigation = (): MonthNavigation => {
         handlePrevMonth,
         handleNextMonth,
         handleThisMonth,
+        handleNavigate,
         isMonthEditable
     }
 }

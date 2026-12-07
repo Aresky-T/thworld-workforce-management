@@ -1,10 +1,18 @@
 export const PREDEFINED_CONSTRAINTS = [
-  { name: 'Required skill for shift', type: 'HARD', isReward: false },
-  { name: 'One shift per day', type: 'HARD', isReward: false },
-  { name: 'Conflict with other shifts', type: 'HARD', isReward: false },
-  { name: 'Conflict with leave requests', type: 'HARD', isReward: false },
-  { name: 'Maximum daily working time', type: 'HARD', isReward: false },
+  // Hard constraints
+  { name: 'Missing required skills', type: 'HARD', isReward: false },
+  { name: 'Only one shift type per day', type: 'HARD', isReward: false },
+  { name: 'Overlapping shift', type: 'HARD', isReward: false },
+  { name: 'No assign unavailable staff', type: 'HARD', isReward: false },
   { name: 'Maximum weekly working time', type: 'HARD', isReward: false },
+  { name: 'Only zone per shift', type: 'HARD', isReward: false },
+  { name: 'No duplicate same zones for once shift assignments', type: 'HARD', isReward: false },
+  { name: 'At least 11 hours between 2 shifts', type: 'HARD', isReward: false },
+  
+  // Medium constraints
+  { name: 'Unassigned shift slot', type: 'MEDIUM', isReward: false },
+  
+  // Soft constraints
   { name: 'Minimum weekly working time', type: 'SOFT', isReward: false },
   { name: 'Desired shift for staff', type: 'SOFT', isReward: true },
   { name: 'Balance staff shift assignment', type: 'SOFT', isReward: false },

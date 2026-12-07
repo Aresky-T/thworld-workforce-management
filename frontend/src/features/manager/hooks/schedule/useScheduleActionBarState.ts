@@ -8,8 +8,12 @@ export const useScheduleActionBarState = (
   currentJobId: string | null,
   isSolving: boolean,
   isPublished: boolean,
-  hasAssignments: boolean
+  isCompleted: boolean,
+  hasAssignments: boolean,
 ): ActionBarState => {
+  // 0. Thanh chuyển tuần làm việc
+  const showWeekNavigator = !isSolving && !currentJobId;
+
   // 1. Tạo lịch: only visible if no schedule exists, solver is not running, and the week is editable
   const showCreateBtn = !currentScheduleId && !currentJobId && isWeekEditable;
 
@@ -38,13 +42,17 @@ export const useScheduleActionBarState = (
     !isSolving &&
     !isEditMode &&
     !!currentScheduleId &&
-    isPublished &&
+    (isPublished || isCompleted) &&
     isWeekEditable;
 
   // 7. Kiểm tra lỗi / Phân tích: visible when there is a schedule ID and not solving
   const showAnalyzeBtn = !isSolving && !isEditMode && !!currentScheduleId;
 
+  // 8.
+  const showDeleteBtn = !isSolving && !isEditMode && !!currentScheduleId && !isPublished;
+
   return {
+    showWeekNavigator,
     showCreateBtn,
     showStatisticsBtn,
     showSaveBtn,
@@ -52,6 +60,7 @@ export const useScheduleActionBarState = (
     showPublishBtn,
     showEditBtn,
     showAnalyzeBtn,
+    showDeleteBtn,
   };
 };
 
