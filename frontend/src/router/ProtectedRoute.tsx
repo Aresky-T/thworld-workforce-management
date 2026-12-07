@@ -8,7 +8,7 @@ interface ProtectedRouteProps {
 }
 
 export const ProtectedRoute = ({ children, allowedRoles }: ProtectedRouteProps) => {
-  const { isAuthenticated, userInfo } = useAuthStore();
+  const { isAuthenticated, userInfo, activeRole } = useAuthStore();
   const location = useLocation();
 
   if (!isAuthenticated) {
@@ -17,30 +17,25 @@ export const ProtectedRoute = ({ children, allowedRoles }: ProtectedRouteProps) 
   }
 
   if (allowedRoles && userInfo) {
-    // Normalize roles to uppercase and check for standard strings
-    const userRoles = userInfo.roles.map((r) => r.toUpperCase());
+    const currentRole = (activeRole || userInfo.roles[0] || '').toUpperCase();
     const hasRequiredRole = allowedRoles.some(
       (role) =>
-        userRoles.includes(role.toUpperCase()) || userRoles.includes(`ROLE_${role.toUpperCase()}`)
+        currentRole === role.toUpperCase() || 
+        currentRole === `ROLE_${role.toUpperCase()}` ||
+        (role.toUpperCase() === 'ADMIN' && currentRole.includes('ADMIN')) ||
+        (role.toUpperCase() === 'MANAGER' && (currentRole.includes('SUP') || currentRole.includes('SM') || currentRole.includes('MANAGER'))) ||
+        (role.toUpperCase() === 'STAFF' && currentRole.includes('STAFF'))
     );
 
     if (!hasRequiredRole) {
       // User is authenticated but doesn't have the permission -> Redirect to their respective home screen
-      if (
-        userRoles.includes('SUPER_ADMIN') ||
-        userRoles.includes('ROLE_SUPER_ADMIN') ||
-        userRoles.includes('ADMIN') ||
-        userRoles.includes('GR_ADMIN')
-      ) {
+      if (currentRole.includes('ADMIN')) {
         return <Navigate to="/admin" replace />;
       }
       if (
-        userRoles.includes('MANAGER') ||
-        userRoles.includes('ROLE_MANAGER') ||
-        userRoles.includes('SM') ||
-        userRoles.includes('GR_SM') ||
-        userRoles.includes('SUP') ||
-        userRoles.includes('GR_SUP')
+        currentRole.includes('MANAGER') ||
+        currentRole.includes('SM') ||
+        currentRole.includes('SUP')
       ) {
         return <Navigate to="/manager" replace />;
       }

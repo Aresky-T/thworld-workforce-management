@@ -1,83 +1,165 @@
 import { lazy } from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
-import { useAuthStore } from '@/store/useAuthStore';
+import {
+  createBrowserRouter,
+  createRoutesFromElements,
+  Route,
+  Navigate,
+  RouterProvider,
+} from 'react-router-dom';
+import { ProtectedRoute } from './ProtectedRoute';
+import RootLayout from '@/layouts/RootLayout';
+import RootRedirect from './RootRedirect';
 
 // Layouts
 import { MainLayout } from '@/layouts/MainLayout';
 import { AuthLayout } from '@/layouts/AuthLayout';
 
 // Auth Pages
-const LoginPage = lazy(() => import('@/features/auth/pages/LoginPage').then(m => ({ default: m.LoginPage })));
+const LoginPage = lazy(() =>
+  import('@/features/auth/pages/LoginPage').then((m) => ({ default: m.LoginPage }))
+);
+const ChangePasswordPage = lazy(() =>
+  import('@/features/auth/pages/ChangePasswordPage').then((m) => ({
+    default: m.ChangePasswordPage,
+  }))
+);
+const SelectRolePage = lazy(() =>
+  import('@/features/auth/pages/SelectRolePage').then((m) => ({ default: m.SelectRolePage }))
+);
+const SelectPortalPage = lazy(() =>
+  import('@/features/auth/pages/SelectPortalPage').then((m) => ({ default: m.SelectPortalPage }))
+);
+const ForgotPasswordPage = lazy(() =>
+  import('@/features/auth/pages/ForgotPasswordPage').then((m) => ({
+    default: m.ForgotPasswordPage,
+  }))
+);
+const ResetPasswordPage = lazy(() =>
+  import('@/features/auth/pages/ResetPasswordPage').then((m) => ({ default: m.ResetPasswordPage }))
+);
+const MyDevicesPage = lazy(() =>
+  import('@/features/auth/pages/MyDevicesPage').then((m) => ({ default: m.MyDevicesPage }))
+);
 
 // Admin Pages
-const UserManagementPage = lazy(() => import('@/features/admin/pages/UserManagementPage').then(m => ({ default: m.UserManagementPage })));
-const GroupManagementPage = lazy(() => import('@/features/admin/pages/GroupManagementPage').then(m => ({ default: m.GroupManagementPage })));
-const ApiConnectionPage = lazy(() => import('@/features/admin/pages/ApiConnectionPage').then(m => ({ default: m.ApiConnectionPage })));
-const BranchManagementPage = lazy(() => import('@/features/admin/pages/BranchManagementPage').then(m => ({ default: m.BranchManagementPage })));
-const LocationManagementPage = lazy(() => import('@/features/admin/pages/LocationManagementPage').then(m => ({ default: m.LocationManagementPage })));
-const NotificationTemplateManagementPage = lazy(() => import('@/features/admin/pages/NotificationTemplateManagementPage').then(m => ({ default: m.NotificationTemplateManagementPage })));
-const StaffManagementPageAdmin = lazy(() => import('@/features/admin/pages/StaffManagementPage').then(m => ({ default: m.StaffManagementPage })));
-const PositionManagementPageAdmin = lazy(() => import('@/features/admin/pages/PositionManagementPage').then(m => ({ default: m.PositionManagementPage })));
-const SkillManagementPageAdmin = lazy(() => import('@/features/admin/pages/SkillManagementPage').then(m => ({ default: m.SkillManagementPage })));
+const UserManagementPage = lazy(() =>
+  import('@/features/admin/pages/UserManagementPage').then((m) => ({
+    default: m.UserManagementPage,
+  }))
+);
+const GroupManagementPage = lazy(() =>
+  import('@/features/admin/pages/GroupManagementPage').then((m) => ({
+    default: m.GroupManagementPage,
+  }))
+);
+const ApiConnectionPage = lazy(() =>
+  import('@/features/admin/pages/ApiConnectionPage').then((m) => ({ default: m.ApiConnectionPage }))
+);
+const ViewFunctionPage = lazy(() =>
+  import('@/features/admin/pages/ViewFunctionPage').then((m) => ({ default: m.ViewFunctionPage }))
+);
+const BranchManagementPage = lazy(() =>
+  import('@/features/admin/pages/BranchManagementPage').then((m) => ({
+    default: m.BranchManagementPage,
+  }))
+);
+const LocationManagementPage = lazy(() =>
+  import('@/features/admin/pages/LocationManagementPage').then((m) => ({
+    default: m.LocationManagementPage,
+  }))
+);
+const NotificationTemplateManagementPage = lazy(() =>
+  import('@/features/admin/pages/NotificationTemplateManagementPage').then((m) => ({
+    default: m.NotificationTemplateManagementPage,
+  }))
+);
+const StaffManagementPageAdmin = lazy(() =>
+  import('@/features/admin/pages/StaffManagementPage').then((m) => ({
+    default: m.StaffManagementPage,
+  }))
+);
+const PositionManagementPageAdmin = lazy(() =>
+  import('@/features/admin/pages/PositionManagementPage').then((m) => ({
+    default: m.PositionManagementPage,
+  }))
+);
+const SkillManagementPageAdmin = lazy(() =>
+  import('@/features/admin/pages/SkillManagementPage').then((m) => ({
+    default: m.SkillManagementPage,
+  }))
+);
 
 // Manager Pages
-const ScheduleManagementPage = lazy(() => import('@/features/manager/pages/ScheduleManagementPage').then(m => ({ default: m.ScheduleManagementPage })));
-const StaffManagementPage = lazy(() => import('@/features/manager/pages/StaffManagementPage').then(m => ({ default: m.StaffManagementPage })));
-const ShiftManagementPage = lazy(() => import('@/features/manager/pages/ShiftManagementPage').then(m => ({ default: m.ShiftManagementPage })));
-const ZoneManagementPage = lazy(() => import('@/features/manager/pages/ZoneManagementPage').then(m => ({ default: m.ZoneManagementPage })));
-const SkillManagementPage = lazy(() => import('@/features/manager/pages/SkillManagementPage').then(m => ({ default: m.SkillManagementPage })));
-const PositionManagementPage = lazy(() => import('@/features/manager/pages/PositionManagementPage').then(m => ({ default: m.PositionManagementPage })));
+const ScheduleManagementPage = lazy(() =>
+  import('@/features/manager/pages/ScheduleManagementPage').then((m) => ({
+    default: m.ScheduleManagementPage,
+  }))
+);
+const StaffManagementPage = lazy(() =>
+  import('@/features/manager/pages/StaffManagementPage').then((m) => ({
+    default: m.StaffManagementPage,
+  }))
+);
+const ShiftManagementPage = lazy(() =>
+  import('@/features/manager/pages/ShiftManagementPage').then((m) => ({
+    default: m.ShiftManagementPage,
+  }))
+);
+const ZoneManagementPage = lazy(() =>
+  import('@/features/manager/pages/ZoneManagementPage').then((m) => ({
+    default: m.ZoneManagementPage,
+  }))
+);
+const SkillManagementPage = lazy(() =>
+  import('@/features/manager/pages/SkillManagementPage').then((m) => ({
+    default: m.SkillManagementPage,
+  }))
+);
+const PositionManagementPage = lazy(() =>
+  import('@/features/manager/pages/PositionManagementPage').then((m) => ({
+    default: m.PositionManagementPage,
+  }))
+);
 
 // Staff Pages
-const DashboardPage = lazy(() => import('@/features/staff/pages/DashboardPage').then(m => ({ default: m.DashboardPage })));
-const MySchedulePage = lazy(() => import('@/features/staff/pages/MySchedulePage').then(m => ({ default: m.MySchedulePage })));
-const LeaveRequestPage = lazy(() => import('@/features/staff/pages/LeaveRequestPage').then(m => ({ default: m.LeaveRequestPage })));
-const DesiredShiftPage = lazy(() => import('@/features/staff/pages/DesiredShiftPage').then(m => ({ default: m.DesiredShiftPage })));
-const ShiftSwapPage = lazy(() => import('@/features/staff/pages/ShiftSwapPage').then(m => ({ default: m.ShiftSwapPage })));
-const ProfilePage = lazy(() => import('@/features/staff/pages/ProfilePage').then(m => ({ default: m.ProfilePage })));
-const NotificationPage = lazy(() => import('@/features/notification/page/NotificationPage').then(m => ({ default: m.NotificationPage })));
+const DashboardPage = lazy(() =>
+  import('@/features/staff/pages/DashboardPage').then((m) => ({ default: m.DashboardPage }))
+);
+const MySchedulePage = lazy(() =>
+  import('@/features/staff/pages/MySchedulePage').then((m) => ({ default: m.MySchedulePage }))
+);
+const LeaveRequestPage = lazy(() =>
+  import('@/features/staff/pages/LeaveRequestPage').then((m) => ({ default: m.LeaveRequestPage }))
+);
+const DesiredShiftPage = lazy(() =>
+  import('@/features/staff/pages/DesiredShiftPage').then((m) => ({ default: m.DesiredShiftPage }))
+);
+const ShiftSwapPage = lazy(() =>
+  import('@/features/staff/pages/ShiftSwapPage').then((m) => ({ default: m.ShiftSwapPage }))
+);
+const ProfilePage = lazy(() =>
+  import('@/features/staff/pages/ProfilePage').then((m) => ({ default: m.ProfilePage }))
+);
+const NotificationPage = lazy(() =>
+  import('@/features/notification/page/NotificationPage').then((m) => ({
+    default: m.NotificationPage,
+  }))
+);
 
-// Route Guard
-import { ProtectedRoute } from './ProtectedRoute';
-
-// Root redirect logic based on user role
-const RootRedirect = () => {
-  const { isAuthenticated, userInfo } = useAuthStore();
-
-  if (!isAuthenticated || !userInfo) {
-    return <Navigate to="/login" replace />;
-  }
-
-  const userRoles = userInfo.roles.map((r) => r.toUpperCase());
-  if (
-    userRoles.includes('ADMIN') ||
-    userRoles.includes('GR_ADMIN') ||
-    userRoles.includes('SUPER_ADMIN')
-  ) {
-    return <Navigate to="/admin/users" replace />;
-  }
-  if (
-    userRoles.includes('MANAGER') ||
-    userRoles.includes('ROLE_MANAGER') ||
-    userRoles.includes('SM') ||
-    userRoles.includes('GR_SM') ||
-    userRoles.includes('SUP') ||
-    userRoles.includes('GR_SUP')
-  ) {
-    return <Navigate to="/manager/schedule" replace />;
-  }
-  return <Navigate to="/staff/dashboard" replace />;
-};
-
-export const AppRoutes = () => {
-  return (
-    <Routes>
+const router = createBrowserRouter(
+  createRoutesFromElements(
+    <Route element={<RootLayout />}>
       {/* Root Route */}
       <Route path="/" element={<RootRedirect />} />
 
       {/* Auth Routes */}
       <Route element={<AuthLayout />}>
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/change-password" element={<ChangePasswordPage />} />
+        <Route path="/select-role" element={<SelectRolePage />} />
+        <Route path="/select-portal" element={<SelectPortalPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
       </Route>
 
       {/* Admin Portal (Protected) */}
@@ -93,6 +175,7 @@ export const AppRoutes = () => {
         <Route path="users" element={<UserManagementPage />} />
         <Route path="groups" element={<GroupManagementPage />} />
         <Route path="apis" element={<ApiConnectionPage />} />
+        <Route path="views" element={<ViewFunctionPage />} />
         <Route path="branches" element={<BranchManagementPage />} />
         <Route path="locations" element={<LocationManagementPage />} />
         <Route path="notification-templates" element={<NotificationTemplateManagementPage />} />
@@ -149,8 +232,24 @@ export const AppRoutes = () => {
         <Route index element={<NotificationPage />} />
       </Route>
 
+      {/* My Devices (Self-Service) */}
+      <Route
+        path="/my-devices"
+        element={
+          <ProtectedRoute>
+            <MainLayout />
+          </ProtectedRoute>
+        }
+      >
+        <Route index element={<MyDevicesPage />} />
+      </Route>
+
       {/* Fallback Catch-all Route */}
       <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
-  );
+    </Route>
+  )
+);
+
+export const AppRoutes = () => {
+  return <RouterProvider router={router} />;
 };
