@@ -237,7 +237,7 @@ sequenceDiagram
    
    ```bash
    git clone https://github.com/Aresky-T/thworld-workforce-management.git
-   cd thworld-wfm
+   cd thworld-workforce-management
    ```
 
 2. **Tạo volume PostgreSQL** *(được khai báo `external: true` trong `docker-compose.yaml`)*
