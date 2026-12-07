@@ -55,4 +55,18 @@ public interface CommonGrpcService {
     boolean existsShiftById(UUID shiftId);
 
     boolean existsZoneById(UUID zoneId);
+
+    void evictStaffById(UUID staffId);
+
+    void evictStaffByAccountId(UUID accountId);
+
+    void evictStaffsByBranchId(UUID branchId);
+
+    void evictBranchById(UUID branchId);
+
+    void evictBranchByCode(String branchCode);
+
+    void evictAllStaffCaches();
+
+    void evictAllBranchCaches();
 }

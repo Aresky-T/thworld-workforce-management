@@ -7,16 +7,12 @@ import java.util.UUID;
 
 public interface UserGrpcService {
 
-    Optional<User> getUserById(UUID id);
     Optional<User> getUserById(UUID id, boolean withRoleGroups);
-
-    Optional<User> getUserByUsername(String username);
     Optional<User> getUserByUsername(String username, boolean withRoleGroups);
-
-    Optional<User> getUserByEmail(String email);
     Optional<User> getUserByEmail(String email, boolean withRoleGroups);
 
-    boolean existsById(UUID id);
-    boolean existsByUsername(String username);
-    boolean existsByEmail(String email);
+    void evictUserById(UUID id);
+    void evictUserByUsername(String username);
+    void evictUserByEmail(String email);
+    void evictAllUserCaches();
 }

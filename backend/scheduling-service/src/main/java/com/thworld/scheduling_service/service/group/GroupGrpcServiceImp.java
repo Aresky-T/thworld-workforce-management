@@ -17,6 +17,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 
 @Slf4j
 @Service
@@ -75,6 +76,11 @@ public class GroupGrpcServiceImp implements GroupGrpcService {
     }
 
     private GroupServiceGrpc.GroupServiceBlockingStub getGroupBlockingSub() {
-        return GroupServiceGrpc.newBlockingStub(channel);
+        Long configuredDeadlineMs = grpcConfig.getAuthService().getDeadlineMs();
+        return GroupServiceGrpc.newBlockingStub(channel)
+                .withDeadlineAfter(
+                        configuredDeadlineMs != null && configuredDeadlineMs > 0 ? configuredDeadlineMs : 3000L,
+                        TimeUnit.MILLISECONDS
+                );
     }
 }
