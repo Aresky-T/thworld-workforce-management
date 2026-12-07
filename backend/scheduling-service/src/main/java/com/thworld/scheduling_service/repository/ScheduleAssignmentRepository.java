@@ -37,7 +37,7 @@ public interface ScheduleAssignmentRepository extends JpaRepository<ScheduleAssi
     Optional<ScheduleAssignment> findByStaffIdAndShiftIdAndWorkDate(UUID staffId, UUID shiftId, LocalDate workDate);
 
     @Query(value = """
-        select sa from ScheduleAssignment sa join sa.schedule s
+        select sa from ScheduleAssignment sa join fetch sa.schedule s
             where sa.staffId = :staffId
                 and s.status = :status
                 and sa.workDate between :fromDate and :toDate

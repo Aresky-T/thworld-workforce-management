@@ -5,46 +5,50 @@ import com.thworld.scheduling_service.entity.Schedule;
 import com.thworld.scheduling_service.entity.ScheduleAssignment;
 import com.thworld.scheduling_service.enumerate.ScheduleStatus;
 import com.thworld.scheduling_service.event.NewSchedulePublishedEvent;
-import com.thworld.scheduling_service.event.RedisPublishableEvent;
 import com.thworld.scheduling_service.event.StaffScheduleUpdatedEvent;
 import com.thworld.scheduling_service.event.publisher.RedisEventPublisher;
-// import com.thworld.scheduling_service.event.publisher.ScheduleEventPublisher;
 import com.thworld.scheduling_service.exception.SchedulingException;
 import com.thworld.scheduling_service.repository.ScheduleAssignmentRepository;
 import com.thworld.scheduling_service.repository.ScheduleRepository;
 import com.thworld.scheduling_service.security.SecurityResources;
 import com.thworld.scheduling_service.service.common.CommonGrpcService;
 import com.thworld.scheduling_service.solver.mapper.ScheduleDomainMapper;
+import com.thworld.scheduling_service.sse.SseResources;
+import com.thworld.scheduling_service.dto.schedule.ScheduleWeekPayload;
 import com.thworld.scheduling_service.utils.DateUtils;
+import com.thworld.scheduling_service.utils.Messages;
 import lombok.RequiredArgsConstructor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional
 public class ScheduleServiceImpl implements ScheduleService {
-    private static final Logger log = LoggerFactory.getLogger(ScheduleServiceImpl.class);
     private final ScheduleRepository scheduleRepository;
     private final ScheduleAssignmentRepository scheduleAssignmentRepository;
     private final SecurityResources securityResources;
     private final CommonGrpcService commonGrpcService;
     // private final ScheduleEventPublisher scheduleEventPublisher;
     private final RedisEventPublisher redisEventPublisher;
+    private final Messages messages;
+    private final SseResources sseResources;
 
     @Override
     public ScheduleStatus getStatus(UUID branchId, LocalDate weekStart) {
         Schedule schedule = scheduleRepository.findByBranchIdAndWeekStart(branchId, weekStart)
-                .orElseThrow(() -> new SchedulingException("Schedule not found!"));
+                .orElseThrow(() -> new SchedulingException(messages.get("com.thworld.scheduling_service/error.schedule_not_found")));
         return schedule.getStatus();
     }
 
@@ -56,29 +60,47 @@ public class ScheduleServiceImpl implements ScheduleService {
     @Override
     public List<ScheduleAssignment> getByStaffIdAndDateRange(UUID staffId, LocalDate fromDate, LocalDate toDate) {
         if (toDate.isBefore(fromDate)) {
-            throw new SchedulingException("Invalid date range!");
+            throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.invalid_date_range"));
         }
         return scheduleAssignmentRepository.findPublishedScheduleByStaffId(staffId, fromDate, toDate, ScheduleStatus.PUBLISHED);
     }
 
     @Transactional
     @Override
-    public Schedule publishScheduleById(UUID scheduleId) {
+    public Schedule publishScheduleById(UUID scheduleId, UUID managerId) {
         Schedule schedule = findById(scheduleId)
-                .orElseThrow(() -> new SchedulingException("Schedule not found with id: " + scheduleId));
+                .orElseThrow(() -> new SchedulingException(messages.get("com.thworld.scheduling_service/error.schedule_not_found")));
         schedule.setStatus(ScheduleStatus.PUBLISHED);
-        schedule.setPublishedBy(securityResources.getCurrentUser());
+        schedule.setPublishedBy(securityResources.getCurrentUsername());
         schedule.setPublishedAt(LocalDateTime.now());
 
         Schedule publishedSchedule = scheduleRepository.save(schedule);
-        RedisPublishableEvent event = NewSchedulePublishedEvent.builder()
-                .scheduleId(scheduleId)
-                .scheduleName(publishedSchedule.getScheduleName())
-                .branchId(publishedSchedule.getBranchId())
-                .weekStart(publishedSchedule.getWeekStart())
-                .weekEnd(publishedSchedule.getWeekEnd())
-                .build();
-        redisEventPublisher.publish(event);
+        Set<UUID> staffIds = publishedSchedule.getAssignments()
+                .stream().map(ScheduleAssignment::getStaffId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+
+        redisEventPublisher.publish(
+                NewSchedulePublishedEvent.builder()
+                        .scheduleId(scheduleId)
+                        .scheduleName(publishedSchedule.getScheduleName())
+                        .branchId(publishedSchedule.getBranchId())
+                        .managerId(managerId)
+                        .staffIds(staffIds)
+                        .weekStart(publishedSchedule.getWeekStart())
+                        .weekEnd(publishedSchedule.getWeekEnd())
+                        .build()
+        );
+
+        staffIds.forEach(staffId -> sseResources.pushScheduleEvent(
+                staffId.toString(), "NEW_SCHEDULE_PUBLISHED_EVENT",
+                ScheduleWeekPayload.builder()
+                        .scheduleId(scheduleId.toString())
+                        .weekStart(publishedSchedule.getWeekStart().toString())
+                        .weekEnd(publishedSchedule.getWeekEnd().toString())
+                        .build()
+        ));
+
         return publishedSchedule;
     }
 
@@ -90,11 +112,23 @@ public class ScheduleServiceImpl implements ScheduleService {
     @Transactional
     @Override
     public Schedule update(UUID scheduleId, UUID managerId, ScheduleUpdateForm form) {
-        Schedule schedule = findById(scheduleId)
-                .orElseThrow(() -> new SchedulingException("Schedule not found with id: " + scheduleId));
+        Schedule schedule = scheduleRepository.findByIdForUpdate(scheduleId)
+                .orElseThrow(() -> new SchedulingException(messages.get("com.thworld.scheduling_service/error.schedule_not_found")));
+
+        if (form.getVersion() < schedule.getVersion()) {
+            throw new SchedulingException(
+                    HttpStatus.CONFLICT, "CONFLICT_VERSION" ,
+                    messages.get("com.thworld.scheduling_service/error.schedule_version_conflict_for_update")
+            );
+        }
+
+        LocalDateTime now = LocalDateTime.now(ZoneId.systemDefault());
+        String currentUser = securityResources.getCurrentUsername();
 
         if (form.getAssignments().isEmpty()) {
             schedule.getAssignments().clear();
+            schedule.setModifiedAt(now);
+            schedule.setModifiedBy(currentUser);
             return scheduleRepository.save(schedule);
         }
 
@@ -162,29 +196,50 @@ public class ScheduleServiceImpl implements ScheduleService {
         }
 
         validateScheduleAssignments(schedule.getAssignments());
+        schedule.setModifiedAt(now);
+        schedule.setModifiedBy(currentUser);
         Schedule updatedSchedule = scheduleRepository.save(schedule);
-        editedScheduleStaffIds.forEach(staffId -> {
-            redisEventPublisher.publish(
-                    StaffScheduleUpdatedEvent.builder()
-                            .staffId(staffId)
-                            .managerId(managerId)
-                            .scheduleId(scheduleId)
-                            .scheduleName(updatedSchedule.getScheduleName())
-                            .branchId(updatedSchedule.getBranchId())
-                            .weekStart(updatedSchedule.getWeekStart())
-                            .weekEnd(updatedSchedule.getWeekEnd())
-                            .build()
-            );
-        });
+
+        // send update schedule notification to staff if schedule has published
+        if (ScheduleStatus.PUBLISHED.equals(updatedSchedule.getStatus())) {
+            editedScheduleStaffIds.forEach(staffId -> {
+                redisEventPublisher.publish(
+                        StaffScheduleUpdatedEvent.builder()
+                                .staffId(staffId)
+                                .managerId(managerId)
+                                .scheduleId(scheduleId)
+                                .scheduleName(updatedSchedule.getScheduleName())
+                                .branchId(updatedSchedule.getBranchId())
+                                .weekStart(updatedSchedule.getWeekStart())
+                                .weekEnd(updatedSchedule.getWeekEnd())
+                                .build()
+                );
+            });
+        }
+
+        editedScheduleStaffIds.forEach(staffId -> sseResources.pushScheduleEvent(
+                staffId.toString(), "STAFF_SCHEDULE_UPDATED_EVENT",
+                ScheduleWeekPayload.builder()
+                        .scheduleId(scheduleId.toString())
+                        .weekStart(updatedSchedule.getWeekStart().toString())
+                        .weekEnd(updatedSchedule.getWeekEnd().toString())
+                        .build()
+        ));
+
         return updatedSchedule;
     }
 
+    @Transactional
     @Override
-    public void delete(UUID uuid) {
-        if (!scheduleRepository.existsById(uuid)) {
-            throw new SchedulingException("Schedule not found!");
+    public void delete(UUID scheduleId) {
+        Schedule schedule = scheduleRepository.findById(scheduleId)
+                .orElseThrow(() -> new SchedulingException(messages.get("com.thworld.scheduling_service/error.schedule_not_found")));
+
+        if (ScheduleStatus.PUBLISHED.equals(schedule.getStatus())) {
+            throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.unable_delete_published_schedule"));
         }
-        scheduleRepository.deleteById(uuid);
+
+        scheduleRepository.delete(schedule);
     }
 
     private void validateScheduleAssignments(List<ScheduleAssignment> assignments) {
@@ -308,8 +363,8 @@ public class ScheduleServiceImpl implements ScheduleService {
                 String staffName = getStaffName.apply(key.staffId);
                 String shiftName = getShiftName.apply(key.shiftId);
                 String zoneName = getZoneName.apply(key.zoneId);
-                throw new SchedulingException(String.format(
-                        "Nhân viên '%s' bị phân công trùng lặp ca '%s' tại phân khu '%s' vào ngày %s!",
+                throw new SchedulingException(messages.get(
+                        "com.thworld.scheduling_service/error.duplicate_assignment",
                         staffName, shiftName, zoneName, key.workDate
                 ));
             }
@@ -327,7 +382,8 @@ public class ScheduleServiceImpl implements ScheduleService {
             }
 
             // Convert and calculate start/end time for each assignment of this staff
-            record AssignmentTime(LocalDateTime start, LocalDateTime end, String shiftName) { }
+            record AssignmentTime(LocalDateTime start, LocalDateTime end, String shiftName) {
+            }
 
             List<AssignmentTime> times = new ArrayList<>();
             for (ScheduleAssignment sa : staffAssignments) {
@@ -343,7 +399,7 @@ public class ScheduleServiceImpl implements ScheduleService {
                     }
                 }
                 if (shift == null) {
-                    throw new SchedulingException("Không tìm thấy thông tin ca làm việc với ID: " + sa.getShiftId());
+                    throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.shift_info_not_found_with_id", sa.getShiftId()));
                 }
 
                 LocalTime startTime = null;
@@ -375,8 +431,8 @@ public class ScheduleServiceImpl implements ScheduleService {
                     AssignmentTime a2 = times.get(j);
                     if (DateUtils.isOverlap(a1.start, a1.end, a2.start, a2.end)) {
                         String staffName = getStaffName.apply(staffId);
-                        throw new SchedulingException(String.format(
-                                "Nhân viên '%s' bị trùng lịch làm việc: Ca '%s' (%s - %s) và Ca '%s' (%s - %s)!",
+                        throw new SchedulingException(messages.get(
+                                "com.thworld.scheduling_service/error.overlapping_shifts",
                                 staffName,
                                 a1.shiftName, a1.start.toLocalTime(), a1.end.toLocalTime(),
                                 a2.shiftName, a2.start.toLocalTime(), a2.end.toLocalTime()

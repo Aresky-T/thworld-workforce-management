@@ -14,10 +14,14 @@ import com.thworld.scheduling_service.repository.ScheduleRequirementRepository;
 import com.thworld.scheduling_service.service.common.CommonGrpcService;
 import com.thworld.scheduling_service.utils.DateUtils;
 import com.thworld.scheduling_service.utils.GeneralResources;
+import com.thworld.scheduling_service.utils.JpaSpecUtils;
+import com.thworld.scheduling_service.utils.Messages;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,9 +32,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.function.Function;
+
+import static com.thworld.scheduling_service.utils.JpaSpecUtils.*;
 
 @Slf4j
 @Service
@@ -38,6 +45,16 @@ import java.util.function.Function;
 public class ScheduleRequirementServiceImp implements ScheduleRequirementService {
     private final ScheduleRequirementRepository scheduleRequirementRepository;
     private final CommonGrpcService commonGrpcService;
+    private final Messages messages;
+
+    private static final Set<String> ALLOWED_REQUIREMENT_SORT_FIELDS = Set.of(
+            "id", "code", "name", "type", "dayType", "specificDate",
+            "priority", "minStaffCount", "activeStatus", "effectDate", "expiryDate",
+            "createdAt", "createdBy", "modifiedAt", "modifiedBy"
+    );
+
+    @Value("${thworld.config.pageable.max-page-size:100}")
+    private Integer MAX_PAGE_SIZE;
 
     @Override
     public Optional<ScheduleRequirement> findById(UUID uuid) {
@@ -52,10 +69,16 @@ public class ScheduleRequirementServiceImp implements ScheduleRequirementService
 
     @Override
     public Page<ScheduleRequirement> findAll(ScheduleRequirementFilter filter, Pageable pageable) {
-        log.info("Getting schedule requirement with pagination: page={}, size={}", pageable.getPageNumber(),
-                pageable.getPageSize());
+        Pageable safePageable = sanitizePageable(
+                pageable,
+                ALLOWED_REQUIREMENT_SORT_FIELDS,
+                Sort.by(Sort.Direction.DESC, "modifiedAt", "createdAt"),
+                MAX_PAGE_SIZE
+        );
+        log.info("Getting schedule requirement with pagination: page={}, size={}", safePageable.getPageNumber(),
+                safePageable.getPageSize());
         Specification<ScheduleRequirement> specification = buildScheduleRequirementSpecification(filter);
-        return scheduleRequirementRepository.findAll(specification, pageable);
+        return scheduleRequirementRepository.findAll(specification, safePageable);
     }
 
     @Override
@@ -76,23 +99,23 @@ public class ScheduleRequirementServiceImp implements ScheduleRequirementService
 
         scheduleRequirement.setSkillRequirements(new ArrayList<>());
         if (scheduleRequirement.getType() == null) {
-            throw new SchedulingException("Requirement type not found with id: " + request.getType());
+            throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.requirement_type_not_found", request.getType()));
         }
 
         var branch = commonGrpcService.getBranchByCode(request.getBranchCode());
         if (branch == null) {
-            throw new SchedulingException("Branch with code " + request.getBranchCode() + " does not exist.");
+            throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.branch_does_not_exist", request.getBranchCode()));
         }
         scheduleRequirement.setBranchId(UUID.fromString(branch.getId().getValue()));
 
         if (scheduleRequirementRepository.existsByBranchIdAndCode(scheduleRequirement.getBranchId(), scheduleRequirement.getCode())) {
-            throw new SchedulingException("Schedule requirement code already exists for branch: " + scheduleRequirement.getBranchId());
+            throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.schedule_requirement_code_already_exists", scheduleRequirement.getBranchId()));
         }
 
         if (request.getShiftCode() != null) {
             var shift = commonGrpcService.getShiftByCode(request.getShiftCode());
             if (shift == null) {
-                throw new SchedulingException("Shift with code " + request.getShiftCode() + " does not exist.");
+                throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.shift_does_not_exist", request.getShiftCode()));
             }
             scheduleRequirement.setShiftId(UUID.fromString(shift.getId().getValue()));
         }
@@ -100,7 +123,7 @@ public class ScheduleRequirementServiceImp implements ScheduleRequirementService
         if (request.getZoneCode() != null) {
             var zone = commonGrpcService.getZoneByCode(request.getZoneCode());
             if (zone == null) {
-                throw new SchedulingException("Zone with code " + request.getZoneCode() + " does not exist.");
+                throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.zone_does_not_exist", request.getZoneCode()));
             }
             scheduleRequirement.setZoneId(UUID.fromString(zone.getId().getValue()));
         }
@@ -108,7 +131,7 @@ public class ScheduleRequirementServiceImp implements ScheduleRequirementService
         if (request.getPositionCode() != null) {
             var position = commonGrpcService.getPositionByCode(request.getPositionCode(), true);
             if (position == null) {
-                throw new SchedulingException("Position with code " + request.getPositionCode() + " does not exist.");
+                throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.position_does_not_exist", request.getPositionCode()));
             }
             scheduleRequirement.setPositionId(UUID.fromString(position.getId().getValue()));
         }
@@ -116,11 +139,11 @@ public class ScheduleRequirementServiceImp implements ScheduleRequirementService
         for (var skillReqDto : request.getSkillRequirements()) {
             String skillCode = skillReqDto.getSkillCode();
             if (!StringUtils.hasText(skillCode)) {
-                throw new SchedulingException("Skill requirement code is empty.");
+                throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.skill_requirement_code_empty"));
             }
             var skill = commonGrpcService.getSkillByCode(skillCode);
             if (skill == null) {
-                throw new SchedulingException("Skill with code " + skillCode + " does not exist.");
+                throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.skill_does_not_exist", skillCode));
             }
             ScheduleSkillRequirement skillRequirement = ScheduleSkillRequirement.builder()
                     .skillId(UUID.fromString(skill.getId().getValue()))
@@ -139,14 +162,14 @@ public class ScheduleRequirementServiceImp implements ScheduleRequirementService
     @Override
     public ScheduleRequirement update(UUID uuid, ScheduleRequirementUpdateForm request) {
         ScheduleRequirement requirement = scheduleRequirementRepository.findById(uuid)
-                .orElseThrow(() -> new SchedulingException("Schedule requirement not found with id: " + uuid));
+                .orElseThrow(() -> new SchedulingException(messages.get("com.thworld.scheduling_service/error.schedule_requirement_not_found", uuid)));
 
         if (request.getZoneCode() == null) {
             requirement.setZoneId(null);
         } else {
             var zone = commonGrpcService.getZoneByCode(request.getZoneCode());
             if (zone == null) {
-                throw new SchedulingException("Zone with code " + request.getZoneCode() + " does not exist.");
+                throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.zone_does_not_exist", request.getZoneCode()));
             }
             requirement.setZoneId(UUID.fromString(zone.getId().getValue()));
         }
@@ -156,7 +179,7 @@ public class ScheduleRequirementServiceImp implements ScheduleRequirementService
         } else {
             var shift = commonGrpcService.getShiftByCode(request.getShiftCode());
             if (shift == null) {
-                throw new SchedulingException("Shift with code " + request.getShiftCode() + " does not exist.");
+                throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.shift_does_not_exist", request.getShiftCode()));
             }
             requirement.setShiftId(UUID.fromString(shift.getId().getValue()));
         }
@@ -164,20 +187,20 @@ public class ScheduleRequirementServiceImp implements ScheduleRequirementService
         if (request.getPositionCode() != null) {
             var position = commonGrpcService.getPositionByCode(request.getPositionCode(), true);
             if (position == null) {
-                throw new SchedulingException("Position with code " + request.getPositionCode() + " does not exist.");
+                throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.position_does_not_exist", request.getPositionCode()));
             }
             requirement.setPositionId(UUID.fromString(position.getId().getValue()));
         }
 
         ActiveStatus activeStatus = ActiveStatus.fromId(request.getActiveStatus());
         if (activeStatus == null) {
-            throw new SchedulingException("Active status not found with id: " + request.getActiveStatus());
+            throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.active_status_not_found", request.getActiveStatus()));
         }
         requirement.setActiveStatus(activeStatus);
 
         RequirementType type = RequirementType.fromId(request.getType());
         if (type == null) {
-            throw new SchedulingException("Requirement type not found with id: " + request.getType());
+            throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.requirement_type_not_found", request.getType()));
         }
         requirement.setType(type);
 
@@ -200,7 +223,7 @@ public class ScheduleRequirementServiceImp implements ScheduleRequirementService
 
             boolean hasEmptyCode = reqSkillCodes.stream().anyMatch(code -> !StringUtils.hasText(code));
             if (hasEmptyCode) {
-                throw new SchedulingException("Skill requirement code is empty.");
+                throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.skill_requirement_code_empty"));
             }
 
             var dbSkillByCodeMap = commonGrpcService.getSkillsByCodes(reqSkillCodes).stream()
@@ -210,7 +233,7 @@ public class ScheduleRequirementServiceImp implements ScheduleRequirementService
                     .filter(code -> !dbSkillByCodeMap.containsKey(code))
                     .toList();
             if (!notFoundSkillCodes.isEmpty()) {
-                throw new SchedulingException("Skills not found: " + String.join(", ", notFoundSkillCodes));
+                throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.skills_not_found", String.join(", ", notFoundSkillCodes)));
             }
 
             Map<UUID, ScheduleSkillRequirement> dbSkillReqByIdMap = requirement.getSkillRequirements()
@@ -220,7 +243,7 @@ public class ScheduleRequirementServiceImp implements ScheduleRequirementService
             for (var skillReqDto : request.getSkillRequirements()) {
                 String skillCode = skillReqDto.getSkillCode();
                 if (!StringUtils.hasText(skillCode)) {
-                    throw new SchedulingException("Skill requirement code is empty.");
+                    throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.skill_requirement_code_empty"));
                 }
 
                 var skill = dbSkillByCodeMap.get(skillCode);
@@ -259,7 +282,7 @@ public class ScheduleRequirementServiceImp implements ScheduleRequirementService
     @Transactional
     public void delete(UUID uuid) {
         ScheduleRequirement requirement = scheduleRequirementRepository.findById(uuid)
-                .orElseThrow(() -> new SchedulingException("Schedule requirement not found with id: " + uuid));
+                .orElseThrow(() -> new SchedulingException(messages.get("com.thworld.scheduling_service/error.schedule_requirement_not_found", uuid)));
         scheduleRequirementRepository.delete(requirement);
     }
 
@@ -275,82 +298,75 @@ public class ScheduleRequirementServiceImp implements ScheduleRequirementService
          */
 
         if (expiryDate != null && expiryDate.isBefore(effectDate)) {
-            throw new SchedulingException("Effect date cannot be before effect date.");
+            throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.expiry_date_cannot_be_before_effect_date"));
         }
 
         if (specificDate != null && expiryDate != null
                 && DateUtils.isInRange(specificDate, effectDate, expiryDate)) {
-            throw new SchedulingException("Specific date must be within a validity date range.");
+            throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.specific_date_must_be_within_validity_range"));
         }
 
         // validate requirement type
         switch (requirement.getType()) {
             case BY_POSITION -> {
                 if (requirement.getPositionId() == null) {
-                    throw new SchedulingException("Position info is required for type BY_POSITION");
+                    throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.position_info_required"));
                 }
             }
             case BY_SKILLS -> {
                 if (requirement.getSkillRequirements().isEmpty()) {
-                    throw new SchedulingException("Skill requirement is empty for type BY_SKILLS");
+                    throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.skill_requirement_empty"));
                 }
             }
         }
     }
 
     private Specification<ScheduleRequirement> buildScheduleRequirementSpecification(ScheduleRequirementFilter filter) {
-        return (root, criteriaQuery, criteriaBuilder) -> {
-            if (filter == null) {
-                return criteriaBuilder.conjunction();
-            }
-
-            List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();
-            if (StringUtils.hasText(filter.getBranchId())) {
-                UUID branchId = GeneralResources.convertStringToUUID(filter.getBranchId());
+        return JpaSpecUtils.buildSpecification(filter, (root, criteriaQuery, cb, f, where) -> {
+            addIfHasText(where, f.getCode(), val -> containsIgnoreCase(cb, root.get("code").as(String.class), val));
+            addIfHasText(where, f.getName(), val -> containsIgnoreCase(cb, root.get("name").as(String.class), val));
+            addIfHasText(where, f.getType(), val -> {
+                RequirementType type = RequirementType.fromId(val);
+                if (type == null) {
+                    throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.invalid_requirement_type"));
+                }
+                return cb.equal(root.get("type"), type);
+            });
+            addIfHasText(where, f.getBranchId(), val -> {
+                UUID branchId = GeneralResources.convertStringToUUID(val);
                 if (branchId == null) {
-                    throw new SchedulingException("Invalid branchId");
+                    throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.invalid_branch_id"));
                 }
-                predicates.add(criteriaBuilder.equal(root.get("branchId"), branchId));
-            }
-
-            if (StringUtils.hasText(filter.getZoneId())) {
-                UUID zoneId = GeneralResources.convertStringToUUID(filter.getZoneId());
+                return cb.equal(root.get("branchId"), branchId);
+            });
+            addIfHasText(where, f.getZoneId(), val -> {
+                UUID zoneId = GeneralResources.convertStringToUUID(val);
                 if (zoneId == null) {
-                    throw new SchedulingException("Invalid zoneId");
+                    throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.invalid_zone_id"));
                 }
-                predicates.add(criteriaBuilder.equal(root.get("zoneId"), zoneId));
-            }
-
-            if (StringUtils.hasText(filter.getShiftId())) {
-                UUID shiftId = GeneralResources.convertStringToUUID(filter.getShiftId());
+                return cb.equal(root.get("zoneId"), zoneId);
+            });
+            addIfHasText(where, f.getShiftId(), val -> {
+                UUID shiftId = GeneralResources.convertStringToUUID(val);
                 if (shiftId == null) {
-                    throw new SchedulingException("Invalid shiftId");
+                    throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.invalid_shift_id"));
                 }
-                predicates.add(criteriaBuilder.equal(root.get("shiftId"), shiftId));
+                return cb.equal(root.get("shiftId"), shiftId);
+            });
+            addIfNonNull(where, f.getDayType(), val -> cb.equal(root.get("dayType"), val));
+            addIfNonNull(where, f.getMinStaffCount(), val -> cb.greaterThanOrEqualTo(root.get("minStaffCount"), val));
+
+            if (f.getEffectDateFrom() != null && f.getEffectDateTo() != null) {
+                where.add(cb.and(
+                        cb.greaterThanOrEqualTo(root.get("effectDate"), f.getEffectDateFrom()),
+                        cb.lessThanOrEqualTo(root.get("effectDate"), f.getEffectDateTo())));
             }
 
-            if (filter.getDayType() != null) {
-                predicates.add(criteriaBuilder.equal(root.get("dayType"), filter.getDayType()));
+            if (f.getExpiryDateFrom() != null && f.getExpiryDateTo() != null) {
+                where.add(cb.and(
+                        cb.greaterThanOrEqualTo(root.get("expiryDate"), f.getExpiryDateFrom()),
+                        cb.lessThanOrEqualTo(root.get("expiryDate"), f.getExpiryDateTo())));
             }
-
-            if (filter.getMinStaffCount() != null) {
-                predicates.add(
-                        criteriaBuilder.greaterThanOrEqualTo(root.get("minStaffCount"), filter.getMinStaffCount()));
-            }
-
-            if (filter.getEffectDateFrom() != null && filter.getEffectDateTo() != null) {
-                predicates.add(criteriaBuilder.and(
-                        criteriaBuilder.greaterThanOrEqualTo(root.get("effectDate"), filter.getEffectDateFrom()),
-                        criteriaBuilder.lessThanOrEqualTo(root.get("effectDate"), filter.getEffectDateTo())));
-            }
-
-            if (filter.getExpiryDateFrom() != null && filter.getExpiryDateTo() != null) {
-                predicates.add(criteriaBuilder.and(
-                        criteriaBuilder.greaterThanOrEqualTo(root.get("expiryDate"), filter.getExpiryDateFrom()),
-                        criteriaBuilder.lessThanOrEqualTo(root.get("expiryDate"), filter.getExpiryDateTo())));
-            }
-
-            return criteriaBuilder.and(predicates.toArray(new jakarta.persistence.criteria.Predicate[0]));
-        };
+        });
     }
 }

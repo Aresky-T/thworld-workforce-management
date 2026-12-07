@@ -19,12 +19,14 @@ public class EntityAuditListener {
         LocalDateTime now = LocalDateTime.now();
         String currentUser = getCurrentUser();
 
-        if (entity instanceof Auditable auditable) {
+        if (entity instanceof AuditableEntity auditable) {
             if (auditable.getCreatedAt() == null) {
                 auditable.setCreatedAt(now);
+                auditable.setModifiedAt(now);
             }
             if (!StringUtils.hasText(auditable.getCreatedBy())) {
                 auditable.setCreatedBy(currentUser);
+                auditable.setModifiedBy(currentUser);
             }
         }
     }
@@ -36,7 +38,7 @@ public class EntityAuditListener {
         LocalDateTime now = LocalDateTime.now();
         String currentUser = getCurrentUser();
 
-        if (entity instanceof Auditable auditable) {
+        if (entity instanceof AuditableEntity auditable) {
             auditable.setModifiedAt(now);
             auditable.setModifiedBy(currentUser);
         }

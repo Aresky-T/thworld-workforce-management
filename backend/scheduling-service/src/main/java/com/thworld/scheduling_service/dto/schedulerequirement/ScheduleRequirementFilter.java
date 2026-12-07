@@ -9,6 +9,9 @@ import java.time.LocalDate;
 @Data
 @NoArgsConstructor
 public class ScheduleRequirementFilter {
+    private String code;
+    private String name;
+    private String type;
     private String branchId;
     private String zoneId;
     private String shiftId;

@@ -4,11 +4,7 @@ import com.thworld.scheduling_service.entity.ScheduleRequirement;
 import com.thworld.scheduling_service.enumerate.ActiveStatus;
 import com.thworld.scheduling_service.enumerate.DayType;
 import com.thworld.scheduling_service.enumerate.RequirementType;
-
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.*;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
@@ -20,11 +16,13 @@ import java.util.List;
 public class ScheduleRequirementCreateForm {
     @NotNull(message = "Required code")
     @NotBlank(message = "Code cannot be blank!")
+    @Size(max = 100, message = "Code must not exceed 100 characters")
     @Pattern(regexp = "^[a-zA-Z0-9_]+$", message = "Invalid format: only alphanumeric characters and underscores are allowed, without spaces.")
     private String code;
 
     @NotNull(message = "Required name")
     @NotBlank(message = "Name cannot be blank")
+    @Size(max = 150, message = "Name must not exceed 150 characters")
     private String name;
 
     @NotNull(message = "Required type")
@@ -50,6 +48,7 @@ public class ScheduleRequirementCreateForm {
 
     @NotNull(message = "Min staff count is required")
     @Min(value = 0, message = "Min staff count must be >= 0")
+    @Max(value = 500, message = "Min staff count must be <= 500")
     private Integer minStaffCount;
 
     @NotNull(message = "Effect date is required")
@@ -60,6 +59,7 @@ public class ScheduleRequirementCreateForm {
     private String description;
 
     @NotNull(message = "Required skillRequirements")
+    @Size(max = 50, message = "Skill requirements must not exceed 50 items")
     private List<SkillRequirementForm> skillRequirements;
 
     @Data

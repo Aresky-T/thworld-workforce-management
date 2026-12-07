@@ -32,7 +32,7 @@ public class ScheduleRequirement extends AuditableEntity {
     @Column(name = "name", nullable = false)
     private String name;
 
-    @Column(name = "type", length = 50)
+    @Column(name = "type", nullable = false)
     private RequirementType type;
 
     @Column(name = "branch_id", nullable = false)
@@ -47,7 +47,7 @@ public class ScheduleRequirement extends AuditableEntity {
     @Column(name = "position_id")
     private UUID positionId;
 
-    @Column(name = "day_type", length = 50)
+    @Column(name = "day_type")
     private DayType dayType;
 
     @Column(name = "specific_date")

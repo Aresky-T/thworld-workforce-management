@@ -1,17 +1,16 @@
 package com.thworld.scheduling_service.controller;
 
 import ai.timefold.solver.core.api.score.analysis.ScoreAnalysis;
-import ai.timefold.solver.core.api.score.buildin.hardsoft.HardSoftScore;
+import ai.timefold.solver.core.api.score.buildin.hardmediumsoft.HardMediumSoftScore;
 import ai.timefold.solver.core.api.solver.ScoreAnalysisFetchPolicy;
 import ai.timefold.solver.core.api.solver.SolverStatus;
-import com.thworld.grpc.entity.v1.Staff;
 import com.thworld.scheduling_service.dto.ApiResponse;
 import com.thworld.scheduling_service.dto.schedule.*;
 import com.thworld.scheduling_service.entity.Schedule;
 import com.thworld.scheduling_service.enumerate.ActiveStatus;
 import com.thworld.scheduling_service.enumerate.ApproveStatus;
 import com.thworld.scheduling_service.exception.SchedulingException;
-import com.thworld.scheduling_service.security.SecurityUser;
+import com.thworld.scheduling_service.idempotency.annotation.Idempotent;
 import com.thworld.scheduling_service.service.common.CommonGrpcService;
 import com.thworld.scheduling_service.service.desiredshift.DesiredShiftService;
 import com.thworld.scheduling_service.service.leaverequest.LeaveRequestService;
@@ -21,12 +20,13 @@ import com.thworld.scheduling_service.service.schedulerequirement.ScheduleRequir
 import com.thworld.scheduling_service.solver.domain.DesiredShift;
 import com.thworld.scheduling_service.solver.domain.SchedulePlan;
 import com.thworld.scheduling_service.solver.mapper.ScheduleDomainMapper;
+import com.thworld.scheduling_service.utils.DateUtils;
+import com.thworld.scheduling_service.utils.GeneralResources;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -41,26 +41,20 @@ import java.util.stream.Stream;
 @RequestMapping("/api/v1/schedules")
 @RequiredArgsConstructor
 public class ScheduleController {
-    private final AutoScheduleService autoScheduleService;
+    private final AutoScheduleService<HardMediumSoftScore> autoScheduleService;
     private final ScheduleService scheduleService;
     private final CommonGrpcService commonGrpcService;
     private final LeaveRequestService leaveRequestService;
     private final DesiredShiftService desiredShiftService;
     private final ScheduleRequirementService scheduleRequirementService;
+    private final GeneralResources generalResources;
 
-    // ─────────────────────────────────────────────
-    // 1. GET /api/v1/schedules — List kê tất cả job IDs
-    // ─────────────────────────────────────────────
     @GetMapping("/jobs")
     public ResponseEntity<ApiResponse<Collection<?>>> getSchedules() {
         return ResponseEntity.ok(ApiResponse.data(autoScheduleService.getAllJobIds()));
     }
 
-    // ─────────────────────────────────────────────
-    // 2. POST /api/v1/schedules — Gửi schedule để solve (async)
-    // Request body: SchedulePlan (JSON)
-    // Response: jobId (plain text UUID)
-    // ─────────────────────────────────────────────
+    @Idempotent(lockTimeoutSeconds = 60, timeout = 2)
     @PostMapping("/jobs")
     public ResponseEntity<ApiResponse<AutoScheduleResponse>> triggerAutoGenerate(
             @Valid @RequestBody AutoScheduleRequest request) {
@@ -68,11 +62,6 @@ public class ScheduleController {
         return ResponseEntity.accepted().body(ApiResponse.data(response));
     }
 
-    // ─────────────────────────────────────────────
-    // 3. GET /api/v1/schedules/{jobId} — Lấy best solution hiện tại
-    // Trả về toàn bộ SchedulePlan + solverStatus
-    // Client dùng API này để poll mỗi 2 giây
-    // ─────────────────────────────────────────────
     @GetMapping("/jobs/{jobId}")
     public ResponseEntity<ApiResponse<SchedulePlan>> getSchedule(@PathVariable("jobId") String jobId) {
         SchedulePlan schedule = autoScheduleService.getScheduleAndCheckForExceptions(jobId);
@@ -81,10 +70,6 @@ public class ScheduleController {
         return ResponseEntity.ok(ApiResponse.data(schedule));
     }
 
-    // ─────────────────────────────────────────────
-    // 4. GET /api/v1/schedules/{jobId}/status — Chỉ lấy status + score
-    // Trả về SchedulePlan nhẹ (không kèm shifts/staff)
-    // ─────────────────────────────────────────────
     @GetMapping("/jobs/{jobId}/status")
     public ResponseEntity<ApiResponse<SchedulePlan>> getScheduleStatus(@PathVariable("jobId") String jobId) {
         SchedulePlan schedule = autoScheduleService.getScheduleAndCheckForExceptions(jobId);
@@ -93,52 +78,59 @@ public class ScheduleController {
         return ResponseEntity.ok(ApiResponse.data(data));
     }
 
-    // ─────────────────────────────────────────────
-    // 5. PUT /api/v1/schedules/analyze — Phân tích score breakdown
-    // Request body: SchedulePlan đã solve (có staff assignments)
-    // Query param: fetchPolicy (optional) — FETCH_ALL hoặc FETCH_SHALLOW
-    // Response: ScoreAnalysis chi tiết từng constraint
-    // ─────────────────────────────────────────────
+    @io.github.resilience4j.bulkhead.annotation.Bulkhead(name = "scoreAnalysis", fallbackMethod = "analyzeBusyFallback")
     @PostMapping("/jobs/{jobId}/analyze")
-    public ResponseEntity<ApiResponse<ScoreAnalysis<HardSoftScore>>> analyzeSchedule(
+    public ResponseEntity<ApiResponse<ScoreAnalysis<HardMediumSoftScore>>> analyzeSchedule(
             @PathVariable("jobId") String jobId,
             @RequestParam(value = "fetchPolicy", required = false) ScoreAnalysisFetchPolicy policy) {
         SchedulePlan schedule = autoScheduleService.getScheduleAndCheckForExceptions(jobId);
-        ScoreAnalysis<HardSoftScore> analysis = policy == null
+        ScoreAnalysis<HardMediumSoftScore> analysis = policy == null
                 ? autoScheduleService.analyzeSchedule(schedule)
                 : autoScheduleService.analyzeSchedule(schedule, policy);
         return ResponseEntity.ok(ApiResponse.data(analysis));
     }
 
+    @SuppressWarnings("unused")
+    private ResponseEntity<ApiResponse<ScoreAnalysis<HardMediumSoftScore>>> analyzeBusyFallback(
+            String jobId, ScoreAnalysisFetchPolicy policy,
+            io.github.resilience4j.bulkhead.BulkheadFullException ex) {
+        return ResponseEntity.status(org.springframework.http.HttpStatus.TOO_MANY_REQUESTS)
+                .header(org.springframework.http.HttpHeaders.RETRY_AFTER, "5")
+                .body(ApiResponse.failure("ANALYSIS_BUSY", "Hệ thống đang phân tích lịch khác. Vui lòng thử lại sau."));
+    }
 
+    @Idempotent(lockTimeoutSeconds = 300, timeout = 24)
     @PostMapping("/jobs/{jobId}/save")
     public ResponseEntity<ApiResponse<?>> saveSchedule(@PathVariable("jobId") String jobId) {
         autoScheduleService.saveScheduleByJobId(jobId);
         return ResponseEntity.ok(ApiResponse.success("success"));
     }
 
-    // ─────────────────────────────────────────────
-    // 6. DELETE /api/v1/schedules/{jobId} — Dừng solver sớm
-    // Trả về best solution tại thời điểm dừng
-    // ─────────────────────────────────────────────
-    @DeleteMapping(value = "/jobs/{jobId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ApiResponse<SchedulePlan>> deleteSchedule(@PathVariable("jobId") String jobId) {
+    @PostMapping(path = "/jobs/{jobId}/terminate", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ApiResponse<SchedulePlan>> stopScheduleJob(@PathVariable("jobId") String jobId) {
         autoScheduleService.terminateEarly(jobId);
         return getSchedule(jobId);
     }
 
-    // ─────────────────────────────────────────────
-    // 7. DELETE /api/v1/schedules/jobs — Clear Jobs
-    // ─────────────────────────────────────────────
-    @DeleteMapping(value = "/jobs", produces = MediaType.APPLICATION_JSON_VALUE)
+    @DeleteMapping(value = "/jobs/{jobId}")
+    public ResponseEntity<ApiResponse<?>> deleteSchedule(@PathVariable("jobId") String jobId) {
+        autoScheduleService.deleteJob(jobId);
+        return ResponseEntity.ok(ApiResponse.success("Deleted success"));
+    }
+
+    @DeleteMapping(value = "/jobs")
     public ResponseEntity<ApiResponse<?>> clearAllJobs() {
         int count = autoScheduleService.clearJobs();
         return ResponseEntity.ok(ApiResponse.success("Cleared %d jobs".formatted(count)));
     }
 
+    @Idempotent
     @PostMapping("/{scheduleId}/publish")
-    public ResponseEntity<ApiResponse<Void>> publishSchedule(@PathVariable String scheduleId) {
-        scheduleService.publishScheduleById(UUID.fromString(scheduleId));
+    public ResponseEntity<ApiResponse<Void>> publishSchedule(
+            @PathVariable String scheduleId, Authentication auth
+    ) {
+        UUID managerId = generalResources.getStaffIdFromAuthentication(auth);
+        scheduleService.publishScheduleById(UUID.fromString(scheduleId), managerId);
         return ResponseEntity.ok(ApiResponse.success("Published schedule successfully!"));
     }
 
@@ -146,6 +138,7 @@ public class ScheduleController {
     public ResponseEntity<ApiResponse<?>> getBranchScheduleByBranchIdAndWeekStart(
             @PathVariable String branchId, @RequestParam LocalDate weekStart, @RequestParam LocalDate weekEnd
     ) {
+        DateUtils.validateDateWindow(weekStart, weekEnd, 31);
         UUID branchUuid = UUID.fromString(branchId);
         var branch = commonGrpcService.getBranchById(branchUuid, false, true, true);
         if (Objects.isNull(branch)) {
@@ -242,6 +235,7 @@ public class ScheduleController {
     public ResponseEntity<ApiResponse<StaffSchedule>> getStaffSchedule(
             @PathVariable String staffId, @RequestParam LocalDate startDate, @RequestParam LocalDate endDate
     ) {
+        DateUtils.validateDateWindow(startDate, endDate, 31);
         UUID staffUuid = UUID.fromString(staffId);
 
         var staff = commonGrpcService.getStaffById(staffUuid, false, false, false);
@@ -308,23 +302,16 @@ public class ScheduleController {
 
     @PatchMapping("/{scheduleId}")
     public ResponseEntity<ApiResponse<?>> updateBranchSchedule(
-            Authentication authentication, @PathVariable String scheduleId, @RequestBody @Valid ScheduleUpdateForm form
+            Authentication auth, @PathVariable String scheduleId, @RequestBody @Valid ScheduleUpdateForm form
     ) {
-        Staff manager = getStaffFromAuthentication(authentication);
-        UUID managerId = UUID.fromString(manager.getId().getValue());
+        UUID managerId = generalResources.getStaffIdFromAuthentication(auth);
         Schedule schedule = scheduleService.update(UUID.fromString(scheduleId), managerId, form);
         return ResponseEntity.ok(ApiResponse.data(ScheduleDetails.fromEntity(schedule)));
     }
 
-    public Staff getStaffFromAuthentication(Authentication auth) {
-        SecurityUser authUser = (SecurityUser) auth.getPrincipal();
-        if (authUser == null || authUser.getId() == null) {
-            throw new BadCredentialsException("Invalid credentials!");
-        }
-        var staff = commonGrpcService.getStaffByAccountId(authUser.getId(), false, false, false);
-        if (staff == null) {
-            throw new SchedulingException("NOT_FOUND", "Staff info not found for user!");
-        }
-        return staff;
+    @DeleteMapping("/{scheduleId}")
+    public ResponseEntity<ApiResponse<?>> deleteBranchSchedule(@PathVariable String scheduleId) {
+        scheduleService.delete(UUID.fromString(scheduleId));
+        return ResponseEntity.ok(ApiResponse.success(""));
     }
 }

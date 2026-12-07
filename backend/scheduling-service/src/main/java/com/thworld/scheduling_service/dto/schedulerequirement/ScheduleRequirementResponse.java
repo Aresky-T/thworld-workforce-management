@@ -2,6 +2,7 @@ package com.thworld.scheduling_service.dto.schedulerequirement;
 
 import com.thworld.scheduling_service.entity.ScheduleRequirement;
 import com.thworld.scheduling_service.entity.ScheduleSkillRequirement;
+import com.thworld.scheduling_service.utils.DateUtils;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -32,6 +33,10 @@ public class ScheduleRequirementResponse {
     private LocalDate expiryDate;
     private String activeStatus;
     private String description;
+    private String createdBy;
+    private String createdAt;
+    private String modifiedBy;
+    private String modifiedAt;
     private List<SkillRequirementInfo> skillRequirements;
 
     public static ScheduleRequirementResponse fromEntity(ScheduleRequirement requirement) {
@@ -60,6 +65,10 @@ public class ScheduleRequirementResponse {
                 .expiryDate(requirement.getExpiryDate())
                 .activeStatus(requirement.getActiveStatus().getId())
                 .description(requirement.getDescription())
+                .createdBy(requirement.getCreatedBy())
+                .createdAt(DateUtils.formatDateTime(requirement.getCreatedAt()))
+                .modifiedBy(requirement.getModifiedBy())
+                .modifiedAt(DateUtils.formatDateTime(requirement.getModifiedAt()))
                 .skillRequirements(requirementInfos)
                 .build();
     }

@@ -13,6 +13,9 @@ import java.util.List;
 @AllArgsConstructor
 @Builder
 public class ScheduleUpdateForm {
-    @NotNull
+    @NotNull(message = "Version cannot be null!")
+    private Integer version;
+
+    @NotNull(message = "Schedule assignments cannot be null!")
     private List<ScheduleAssignmentUpdateForm> assignments;
 }

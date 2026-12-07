@@ -20,7 +20,7 @@ public interface ScheduleService {
 
     List<ScheduleAssignment> getByStaffIdAndDateRange(UUID staffId, LocalDate fromDate, LocalDate toDate);
 
-    Schedule publishScheduleById(UUID scheduleId);
+    Schedule publishScheduleById(UUID scheduleId, UUID managerId);
 
     Schedule update(UUID scheduleId, UUID managerId, ScheduleUpdateForm form);
 

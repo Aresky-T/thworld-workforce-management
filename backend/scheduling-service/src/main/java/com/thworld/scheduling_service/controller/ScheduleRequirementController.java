@@ -6,6 +6,7 @@ import com.thworld.scheduling_service.dto.schedulerequirement.ScheduleRequiremen
 import com.thworld.scheduling_service.dto.schedulerequirement.ScheduleRequirementResponse;
 import com.thworld.scheduling_service.dto.schedulerequirement.ScheduleRequirementUpdateForm;
 import com.thworld.scheduling_service.entity.ScheduleRequirement;
+import com.thworld.scheduling_service.idempotency.annotation.Idempotent;
 import com.thworld.scheduling_service.service.schedulerequirement.ScheduleRequirementService;
 
 import jakarta.validation.Valid;
@@ -53,6 +54,7 @@ public class ScheduleRequirementController {
      * }
      */
 
+    @Idempotent
     @PostMapping
     public ResponseEntity<ApiResponse<ScheduleRequirementResponse>> createRequirement(
             @Valid @RequestBody ScheduleRequirementCreateForm form) {
@@ -61,6 +63,7 @@ public class ScheduleRequirementController {
         return ResponseEntity.ok(ApiResponse.data(ScheduleRequirementResponse.fromEntity(scheduleRequirement)));
     }
 
+    @Idempotent
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<ScheduleRequirementResponse>> updateRequirement(
             @PathVariable("id") String id, @Valid @RequestBody ScheduleRequirementUpdateForm form) {

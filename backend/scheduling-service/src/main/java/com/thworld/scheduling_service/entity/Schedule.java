@@ -41,6 +41,7 @@ public class Schedule extends AuditableEntity {
     @Column(name = "status", nullable = false, length = 50)
     private ScheduleStatus status;
 
+    @Version
     @Column(name = "version", nullable = false)
     @Builder.Default
     private Integer version = 1;

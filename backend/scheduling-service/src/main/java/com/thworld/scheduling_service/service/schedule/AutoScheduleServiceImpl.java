@@ -1,11 +1,8 @@
 package com.thworld.scheduling_service.service.schedule;
 
 import ai.timefold.solver.core.api.score.analysis.ScoreAnalysis;
-import ai.timefold.solver.core.api.score.buildin.hardsoft.HardSoftScore;
-import ai.timefold.solver.core.api.solver.ScoreAnalysisFetchPolicy;
-import ai.timefold.solver.core.api.solver.SolutionManager;
-import ai.timefold.solver.core.api.solver.SolverManager;
-import ai.timefold.solver.core.api.solver.SolverStatus;
+import ai.timefold.solver.core.api.score.buildin.hardmediumsoft.HardMediumSoftScore;
+import ai.timefold.solver.core.api.solver.*;
 import ai.timefold.solver.core.api.solver.event.FinalBestSolutionEvent;
 import ai.timefold.solver.core.api.solver.event.NewBestSolutionEvent;
 import com.thworld.scheduling_service.dto.schedule.AutoScheduleRequest;
@@ -13,8 +10,11 @@ import com.thworld.scheduling_service.dto.schedule.AutoScheduleResponse;
 import com.thworld.scheduling_service.entity.Schedule;
 import com.thworld.scheduling_service.enumerate.*;
 import com.thworld.scheduling_service.exception.SchedulingException;
+import com.thworld.scheduling_service.quota.DailyQuotaService;
 import com.thworld.scheduling_service.repository.*;
 import com.thworld.scheduling_service.service.common.CommonGrpcService;
+import com.thworld.scheduling_service.sse.SseResources;
+import com.thworld.scheduling_service.utils.Messages;
 import com.thworld.scheduling_service.solver.Job;
 import com.thworld.scheduling_service.solver.ScheduleResources;
 import com.thworld.scheduling_service.solver.config.ScheduleConfig;
@@ -23,11 +23,18 @@ import com.thworld.scheduling_service.solver.mapper.ScheduleDomainMapper;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import com.thworld.scheduling_service.security.SecurityUser;
+import com.thworld.scheduling_service.utils.GeneralResources;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -39,7 +46,7 @@ import java.util.stream.Stream;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class AutoScheduleServiceImpl implements AutoScheduleService {
+public class AutoScheduleServiceImpl implements AutoScheduleService<HardMediumSoftScore> {
 
     private final CommonGrpcService commonGrpcService;
     private final ScheduleRepository scheduleRepository;
@@ -47,135 +54,258 @@ public class AutoScheduleServiceImpl implements AutoScheduleService {
     private final LeaveRequestRepository leaveRequestRepository;
     private final DesiredShiftRepository desiredShiftRepository;
     private final ScheduleRequirementRepository scheduleRequirementRepository;
+    private final Messages messages;
+    private final SseResources sseResources;
+    private final GeneralResources generalResources;
+    private final DailyQuotaService dailyQuotaService;
 
     private final SolverManager<SchedulePlan, UUID> solverManager;
-    private final SolutionManager<SchedulePlan, HardSoftScore> solutionManager;
+    private final SolutionManager<SchedulePlan, HardMediumSoftScore> solutionManager;
     private final ConcurrentMap<UUID, Job> jobConcurrentMap = new ConcurrentHashMap<>();
+    private final ConcurrentMap<UUID, UUID> branchJobMap = new ConcurrentHashMap<>();
+
+    private static final long MAX_PLANNING_DAYS = 31L;
+    private static final int MAX_TOTAL_SLOTS_PER_JOB = 5000;
+    private static final Duration COMPLETED_JOB_TTL = Duration.ofMinutes(30);
+
+    @Value("${scheduling.solver.max-pending-jobs:4}")
+    private int maxPendingJobs;
+    @Value("${scheduling.solver.daily-quota-per-user:5}")
+    private int dailyAutoScheduleQuota;
+
+    /**
+     * Định kỳ mỗi 5 phút giải phóng các Job đã giải xong (NOT_SOLVING) hoặc lỗi quá 30 phút
+     * nhưng không được client gọi /save hoặc DELETE, ngăn rò rỉ Heap (Memory Leak).
+     */
+    @org.springframework.scheduling.annotation.Scheduled(fixedRate = 300_000)
+    public void evictExpiredCompletedJob() {
+        Instant cutoff = Instant.now().minus(COMPLETED_JOB_TTL);
+        int evicted = 0;
+
+        for (Map.Entry<UUID, Job> entry : jobConcurrentMap.entrySet()) {
+            UUID jobId = entry.getKey();
+            Job job = entry.getValue();
+            if (job == null) continue;
+
+            SolverStatus status = solverManager.getSolverStatus(jobId);
+            if (!SolverStatus.NOT_SOLVING.equals(status) || !job.updatedAt().isBefore(cutoff)) continue;
+            if (jobConcurrentMap.remove(jobId, job)) {
+                evicted++;
+                if (job.schedule() != null
+                        && job.schedule().getConfig() != null
+                        && job.schedule().getConfig().getSchedule() != null) {
+                    UUID branchId = job.schedule().getConfig().getSchedule().getBranchId();
+                    branchJobMap.remove(branchId, jobId);
+                }
+            }
+        }
+
+        if (evicted > 0) {
+            log.info("[Solver Cleanup] Evicted {} expired schedule jobs from memory", evicted);
+        }
+    }
 
     @Transactional
     @Override
     public AutoScheduleResponse startGeneratingSchedule(AutoScheduleRequest request) {
+        validateDateRangeGuard(request.getWeekStart(), request.getWeekEnd());
+        String currentUserStaffId = resolveCurrentStaffId();
         UUID branchId = request.getBranchId();
         LocalDate weekStart = request.getWeekStart();
         LocalDate weekEnd = request.getWeekEnd();
 
-        // 1. Fetch data from common-service
-        com.thworld.grpc.entity.v1.Branch branch = commonGrpcService.getBranchById(branchId, false, true, true);
-        if (Objects.isNull(branch)) {
-            throw new SchedulingException("Branch not found with id: " + branchId);
+        // 0. Admission control — fail fast trước khi gọi gRPC/DB
+        // 0.1. Pre-check hạn ngạch ngày trên Redis trước khi gọi gRPC/DB
+        dailyQuotaService.checkQuotaAvailable("auto-schedule", currentUserStaffId, dailyAutoScheduleQuota);
+
+        // 0.2. Kiểm tra giới hạn hàng đợi Solver toàn instance
+        long pendingJobs = jobConcurrentMap.keySet().stream()
+                .map(solverManager::getSolverStatus)
+                .filter(status -> status != SolverStatus.NOT_SOLVING)
+                .count();
+        if (pendingJobs >= maxPendingJobs) {
+            throw new SchedulingException(
+                    HttpStatus.TOO_MANY_REQUESTS,
+                    "SOLVER_QUEUE_FULL",
+                    "Hệ thống đang bận tính toán lịch trình khác. Vui lòng thử lại sau.",
+                    30L
+            );
         }
 
-        List<com.thworld.grpc.entity.v1.Shift> shifts = branch.getShiftsList().stream()
-                .filter(s -> Objects.equals(s.getStatus(), com.thworld.grpc.enumerate.ActiveStatus.ACTIVE))
-                .toList();
-        if (shifts.isEmpty()) {
-            throw new SchedulingException("Branch data config is missing. Shifts not found.");
+        // 0.3. Chiếm khóa chi nhánh nguyên tử (Atomic Branch Lock) trước khi gọi gRPC/DB
+        UUID reservedJobId = UUID.randomUUID();
+        UUID activeBranchJobId = branchJobMap.compute(branchId, (bId, existingJobId) -> {
+            if (existingJobId == null) {
+                return reservedJobId;
+            }
+            // Nếu existingJobId chưa có trong jobConcurrentMap (request khác đang fetch gRPC/DB)
+            // hoặc Solver đang giải (khác NOT_SOLVING) -> giữ nguyên khóa cũ
+            boolean isInitializingOrSolving = !jobConcurrentMap.containsKey(existingJobId)
+                    || solverManager.getSolverStatus(existingJobId) != SolverStatus.NOT_SOLVING;
+            if (isInitializingOrSolving) {
+                return existingJobId;
+            }
+            // Job cũ đã giải xong (NOT_SOLVING) -> giải phóng khóa cũ và cấp khóa mới
+            return reservedJobId;
+        });
+
+        if (!reservedJobId.equals(activeBranchJobId)) {
+            throw new SchedulingException(
+                    HttpStatus.CONFLICT,
+                    "BRANCH_JOB_RUNNING",
+                    messages.get("com.thworld.scheduling_service/error.schedule_job_existing_for_branch_id")
+            );
         }
 
-        List<com.thworld.grpc.entity.v1.Zone> zones = branch.getZonesList().stream()
-                .filter(z -> Objects.equals(z.getStatus(), com.thworld.grpc.enumerate.ActiveStatus.ACTIVE))
-                .toList();
-        if (zones.isEmpty()) {
-            throw new SchedulingException("Branch data config is missing. Zones not found.");
+        boolean solverStarted = false;
+        try {
+            // 1. Fetch data from common-service
+            com.thworld.grpc.entity.v1.Branch branch = commonGrpcService.getBranchById(branchId, false, true, true);
+            if (Objects.isNull(branch)) {
+                throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.branch_not_found_with_id", branchId));
+            }
+
+            if (scheduleRepository.existsByBranchIdAndWeekStart(branchId, weekStart)) {
+                throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.schedule_already_exists"));
+            }
+
+            List<com.thworld.grpc.entity.v1.Shift> shifts = branch.getShiftsList().stream()
+                    .filter(s -> Objects.equals(s.getStatus(), com.thworld.grpc.enumerate.ActiveStatus.ACTIVE))
+                    .toList();
+            if (shifts.isEmpty()) {
+                throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.branch_shifts_not_found"));
+            }
+
+            List<com.thworld.grpc.entity.v1.Zone> zones = branch.getZonesList().stream()
+                    .filter(z -> Objects.equals(z.getStatus(), com.thworld.grpc.enumerate.ActiveStatus.ACTIVE))
+                    .toList();
+            if (zones.isEmpty()) {
+                throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.branch_zones_not_found"));
+            }
+
+            List<com.thworld.grpc.entity.v1.Staff> staffs = commonGrpcService
+                    .getStaffsByBranchId(branchId, true, true, true)
+                    .stream()
+                    .filter(staff -> {
+                        if (request.getExcludedStaffIds() == null || request.getExcludedStaffIds().isEmpty()) {
+                            return true;
+                        }
+                        return !request.getExcludedStaffIds().contains(ScheduleDomainMapper.toJavaUUID(staff.getId()));
+                    })
+                    .filter(com.thworld.grpc.entity.v1.Staff::hasPositionId)
+                    //.filter(staff -> !staff.getSkillsList().isEmpty())
+                    .filter(staff -> staff.hasContract()
+                            && Objects.equals(staff.getContract().getStatus(), com.thworld.grpc.enumerate.ContractStatus.CONTRACT_ACTIVE))
+                    .toList();
+
+            if (staffs.isEmpty()) {
+                throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.branch_staff_not_found"));
+            }
+
+            // 2. Fetch local db
+            List<UUID> staffIds = staffs.stream()
+                    .map(staff -> UUID.fromString(staff.getId().getValue()))
+                    .toList();
+
+            List<com.thworld.scheduling_service.entity.LeaveRequest> dailyLeaves = leaveRequestRepository
+                    .findAllDailyRequestByStaffIdInWeek(staffIds, weekStart, weekEnd, ApproveStatus.APPROVED);
+
+            List<com.thworld.scheduling_service.entity.LeaveRequest> shiftLeaves = leaveRequestRepository
+                    .findAllShiftRequestByStaffIdInWeek(staffIds, weekStart, weekEnd, ApproveStatus.APPROVED);
+
+            List<com.thworld.scheduling_service.entity.LeaveRequest> leaveRequests = Stream
+                    .concat(dailyLeaves.stream(), shiftLeaves.stream())
+                    .toList();
+
+            List<com.thworld.scheduling_service.entity.DesiredShift> desiredShifts = desiredShiftRepository
+                    .findAllByBranchIdAndWorkDateBetweenAndApproveStatus(branchId, weekStart, weekEnd, ApproveStatus.APPROVED);
+
+            List<com.thworld.scheduling_service.entity.ScheduleRequirement> requirements = scheduleRequirementRepository
+                    .findAllEffectiveByBranchId(branchId, weekStart, weekEnd, ActiveStatus.ACTIVE);
+
+            // 3. Validation fail-fast
+            //validateFeasibility(staffs, requirements);
+            validateFeasibility(staffs, requirements, weekStart, weekEnd, request.getHolidays());
+
+            // Kiểm tra & tiêu thụ quota tạo lịch tự động trong ngày (nguyên tử bằng Redis Lua Script)
+            dailyQuotaService.consume("auto-schedule", currentUserStaffId, dailyAutoScheduleQuota);
+
+            // 4. Generate schedule với đúng reservedJobId đã đặt khóa
+            Schedule schedule = createInitialScheduleRecord(request, reservedJobId);
+
+            // 5. Build timefold problem data
+            ScheduleConfig scheduleConfig = ScheduleConfig.builder()
+                    .schedule(schedule)
+                    .planningStartDate(weekStart)
+                    .planningEndDate(weekEnd)
+                    .build();
+
+            SchedulePlan problem = buildSchedulePlan(
+                    staffs, shifts, zones,
+                    leaveRequests, desiredShifts,
+                    requirements, request
+            );
+
+            problem.setConfig(scheduleConfig);
+
+            // 6. Run Timefold solver
+            jobConcurrentMap.put(reservedJobId, Job.ofSchedule(problem));
+
+            solverManager.solveBuilder()
+                    .withProblemId(reservedJobId)
+                    // Lấy problem data từ map (cho phép solver re-read nếu cần)
+                    .withProblemFinder(problemId -> jobConcurrentMap.get(problemId).schedule())
+                    // Callback khi solver tìm được solution tốt hơn → cập nhật map
+                    .withBestSolutionEventConsumer(event -> {
+                        jobConcurrentMap.put(reservedJobId, Job.ofSchedule(event.solution()));
+                        log.info("[Solver] Received new best solution for job: {}", reservedJobId);
+                        SchedulePlan ssePayload = event.solution();
+                        ssePayload.setSolverStatus(SolverStatus.SOLVING_ACTIVE);
+                        sseResources.pushScheduleEvent(currentUserStaffId, "SOLVER_NEW_BEST_SOLUTION", ssePayload);
+                    }).withFinalBestSolutionEventConsumer(event -> {
+                        SchedulePlan finalSolution = event.solution();
+                        jobConcurrentMap.put(reservedJobId, Job.ofSchedule(finalSolution));
+                        log.info("[Solver] COMPLETED for job: {}", reservedJobId);
+                        finalSolution.setSolverStatus(SolverStatus.NOT_SOLVING);
+                        sseResources.pushScheduleEvent(currentUserStaffId, "SOLVER_COMPLETED", finalSolution);
+                    })
+                    // Callback khi solver gặp exception
+                    .withExceptionHandler((problemId, throwable) -> {
+                        jobConcurrentMap.put(problemId, Job.ofException(throwable));
+                        log.error("[Solver] ERROR - Schedule {}: {}", problemId, throwable.getMessage(), throwable);
+                        sseResources.pushScheduleEvent(
+                                currentUserStaffId, "SOLVER_ERROR",
+                                SchedulePlan.builder()
+                                        .solverStatus(SolverStatus.NOT_SOLVING)
+                                        .build()
+                        );
+                    })
+                    .run();
+
+            solverStarted = true;
+
+            return AutoScheduleResponse.builder()
+                    .scheduleId(reservedJobId.toString())
+                    .status("GENERATING")
+                    .message("Job đã khởi động thành công")
+                    .build();
+        } finally {
+            // Giải phóng khóa chi nhánh ngay lập tức nếu có lỗi xảy ra trước khi solver chạy
+            if (!solverStarted) {
+                branchJobMap.remove(branchId, reservedJobId);
+                jobConcurrentMap.remove(reservedJobId);
+            }
         }
-
-        List<com.thworld.grpc.entity.v1.Staff> staffs = commonGrpcService
-                .getStaffsByBranchId(branchId, true, true, true)
-                .stream()
-                .filter(staff -> {
-                    if (request.getExcludedStaffIds() == null || request.getExcludedStaffIds().isEmpty()) {
-                        return true;
-                    }
-                    return !request.getExcludedStaffIds().contains(ScheduleDomainMapper.toJavaUUID(staff.getId()));
-                })
-                .filter(com.thworld.grpc.entity.v1.Staff::hasPositionId)
-                //.filter(staff -> !staff.getSkillsList().isEmpty())
-                .filter(staff -> staff.hasContract()
-                        && Objects.equals(staff.getContract().getStatus(), com.thworld.grpc.enumerate.ContractStatus.CONTRACT_ACTIVE))
-                .toList();
-
-        if (staffs.isEmpty()) {
-            throw new SchedulingException("Branch data config is missing. Staff not found.");
-        }
-
-        // 2. Fetch local db
-        List<UUID> staffIds = staffs.stream()
-                .map(staff -> UUID.fromString(staff.getId().getValue()))
-                .toList();
-
-        List<com.thworld.scheduling_service.entity.LeaveRequest> dailyLeaves = leaveRequestRepository
-                .findAllDailyRequestByStaffIdInWeek(staffIds, weekStart, weekEnd, ApproveStatus.APPROVED);
-
-        List<com.thworld.scheduling_service.entity.LeaveRequest> shiftLeaves = leaveRequestRepository
-                .findAllShiftRequestByStaffIdInWeek(staffIds, weekStart, weekEnd, ApproveStatus.APPROVED);
-
-        List<com.thworld.scheduling_service.entity.LeaveRequest> leaveRequests = Stream
-                .concat(dailyLeaves.stream(), shiftLeaves.stream())
-                .toList();
-
-        List<com.thworld.scheduling_service.entity.DesiredShift> desiredShifts = desiredShiftRepository
-                .findAllByBranchIdAndWorkDateBetweenAndApproveStatus(branchId, weekStart, weekEnd, ApproveStatus.APPROVED);
-
-        List<com.thworld.scheduling_service.entity.ScheduleRequirement> requirements = scheduleRequirementRepository
-                .findAllEffectiveByBranchId(branchId, weekStart, weekEnd, ActiveStatus.ACTIVE);
-
-        // 3. Validation fail-fast
-        //validateFeasibility(staffs, requirements);
-        validateFeasibility(staffs, requirements, weekStart, weekEnd, request.getHolidays());
-
-        // 4. Generate schedule
-        Schedule schedule = createInitialScheduleRecord(request);
-
-        // 5. Build timefold problem data
-        ScheduleConfig scheduleConfig = ScheduleConfig.builder()
-                .schedule(schedule)
-                .planningStartDate(weekStart)
-                .planningEndDate(weekEnd)
-                .build();
-
-        SchedulePlan problem = buildSchedulePlan(
-                staffs, shifts, zones,
-                leaveRequests, desiredShifts,
-                requirements, request
-        );
-
-        problem.setConfig(scheduleConfig);
-
-        // 6. Run Timefold solver
-        UUID jobId = schedule.getId();
-        jobConcurrentMap.put(jobId, Job.ofSchedule(problem));
-
-        solverManager.solveBuilder()
-                .withProblemId(jobId)
-                // Lấy problem data từ map (cho phép solver re-read nếu cần)
-                .withProblemFinder(problemId -> jobConcurrentMap.get(problemId).schedule())
-                // Callback khi solver tìm được solution tốt hơn → cập nhật map
-                .withBestSolutionEventConsumer(event -> {
-                    jobConcurrentMap.put(jobId, Job.ofSchedule(event.solution()));
-                    log.info("[Solver] Received new best solution for job: {}", jobId);
-                })
-                // Callback khi solver gặp exception
-                .withExceptionHandler((problemId, throwable) -> {
-                    jobConcurrentMap.put(problemId, Job.ofException(throwable));
-                    log.error("[Solver] ERROR - Schedule {}: {}", problemId, throwable.getMessage(), throwable);
-                })
-                .run();
-
-        return AutoScheduleResponse.builder()
-                .scheduleId(jobId.toString())
-                .status("GENERATING")
-                .message("Job đã khởi động thành công")
-                .build();
     }
 
     @Override
     public SchedulePlan getScheduleAndCheckForExceptions(String jobId) {
         Job job = jobConcurrentMap.get(UUID.fromString(jobId));
         if (job == null) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No schedule found for jobId: " + jobId);
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, messages.get("com.thworld.scheduling_service/error.no_schedule_found_for_job", jobId));
         }
         if (job.exception() != null) {
-            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Exception during solving jobId: " + jobId, job.exception());
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, messages.get("com.thworld.scheduling_service/error.exception_solving_job", jobId), job.exception());
         }
         return job.schedule();
     }
@@ -194,15 +324,16 @@ public class AutoScheduleServiceImpl implements AutoScheduleService {
     @Override
     public void saveScheduleByJobId(String jobId) {
         saveSchedule(getScheduleAndCheckForExceptions(jobId));
+        deleteJob(jobId);
     }
 
     @Override
-    public ScoreAnalysis<HardSoftScore> analyzeSchedule(SchedulePlan schedule) {
+    public ScoreAnalysis<HardMediumSoftScore> analyzeSchedule(SchedulePlan schedule) {
         return solutionManager.analyze(schedule);
     }
 
     @Override
-    public ScoreAnalysis<HardSoftScore> analyzeSchedule(SchedulePlan schedule, ScoreAnalysisFetchPolicy policy) {
+    public ScoreAnalysis<HardMediumSoftScore> analyzeSchedule(SchedulePlan schedule, ScoreAnalysisFetchPolicy policy) {
         return solutionManager.analyze(schedule, policy);
     }
 
@@ -212,9 +343,24 @@ public class AutoScheduleServiceImpl implements AutoScheduleService {
     }
 
     @Override
+    public void deleteJob(String jobId) {
+        UUID jobIdUuid = UUID.fromString(jobId);
+        if (!jobConcurrentMap.containsKey(jobIdUuid)) {
+            throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.schedule_job_not_found_with_id"));
+        }
+
+        Schedule schedule = jobConcurrentMap.get(jobIdUuid).schedule().getConfig().getSchedule();
+        if (schedule != null) {
+            branchJobMap.remove(schedule.getBranchId());
+        }
+        jobConcurrentMap.remove(jobIdUuid);
+    }
+
+    @Override
     public int clearJobs() {
         int count = jobConcurrentMap.size();
         jobConcurrentMap.clear();
+        branchJobMap.clear();
         return count;
     }
 
@@ -260,7 +406,7 @@ public class AutoScheduleServiceImpl implements AutoScheduleService {
 
     private void saveSchedule(SchedulePlan solution) {
         if (solution == null) {
-            throw new SchedulingException("Solution not found for save!");
+            throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.solution_not_found_for_save"));
         }
 
         Schedule schedule = Optional.of(solution.getConfig().getSchedule())
@@ -385,13 +531,32 @@ public class AutoScheduleServiceImpl implements AutoScheduleService {
         return plan;
     }
 
+    private void validateDateRangeGuard(LocalDate weekStart, LocalDate weekEnd) {
+        if (weekStart == null || weekEnd == null || weekEnd.isBefore(weekStart)) {
+            throw new SchedulingException(
+                    HttpStatus.BAD_REQUEST,
+                    "INVALID_DATE_RANGE",
+                    messages.get("com.thworld.scheduling_service/error.invalid_date_range")
+            );
+        }
+        long days = java.time.temporal.ChronoUnit.DAYS.between(weekStart, weekEnd);
+        if (days > MAX_PLANNING_DAYS) {
+            throw new SchedulingException(
+                    HttpStatus.BAD_REQUEST,
+                    "DATE_RANGE_TOO_LARGE",
+                    "Khoảng thời gian lập lịch không được vượt quá %d ngày (hiện tại: %d ngày)."
+                            .formatted(MAX_PLANNING_DAYS, days)
+            );
+        }
+    }
+
     @SuppressWarnings("unused")
     private void validateFeasibility(
             List<com.thworld.grpc.entity.v1.Staff> staffs,
             List<com.thworld.scheduling_service.entity.ScheduleRequirement> requirements
     ) {
         if (staffs == null || staffs.isEmpty()) {
-            throw new SchedulingException("No staff available for scheduling");
+            throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.no_staff_available_for_scheduling"));
         }
 
         if (requirements == null || requirements.isEmpty()) {
@@ -440,9 +605,9 @@ public class AutoScheduleServiceImpl implements AutoScheduleService {
         }
     }
 
-    private Schedule createInitialScheduleRecord(AutoScheduleRequest request) {
+    private Schedule createInitialScheduleRecord(AutoScheduleRequest request, UUID scheduleId) {
         Schedule schedule = Schedule.builder()
-                .id(UUID.randomUUID())
+                .id(scheduleId)
                 .branchId(request.getBranchId())
                 .scheduleName(request.getScheduleName())
                 .weekStart(request.getWeekStart())
@@ -512,7 +677,13 @@ public class AutoScheduleServiceImpl implements AutoScheduleService {
         List<Zone> zoneTargets = new ArrayList<>(zones);
         zoneTargets.add(null); // null = cấp branch, không gắn zone
 
+        LocalDate currentDate = LocalDate.now();
         for (LocalDate workDate = weekStart; !workDate.isAfter(weekEnd); workDate = workDate.plusDays(1)) {
+            if (!workDate.isAfter(currentDate)) {
+                log.warn("Cannot create assignment for current date or past dates {}", workDate);
+                continue;
+            }
+
             DayType dayType = ScheduleResources.resolveDayType(workDate, holidays);
             List<ScheduleRequirement> dailyByPositionReqs = filterByDayType(byPositionReqs, workDate, dayType);
             List<ScheduleRequirement> dailyBySkillReqs = filterByDayType(bySkillReqs, workDate, dayType);
@@ -529,10 +700,16 @@ public class AutoScheduleServiceImpl implements AutoScheduleService {
                         int count = RequirementType.BY_POSITION.equals(bestSkillReq.getType())
                                 ? bestSkillReq.getMinStaffCount()
                                 : resolveSlotCount(bestSkillReq, actualStaffsBySkillId);
-
-                        String zoneCode = zone != null ? zone.getCode() : "BRANCH";
-                        log.info("Day {} - [Shift: {} | Zone: {}] → Req '{}' (specificity={}, priority={}) → {} slots",
-                                workDate, shift.getCode(), zoneCode,
+                        if (assignments.size() + count > MAX_TOTAL_SLOTS_PER_JOB) {
+                            throw new SchedulingException(
+                                    HttpStatus.UNPROCESSABLE_ENTITY,
+                                    "TOO_MANY_ASSIGNMENT_SLOTS",
+                                    "Tổng số ca phân công vượt ngưỡng an toàn (%d slots). Vui lòng thu hẹp khoảng ngày hoặc định biên."
+                                            .formatted(MAX_TOTAL_SLOTS_PER_JOB)
+                            );
+                        }
+                        log.debug("Day {} - [Shift: {} | Zone: {}] → Req '{}' (specificity={}, priority={}) → {} slots",
+                                workDate, shift.getCode(), zone != null ? zone.getCode() : "BRANCH",
                                 bestSkillReq.getId(), bestSkillReq.calculateSpecificity(), bestSkillReq.getPriority(), count);
                         for (int i = 0; i < count; i++) {
                             assignments.add(ScheduleResources.buildAssignment(weekStart, workDate, shift, zone, bestSkillReq));
@@ -543,7 +720,15 @@ public class AutoScheduleServiceImpl implements AutoScheduleService {
                     // For position requirement
                     List<ScheduleRequirement> matchedPositionReqs = findBestPerPositionRequirements(dailyByPositionReqs, shift.getId(), zoneId);
                     for (ScheduleRequirement posReq : matchedPositionReqs) {
-                        int count = posReq.getMinStaffCount();
+                        int count = Math.min(posReq.getMinStaffCount(), staffs.size());
+                        if (assignments.size() + count > MAX_TOTAL_SLOTS_PER_JOB) {
+                            throw new SchedulingException(
+                                    HttpStatus.UNPROCESSABLE_ENTITY,
+                                    "TOO_MANY_ASSIGNMENT_SLOTS",
+                                    "Tổng số ca phân công vượt ngưỡng an toàn (%d slots). Vui lòng thu hẹp khoảng ngày hoặc định biên."
+                                            .formatted(MAX_TOTAL_SLOTS_PER_JOB)
+                            );
+                        }
                         log.info("Day {} - [Shift: {} | Zone: {} | Position: {}] → {} slots",
                                 workDate, shift.getCode(),
                                 zone != null ? zone.getCode() : "BRANCH",
@@ -555,6 +740,14 @@ public class AutoScheduleServiceImpl implements AutoScheduleService {
                     }
 
                     if ((bestSkillReq == null && matchedPositionReqs.isEmpty()) && createDefaultSlots) {
+                        if (assignments.size() + 1 > MAX_TOTAL_SLOTS_PER_JOB) {
+                            throw new SchedulingException(
+                                    HttpStatus.UNPROCESSABLE_ENTITY,
+                                    "TOO_MANY_ASSIGNMENT_SLOTS",
+                                    "Tổng số ca phân công vượt ngưỡng an toàn (%d slots). Vui lòng thu hẹp khoảng ngày hoặc định biên."
+                                            .formatted(MAX_TOTAL_SLOTS_PER_JOB)
+                            );
+                        }
                         // Fallback: tạo 1 slot mặc định khi không có requirement nào match
                         log.debug("Day {} - [Shift: {} | Zone: {}] → No matching req, creating 1 default slot",
                                 workDate, shift.getCode(), zone != null ? zone.getCode() : "BRANCH");
@@ -880,5 +1073,18 @@ public class AutoScheduleServiceImpl implements AutoScheduleService {
             }
         }
         return 0;
+    }
+
+    private String resolveCurrentStaffId() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw new SchedulingException("Chưa xác thực người dùng");
+        }
+        SecurityUser user = (SecurityUser) authentication.getPrincipal();
+        if (user == null) {
+            throw new SchedulingException("Không tìm thấy thông tin người dùng đăng nhập");
+        }
+        var staff = generalResources.getStaffFromUserId(user.getId());
+        return staff.getId().getValue();
     }
 }
