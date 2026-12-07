@@ -1,10 +1,11 @@
 import { Suspense, useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
-import { Sidebar } from '@/components/common/Sidebar';
+// import { Sidebar } from '@/components/common/Sidebar';
 import { Header } from '@/components/common/Header';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { useLayoutStore } from '@/store/useLayoutStore';
-import { NotificationSimulator } from '@/features/notification/components/NotificationSimulator';
+import DynamicSidebar from '@/components/common/DynamicSidebar';
+// import { NotificationSimulator } from '@/features/notification/components/NotificationSimulator';
 
 export const MainLayout = () => {
   const { isSidebarCollapsed, isMobileMenuOpen, setMobileMenuOpen } = useLayoutStore();
@@ -15,11 +16,14 @@ export const MainLayout = () => {
   }, [location.pathname, setMobileMenuOpen]);
 
   return (
-    <div className={`app-container ${isSidebarCollapsed ? 'sidebar-collapsed' : ''} ${isMobileMenuOpen ? 'mobile-menu-open' : ''}`}>
+    <div
+      className={`app-container${isSidebarCollapsed ? ' sidebar-collapsed' : ''}${isMobileMenuOpen ? ' mobile-menu-open' : ''}`}
+    >
       {isMobileMenuOpen && (
         <div className="sidebar-backdrop" onClick={() => setMobileMenuOpen(false)} />
       )}
-      <Sidebar />
+      {/* <Sidebar /> */}
+      <DynamicSidebar />
       <Header />
       <div className="main-layout">
         <main className="main-content">
@@ -28,7 +32,7 @@ export const MainLayout = () => {
           </Suspense>
         </main>
       </div>
-      <NotificationSimulator />
+      {/* <NotificationSimulator /> */}
     </div>
   );
 };
