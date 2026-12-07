@@ -1,5 +1,6 @@
 package com.thworld.scheduling_service.config;
 
+import com.thworld.scheduling_service.event.subscriber.CacheInvalidationSubscriber;
 import com.thworld.scheduling_service.event.subscriber.RoleApiPermissionEventSubscriber;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -11,6 +12,8 @@ import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactor
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.listener.ChannelTopic;
 import org.springframework.data.redis.listener.RedisMessageListenerContainer;
+import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer;
+import org.springframework.data.redis.serializer.StringRedisSerializer;
 
 @Configuration
 @RequiredArgsConstructor
@@ -28,11 +31,24 @@ public class RedisConfig {
     private String redisPassword;
 
     private final RoleApiPermissionEventSubscriber roleApiPermissionEventSubscriber;
+    private final CacheInvalidationSubscriber cacheInvalidationSubscriber;
 
     @Bean
-    public RedisTemplate<Object, Object> reactiveRedisTemplate(RedisConnectionFactory redisConnectionFactory) {
-        RedisTemplate<Object, Object> redisTemplate = new RedisTemplate<>();
+    public RedisTemplate<String, Object> redisTemplate(RedisConnectionFactory redisConnectionFactory) {
+        RedisTemplate<String, Object> redisTemplate = new RedisTemplate<>();
         redisTemplate.setConnectionFactory(redisConnectionFactory);
+
+        StringRedisSerializer stringSerializer = new StringRedisSerializer();
+
+        redisTemplate.setKeySerializer(stringSerializer);
+        redisTemplate.setHashKeySerializer(stringSerializer);
+
+        GenericJackson2JsonRedisSerializer jsonSerializer
+                = GenericJackson2JsonRedisSerializer.builder().build();
+        redisTemplate.setValueSerializer(jsonSerializer);
+        redisTemplate.setHashValueSerializer(jsonSerializer);
+
+        redisTemplate.afterPropertiesSet();
         return redisTemplate;
     }
 
@@ -50,6 +66,7 @@ public class RedisConfig {
         RedisMessageListenerContainer container = new RedisMessageListenerContainer();
         container.setConnectionFactory(redisConnectionFactory);
         container.addMessageListener(roleApiPermissionEventSubscriber, new ChannelTopic("security:permissions:refresh"));
+        container.addMessageListener(cacheInvalidationSubscriber, new ChannelTopic("common:cache:invalidate"));
         return container;
     }
 }
