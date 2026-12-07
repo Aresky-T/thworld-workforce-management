@@ -236,8 +236,8 @@ sequenceDiagram
 1. **Clone mã nguồn**
    
    ```bash
-   git clone https://github.com/<your-username>/thworld-wfm.git
-   cd thworld-wfm
+   git clone https://github.com/Aresky-T/thworld-workforce-management.git
+   cd thworld-workforce-management
    ```
 
 2. **Tạo volume PostgreSQL** *(được khai báo `external: true` trong `docker-compose.yaml`)*
@@ -315,5 +315,5 @@ Mỗi microservice nghiệp vụ đều tích hợp **Swagger UI (OpenAPI 3)** k
 
 ## Tác giả & Giấy phép
 
-- **Tác giả:** Aresky-T *(Cập nhật thêm họ tên đầy đủ, vai trò, LinkedIn và Portfolio của bạn)*
+- **Tác giả:** Aresky-T *(Cập nhật thêm họ tên đầy đủ, vai trò, LinkedIn và Portfolio)*
 - **Giấy phép:** Phân phối theo giấy phép **Apache License 2.0**. Xem chi tiết tại [`LICENSE`](./LICENSE).

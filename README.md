@@ -236,8 +236,8 @@ sequenceDiagram
 1. **Clone the repository**
    
    ```bash
-   git clone https://github.com/<your-username>/thworld-wfm.git
-   cd thworld-wfm
+   git clone https://github.com/Aresky-T/thworld-workforce-management.git
+   cd thworld-workforce-management
    ```
 
 2. **Create the external PostgreSQL volume** *(required by `docker-compose.yaml`)*
