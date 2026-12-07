@@ -15,6 +15,7 @@ const WeekNavigator: React.FC<{ week: WeekNavigation }> = ({ week }) => {
       handleNext={week.handleNextWeek}
       handlePrev={week.handlePrevWeek}
       isEditable={week.isWeekEditable}
+      disabled={week.disabled ?? false}
     />
   );
 };

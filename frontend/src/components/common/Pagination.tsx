@@ -1,6 +1,8 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 
 type PaginationProps = {
+  show?: boolean;
   page: number;
   size?: number;
   totalPages: number;
@@ -15,6 +17,7 @@ type PaginationProps = {
 };
 
 const Pagination: React.FC<PaginationProps> = ({
+  show = true,
   page,
   size = 5,
   totalPages,
@@ -27,7 +30,8 @@ const Pagination: React.FC<PaginationProps> = ({
   firstText = '<<',
   lastText = '>>',
 }) => {
-  return (
+  const { t } = useTranslation();
+  return show ? (
     <div
       className="pagination-bar mt-3 d-flex justify-content-between align-items-center"
       style={{ flexWrap: 'wrap', gap: '1rem' }}
@@ -48,7 +52,7 @@ const Pagination: React.FC<PaginationProps> = ({
           {prevText}
         </button>
         <span className="page-info" style={{ margin: '0 8px', fontSize: '0.85rem' }}>
-          Trang {page + 1} / {totalPages} (Tổng {totalElements})
+          {t('common.pagination.info', { page: page + 1, totalPages, total: totalElements })}
         </span>
         <button
           onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
@@ -69,7 +73,7 @@ const Pagination: React.FC<PaginationProps> = ({
         className="pagination-size"
         style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.85rem' }}
       >
-        <span>Dòng mỗi trang:</span>
+        <span>{t('common.pagination.pageSize')}</span>
         <select
           className="form-control"
           style={{ width: 'auto', padding: '4px 24px 4px 8px', height: 'auto' }}
@@ -87,6 +91,8 @@ const Pagination: React.FC<PaginationProps> = ({
         </select>
       </div>
     </div>
+  ) : (
+    <></>
   );
 };
 

@@ -34,7 +34,7 @@ export const LoadingSpinner = ({ fullPage = true }: LoadingSpinnerProps) => {
             width: '50px',
             height: '50px',
             borderRadius: '50%',
-            background: '--wfm-glow',
+            background: 'var(--wfm-glow)',
             filter: 'blur(12px)',
             animation: 'wfm-pulse 2s infinite ease-in-out',
           }}

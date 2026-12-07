@@ -1,18 +1,20 @@
 import { useAuthStore } from '@/store/useAuthStore';
 import { useStaffStore } from '@/store/useStaffStore';
 import { useLayoutStore } from '@/store/useLayoutStore';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { NotificationDropdown } from '@/features/notification/components/NotificationDropdown';
+import { UserDropdownMenu } from '@/components/ui/UserDropdownMenu';
 
 export const Header = () => {
-  const { userInfo, activeBranch } = useAuthStore();
-  const { details: staff, loadDetailsByCode } = useStaffStore();
+  const { t } = useTranslation();
+  const { userInfo, activeRole } = useAuthStore();
+  const { details: staff, branchCode } = useStaffStore();
   const { isMobileMenuOpen, toggleMobileMenu } = useLayoutStore();
-
-  const userRoles = userInfo?.roles.map((r) => r.toUpperCase()) || [];
-  const isAdmin = userRoles.includes('ADMIN') || userRoles.includes('SUPER_ADMIN');
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const isAdmin = activeRole?.includes('ADMIN') || activeRole === 'SUPER_ADMIN';
 
   const location = useLocation();
 
@@ -20,39 +22,43 @@ export const Header = () => {
   const getPageTitle = () => {
     const path = location.pathname;
     if (path.startsWith('/admin')) {
-      if (path.includes('users')) return 'Quản lý Người dùng';
-      if (path.includes('groups')) return 'Quản lý Nhóm quyền';
-      if (path.includes('apis')) return 'Quản lý Kết nối API';
-      if (path.includes('branches')) return 'Quản lý Chi nhánh';
-      if (path.includes('locations')) return 'Quản lý Địa điểm';
-      return 'Quản trị Hệ thống';
+      if (path.includes('users')) return t('navbar.admin.users');
+      if (path.includes('groups')) return t('navbar.admin.groups');
+      if (path.includes('apis')) return t('navbar.admin.apis');
+      if (path.includes('branches')) return t('navbar.admin.branches');
+      if (path.includes('staffs')) return t('navbar.admin.staffs');
+      if (path.includes('positions')) return t('navbar.admin.positions');
+      if (path.includes('skills')) return t('navbar.admin.skills');
+      if (path.includes('locations')) return t('navbar.admin.locations');
+      if (path.includes('notification-templates')) return t('navbar.admin.notification-templates');
+      return t('navbar.admin.system');
     }
     if (path.startsWith('/manager')) {
-      if (path.includes('schedule')) return 'Lập lịch Nhân sự';
-      if (path.includes('staffs')) return 'Quản lý Nhân sự';
-      if (path.includes('shifts')) return 'Quản lý Ca làm việc';
-      if (path.includes('zones')) return 'Quản lý Khu vực';
-      if (path.includes('skills')) return 'Quản lý Kỹ năng';
-      if (path.includes('positions')) return 'Quản lý Chức vụ';
-      return 'Bảng Quản Lý';
+      if (path.includes('schedule')) return t('navbar.manager.schedule');
+      if (path.includes('staffs')) return t('navbar.manager.staffs');
+      if (path.includes('shifts')) return t('navbar.manager.shifts');
+      if (path.includes('zones')) return t('navbar.manager.zones');
+      if (path.includes('skills')) return t('navbar.manager.skills');
+      if (path.includes('positions')) return t('navbar.manager.positions');
+      return t('navbar.manager.dashboard');
     }
     if (path.startsWith('/staff')) {
-      if (path.includes('dashboard')) return 'Bảng điều khiển';
-      if (path.includes('schedule')) return 'Lịch của tôi';
-      if (path.includes('leave')) return 'Yêu cầu nghỉ phép';
-      if (path.includes('desired')) return 'Ca mong muốn';
-      if (path.includes('swap')) return 'Đổi/Nhường ca';
-      if (path.includes('profile')) return 'Hồ sơ cá nhân';
-      return 'Trang Nhân Viên';
+      if (path.includes('dashboard')) return t('navbar.staff.dashboard');
+      if (path.includes('schedule')) return t('navbar.staff.schedule');
+      if (path.includes('leave')) return t('navbar.staff.leave');
+      if (path.includes('desired')) return t('navbar.staff.desired');
+      if (path.includes('swap')) return t('navbar.staff.swap');
+      if (path.includes('profile')) return t('navbar.staff.profile');
+      return t('navbar.staff.system');
     }
-    return 'TH WORLD WFM';
+    return '';
   };
 
   useEffect(() => {
-    if (!isAdmin && userInfo?.username) {
-      loadDetailsByCode(userInfo?.username);
-    }
-  }, [isAdmin, userInfo?.username, loadDetailsByCode]);
+    (function () {
+      setIsDropdownOpen(false);
+    })();
+  }, [location.pathname]);
 
   return (
     <header className="navbar glass-panel">
@@ -65,16 +71,25 @@ export const Header = () => {
       {userInfo && (
         <div className="user-profile-header">
           <NotificationDropdown />
-          <div className="user-info">
-            <span className="username">
-              {isAdmin ? 'Admin' : userInfo.fullName || userInfo.username}
-            </span>
-            {!isAdmin && (
-              <span className="branch-name">{staff?.branch?.name || activeBranch || 'N/A'}</span>
-            )}
-          </div>
-          <div className="user-avatar-small">
-            {isAdmin ? 'A' : (userInfo.fullName || userInfo.username).slice(0, 1).toUpperCase()}
+          <div className="user-profile-header-container">
+            <button
+              className={`user-profile-header-trigger ${isDropdownOpen ? 'active' : ''}`}
+              onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+              aria-label="Toggle user menu"
+            >
+              <div className="user-info">
+                <span className="username">{userInfo.fullName || userInfo.username}</span>
+                <span className="branch-name">
+                  {isAdmin
+                    ? userInfo.groups.find((g) => g.code === activeRole)?.name
+                    : staff?.branch?.name || branchCode}
+                </span>
+              </div>
+              <div className="user-avatar-small">
+                {isAdmin ? 'A' : (userInfo.fullName || userInfo.username).slice(0, 1).toUpperCase()}
+              </div>
+            </button>
+            {isDropdownOpen && <UserDropdownMenu onClose={() => setIsDropdownOpen(false)} />}
           </div>
         </div>
       )}

@@ -15,6 +15,7 @@ const MonthNavigator: React.FC<{ month: MonthNavigation }> = ({ month }) => {
       handleNext={month.handleNextMonth}
       handlePrev={month.handlePrevMonth}
       isEditable={month.isMonthEditable}
+      disabled={month.disabled ?? false}
     />
   );
 };
