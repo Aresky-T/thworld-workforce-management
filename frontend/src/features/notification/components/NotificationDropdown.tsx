@@ -1,23 +1,29 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { Bell, MoreVertical, Inbox } from 'lucide-react';
-import { useNotificationStore } from '../store/useNotificationStore';
+import { useTranslation } from 'react-i18next';
+import { useNotificationStore } from '../../../store/useNotificationStore';
 import { NotificationCard } from './NotificationCard';
 import { NotificationSettingsPopup } from './NotificationSettingsPopup';
-import { type ViewMode } from '../types/notification.types';
 import SegmentedControl from '@/components/common/SegmentedControl';
 import '../styles/notification.css';
 
+type DropdownTab = 'ALL' | 'UNREAD' | 'SCHEDULE' | 'REQUEST';
+
 export const NotificationDropdown: React.FC = () => {
+  const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
-  const [activeTab, setActiveTab] = useState<ViewMode>('ALL');
+  const [activeTab, setActiveTab] = useState<DropdownTab>('ALL');
   const [isFirstFetch, setIsFirstFetch] = useState(true);
 
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const {
+    viewMode,
     unseenCount,
     notifications,
+    hasMore,
+    setViewMode,
     allowNotifications,
     fetchNotifications,
     fetchUnseenCount,
@@ -30,9 +36,9 @@ export const NotificationDropdown: React.FC = () => {
       case 'UNREAD':
         return notifications.filter((n) => !n.readAt);
       case 'SCHEDULE':
-        return notifications.filter((n) => n.entityType === 'SCHEDULE');
+        return notifications.filter((n) => n.entityType?.includes('SCHEDULE'));
       case 'REQUEST':
-        return notifications.filter((n) => n.entityType === 'LEAVE' || n.entityType === 'SWAP');
+        return notifications.filter((n) => n.entityType?.includes('REQUEST'));
       case 'ALL':
       default:
         return notifications;
@@ -40,7 +46,9 @@ export const NotificationDropdown: React.FC = () => {
   }, [activeTab, notifications]);
 
   const handleToggleDropdown = () => {
+    if (viewMode === 'page') return;
     setIsOpen(!isOpen);
+    setViewMode(!isOpen ? 'dropdown' : undefined);
     setShowSettings(false);
   };
 
@@ -70,7 +78,8 @@ export const NotificationDropdown: React.FC = () => {
         setIsFirstFetch(false);
       }
     })();
-  }, [isOpen, notifications, isFirstFetch]);
+    //eslint-disable-next-line
+  }, [isOpen, isFirstFetch]);
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -95,8 +104,13 @@ export const NotificationDropdown: React.FC = () => {
       <button
         className="notification-bell-btn"
         onClick={handleToggleDropdown}
-        aria-label="Xem thông báo"
-        title={allowNotifications ? `${unseenCount} thông báo mới` : 'Thông báo đã tắt nhận'}
+        aria-label={t('notifications.dropdown.viewNotifications')}
+        disabled={viewMode === 'page'}
+        title={
+          allowNotifications
+            ? t('notifications.dropdown.newNotifications', { count: unseenCount })
+            : t('notifications.dropdown.disabled')
+        }
       >
         <Bell size={21} />
         {allowNotifications && unseenCount > 0 && (
@@ -106,19 +120,21 @@ export const NotificationDropdown: React.FC = () => {
       </button>
 
       {/* Backdrop for click away (redundant but helps styling overlays) */}
-      {isOpen && <div className="dropdown-backdrop" onClick={handleToggleDropdown} />}
+      {isOpen && viewMode !== 'page' && (
+        <div className="dropdown-backdrop" onClick={handleToggleDropdown} />
+      )}
 
       {/* Dropdown Window */}
-      {isOpen && (
+      {isOpen && viewMode === 'dropdown' && (
         <div className="notification-dropdown">
           {/* Header */}
           <div className="notification-header">
-            <h3>Thông báo</h3>
+            <h3>{t('notifications.dropdown.title')}</h3>
             <div className="notification-settings-wrapper">
               <button
                 className="notification-settings-btn"
                 onClick={handleToggleSettings}
-                title="Cài đặt thông báo"
+                title={t('notifications.dropdown.settings')}
               >
                 <MoreVertical size={18} />
               </button>
@@ -137,13 +153,13 @@ export const NotificationDropdown: React.FC = () => {
             <SegmentedControl
               name="notificationViewMode"
               options={[
-                { value: 'ALL', label: 'Tất cả' },
-                { value: 'UNREAD', label: 'Chưa đọc' },
-                { value: 'SCHEDULE', label: 'Lịch' },
-                { value: 'REQUEST', label: 'Yêu cầu' },
+                { value: 'ALL', label: t('notifications.tabs.all') },
+                { value: 'UNREAD', label: t('notifications.tabs.unread') },
+                { value: 'SCHEDULE', label: t('notifications.tabs.schedule') },
+                { value: 'REQUEST', label: t('notifications.tabs.request') },
               ]}
               value={activeTab}
-              onChange={(value) => setActiveTab(value as ViewMode)}
+              onChange={(value) => setActiveTab(value as DropdownTab)}
             />
           </div>
 
@@ -160,17 +176,19 @@ export const NotificationDropdown: React.FC = () => {
             ) : (
               <div className="notification-empty">
                 <Inbox size={36} className="notification-empty-icon" />
-                <p>Không có thông báo nào trong mục này</p>
+                <p>{t('notifications.dropdown.empty')}</p>
               </div>
             )}
           </div>
 
           {/* Footer */}
-          <div className="notification-footer">
-            <button className="notification-footer-btn" onClick={handleLoadOlder}>
-              Xem thông báo cũ hơn
-            </button>
-          </div>
+          {hasMore && (
+            <div className="notification-footer">
+              <button className="notification-footer-btn" onClick={handleLoadOlder}>
+                {t('notifications.dropdown.older')}
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>

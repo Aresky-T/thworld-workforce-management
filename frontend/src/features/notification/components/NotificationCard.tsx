@@ -1,19 +1,33 @@
 import React from 'react';
-import { Calendar, ClipboardList, RefreshCw, Bell, Trash2, Check } from 'lucide-react';
+import { Calendar, ClipboardList, RefreshCw, Bell, Trash2, Check, Heart } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { type NotificationDTO } from '../types/notification.types';
-import { useNotificationStore } from '../store/useNotificationStore';
-import { Link } from 'react-router-dom';
+import { useNotificationStore } from '../../../store/useNotificationStore';
+import { useNavigate } from 'react-router-dom';
 
 interface NotificationCardProps {
   notification: NotificationDTO;
   onCloseDropdown?: () => void;
 }
 
+// eslint-disable-next-line no-control-regex
+const UNSAFE_PATH_CHARS_REGEX = new RegExp('[\\\\\\u0000-\\u001f\\u007f]');
+const isSafeInternalPath = (url: string): boolean => {
+  const trimmedUrl = url.trim();
+  return (
+    trimmedUrl.startsWith('/') &&
+    !trimmedUrl.startsWith('//') &&
+    !UNSAFE_PATH_CHARS_REGEX.test(trimmedUrl)
+  );
+};
+
 export const NotificationCard: React.FC<NotificationCardProps> = ({
   notification,
   onCloseDropdown,
 }) => {
+  const { t } = useTranslation();
   const { markAsRead, deleteNotification } = useNotificationStore();
+  const navigate = useNavigate();
 
   const handleCardClick = (e: React.MouseEvent) => {
     // Avoid marking as read if user clicked delete button
@@ -23,6 +37,9 @@ export const NotificationCard: React.FC<NotificationCardProps> = ({
     }
 
     markAsRead(notification.id);
+    if (notification.actionUrl && isSafeInternalPath(notification.actionUrl)) {
+      navigate(notification.actionUrl.trim());
+    }
     if (onCloseDropdown) {
       onCloseDropdown();
     }
@@ -33,8 +50,8 @@ export const NotificationCard: React.FC<NotificationCardProps> = ({
     deleteNotification(notification.id);
   };
 
-  // Helper to format date into Vietnamese relative time
-  const formatTimeVietnamese = (dateStr: string) => {
+  // Helper to format date into localized relative time
+  const formatTime = (dateStr: string) => {
     try {
       const now = new Date();
       const date = new Date(dateStr);
@@ -43,15 +60,15 @@ export const NotificationCard: React.FC<NotificationCardProps> = ({
       const diffHours = Math.floor(diffMs / (60 * 60 * 1000));
       const diffDays = Math.floor(diffMs / (24 * 60 * 60 * 1000));
 
-      if (diffMins < 1) return 'Vừa xong';
-      if (diffMins < 60) return `${diffMins} phút trước`;
-      if (diffHours < 24) return `${diffHours} giờ trước`;
+      if (diffMins < 1) return t('notifications.time.justNow');
+      if (diffMins < 60) return t('notifications.time.minsAgo', { count: diffMins });
+      if (diffHours < 24) return t('notifications.time.hoursAgo', { count: diffHours });
       if (diffDays === 1) {
         const hh = String(date.getHours()).padStart(2, '0');
         const mm = String(date.getMinutes()).padStart(2, '0');
-        return `Hôm qua lúc ${hh}:${mm}`;
+        return t('notifications.time.yesterdayAt', { time: `${hh}:${mm}` });
       }
-      if (diffDays < 7) return `${diffDays} ngày trước`;
+      if (diffDays < 7) return t('notifications.time.daysAgo', { count: diffDays });
 
       // Standard format
       const dd = String(date.getDate()).padStart(2, '0');
@@ -59,7 +76,7 @@ export const NotificationCard: React.FC<NotificationCardProps> = ({
       const yyyy = date.getFullYear();
       const hh = String(date.getHours()).padStart(2, '0');
       const min = String(date.getMinutes()).padStart(2, '0');
-      return `${dd}/${mm}/${yyyy} lúc ${hh}:${min}`;
+      return `${dd}/${mm}/${yyyy} ${t('notifications.time.at')} ${hh}:${min}`;
     } catch {
       return dateStr;
     }
@@ -70,10 +87,12 @@ export const NotificationCard: React.FC<NotificationCardProps> = ({
     switch (type) {
       case 'SCHEDULE':
         return <Calendar className="notification-card-icon-badge schedule" size={10} />;
-      case 'LEAVE':
+      case 'LEAVE_REQUEST':
         return <ClipboardList className="notification-card-icon-badge leave" size={10} />;
-      case 'SWAP':
+      case 'SHIFT_SWAP_REQUEST':
         return <RefreshCw className="notification-card-icon-badge swap" size={10} />;
+      case 'DESIRED_SHIFT_REQUEST':
+        return <Heart className="notification-card-icon-badge heart" />;
       default:
         return <Bell className="notification-card-icon-badge general" size={10} />;
     }
@@ -83,15 +102,17 @@ export const NotificationCard: React.FC<NotificationCardProps> = ({
   const renderAvatar = () => {
     if (notification.senderAvatarUrl) {
       return (
-        <img
-          src={notification.senderAvatarUrl}
-          alt={notification.senderName || 'Sender'}
-          className="notification-card-avatar"
-          onError={(e) => {
-            // Remove image URL to fallback on initials if load fails
-            (e.target as HTMLElement).style.display = 'none';
-          }}
-        />
+        <div className="notification-card-avatar">
+          <img
+            src={notification.senderAvatarUrl}
+            alt={notification.senderName || 'Sender'}
+            onError={(e) => {
+              // Remove image URL to fallback on initials if load fails
+              (e.target as HTMLElement).style.display = 'none';
+            }}
+          />
+          {getBadgeIcon(notification.entityType)}
+        </div>
       );
     }
 
@@ -118,33 +139,33 @@ export const NotificationCard: React.FC<NotificationCardProps> = ({
         }}
       >
         {initials}
+        {getBadgeIcon(notification.entityType)}
       </div>
     );
   };
 
   return (
-    <Link
-      to={notification.actionUrl || ''}
+    <div
       className={`notification-card ${!notification.readAt ? 'unread' : ''}`}
       onClick={handleCardClick}
-      title="Click để xem thông báo"
+      title={t('notifications.card.clickToView')}
     >
       <div className="notification-card-avatar-wrapper">
         {renderAvatar()}
-        {getBadgeIcon(notification.entityType)}
+        {/* {getBadgeIcon(notification.entityType)} */}
       </div>
 
       <div className="notification-card-content">
         <div className="notification-card-title">{notification.title}</div>
         <div className="notification-card-message">{notification.message}</div>
-        <div className="notification-card-time">{formatTimeVietnamese(notification.createdAt)}</div>
+        <div className="notification-card-time">{formatTime(notification.createdAt)}</div>
       </div>
 
       <div className="notification-card-status">
         {!notification.readAt ? (
-          <div className="notification-unread-dot" title="Chưa đọc" />
+          <div className="notification-unread-dot" title={t('notifications.card.unread')} />
         ) : (
-          <span title="Đã đọc">
+          <span title={t('notifications.card.read')}>
             <Check size={12} style={{ color: 'var(--text-muted)', opacity: 0.5 }} />
           </span>
         )}
@@ -153,10 +174,10 @@ export const NotificationCard: React.FC<NotificationCardProps> = ({
       <button
         className="notification-card-delete-btn"
         onClick={handleDelete}
-        title="Xóa thông báo này"
+        title={t('notifications.card.delete')}
       >
         <Trash2 size={13} />
       </button>
-    </Link>
+    </div>
   );
 };

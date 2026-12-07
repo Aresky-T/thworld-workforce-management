@@ -18,4 +18,18 @@ export interface NotificationDTO {
   createdAt: string; // ISO DateTime
 }
 
-export type ViewMode = 'ALL' | 'UNREAD' | 'SCHEDULE' | 'REQUEST';
+export type ViewMode = 'all' | 'unread' | 'schedule' | 'request' | 'settings';
+
+export interface NotificationPreferenceDTO {
+  templateId: string;
+  templateCode: string;
+  templateName: string;
+  templateDescription: string;
+  enabled: boolean;
+}
+
+export interface UpdatePreferenceRequest {
+  templateId: string;
+  enabled: boolean;
+}
+

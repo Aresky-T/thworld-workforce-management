@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Play, Sparkles, X } from 'lucide-react';
-import { useNotificationStore } from '../store/useNotificationStore';
+import { useNotificationStore } from '../../../store/useNotificationStore';
 import { type NotificationDTO } from '../types/notification.types';
 
 export const NotificationSimulator: React.FC = () => {
@@ -48,7 +48,7 @@ export const NotificationSimulator: React.FC = () => {
           fontSize: '12px',
           fontWeight: 600,
           letterSpacing: '0.5px',
-          transition: 'all 0.2s'
+          transition: 'all 0.2s',
         }}
       >
         <Sparkles size={16} />
@@ -66,7 +66,13 @@ export const NotificationSimulator: React.FC = () => {
         </span>
         <button
           onClick={() => setIsOpen(false)}
-          style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: 2 }}
+          style={{
+            background: 'transparent',
+            border: 'none',
+            color: 'var(--text-muted)',
+            cursor: 'pointer',
+            padding: 2,
+          }}
         >
           <X size={16} />
         </button>
@@ -74,7 +80,14 @@ export const NotificationSimulator: React.FC = () => {
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '4px' }}>
         <div>
-          <label style={{ fontSize: '10px', color: 'var(--text-muted)', marginBottom: '4px', display: 'block' }}>
+          <label
+            style={{
+              fontSize: '10px',
+              color: 'var(--text-muted)',
+              marginBottom: '4px',
+              display: 'block',
+            }}
+          >
             Loại thông báo
           </label>
           <select
@@ -87,7 +100,7 @@ export const NotificationSimulator: React.FC = () => {
               background: 'rgba(0,0,0,0.4)',
               border: '1px solid rgba(255,255,255,0.1)',
               color: 'white',
-              borderRadius: '6px'
+              borderRadius: '6px',
             }}
           >
             <option value="SCHEDULE">Lịch làm việc (SCHEDULE)</option>
@@ -98,7 +111,14 @@ export const NotificationSimulator: React.FC = () => {
         </div>
 
         <div>
-          <label style={{ fontSize: '10px', color: 'var(--text-muted)', marginBottom: '4px', display: 'block' }}>
+          <label
+            style={{
+              fontSize: '10px',
+              color: 'var(--text-muted)',
+              marginBottom: '4px',
+              display: 'block',
+            }}
+          >
             Tiêu đề (Tùy chọn)
           </label>
           <input
@@ -113,13 +133,20 @@ export const NotificationSimulator: React.FC = () => {
               background: 'rgba(0,0,0,0.4)',
               border: '1px solid rgba(255,255,255,0.1)',
               color: 'white',
-              borderRadius: '6px'
+              borderRadius: '6px',
             }}
           />
         </div>
 
         <div>
-          <label style={{ fontSize: '10px', color: 'var(--text-muted)', marginBottom: '4px', display: 'block' }}>
+          <label
+            style={{
+              fontSize: '10px',
+              color: 'var(--text-muted)',
+              marginBottom: '4px',
+              display: 'block',
+            }}
+          >
             Nội dung (Tùy chọn)
           </label>
           <textarea
@@ -135,7 +162,7 @@ export const NotificationSimulator: React.FC = () => {
               border: '1px solid rgba(255,255,255,0.1)',
               color: 'white',
               borderRadius: '6px',
-              resize: 'none'
+              resize: 'none',
             }}
           />
         </div>
@@ -156,7 +183,7 @@ export const NotificationSimulator: React.FC = () => {
             alignItems: 'center',
             justifyContent: 'center',
             gap: '6px',
-            marginTop: '4px'
+            marginTop: '4px',
           }}
         >
           <Play size={12} fill="currentColor" />
