@@ -15,8 +15,10 @@ public class NotificationPreferenceResponse {
     private UUID templateId;
     private String templateCode;
     private String templateName;
-    private boolean supportsInApp;
+    private String templateDescription;
+    private boolean enabled;
+    /*private boolean supportsInApp;
     private boolean supportsEmail;
     private boolean inAppEnabled;
-    private boolean emailEnabled;
+    private boolean emailEnabled;*/
 }

@@ -2,10 +2,14 @@ package com.thworld.common_service.entity;
 
 import com.thworld.common_service.entity.auditor.AuditableEntity;
 import com.thworld.common_service.enumerate.EntityType;
+import com.thworld.common_service.enumerate.NotificationPermissionType;
+import com.thworld.common_service.enumerate.NotificationScope;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 
+import java.util.Collections;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -45,7 +49,7 @@ public class NotificationTemplate extends AuditableEntity {
     @Column(name = "body_template", nullable = false, columnDefinition = "TEXT")
     private String bodyTemplate;
 
-    @Column(name = "entity_type", nullable = false, length = 20)
+    @Column(name = "entity_type", nullable = false, length = 100)
     @Enumerated(EnumType.STRING)
     private EntityType entityType;
 
@@ -59,4 +63,32 @@ public class NotificationTemplate extends AuditableEntity {
     @Builder.Default
     @Column(name = "supports_email", nullable = false)
     private Boolean supportsEmail = false;
+
+    @Column(name = "scope", nullable = false, length = 50)
+    private NotificationScope scope;
+
+    @OneToMany(mappedBy = "template")
+    private List<GroupNotificationPermission> groupNotificationPermissions;
+
+    public List<String> getSenderGroupCodes () {
+        if (groupNotificationPermissions == null) {
+            return Collections.emptyList();
+        }
+
+        return groupNotificationPermissions.stream()
+                .filter(gnp -> NotificationPermissionType.SENDER.equals(gnp.getPermissionType()))
+                .map(GroupNotificationPermission::getGroupCode)
+                .toList();
+    }
+
+    public List<String> getReceiverGroupCodes () {
+        if (groupNotificationPermissions == null) {
+            return Collections.emptyList();
+        }
+
+        return groupNotificationPermissions.stream()
+                .filter(gnp -> NotificationPermissionType.RECEIVER.equals(gnp.getPermissionType()))
+                .map(GroupNotificationPermission::getGroupCode)
+                .toList();
+    }
 }

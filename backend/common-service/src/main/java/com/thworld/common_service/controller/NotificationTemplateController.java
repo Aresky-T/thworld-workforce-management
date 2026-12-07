@@ -1,13 +1,13 @@
 package com.thworld.common_service.controller;
 
 import com.thworld.common_service.dto.ApiResponse;
+import com.thworld.common_service.dto.notification.NotificationTemplateFilter;
 import com.thworld.common_service.dto.notification.NotificationTemplateRequest;
 import com.thworld.common_service.dto.notification.NotificationTemplateResponse;
 import com.thworld.common_service.service.notification.NotificationTemplateService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -25,13 +25,11 @@ public class NotificationTemplateController {
 
     @GetMapping
     public ResponseEntity<ApiResponse<Page<NotificationTemplateResponse>>> getTemplates(
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size,
-            @RequestParam(required = false) String search) {
+            Pageable pageable, NotificationTemplateFilter filter
+    ) {
         
-        log.info("Admin fetching templates: page={}, size={}, search={}", page, size, search);
-        Pageable pageable = PageRequest.of(page, size);
-        Page<NotificationTemplateResponse> templates = templateService.getTemplates(search, pageable);
+        log.info("Admin fetching templates: page={}, size={}}", pageable.getPageNumber(), pageable.getPageSize());
+        Page<NotificationTemplateResponse> templates = templateService.getTemplates(filter, pageable);
         return ResponseEntity.ok(ApiResponse.data(templates));
     }
 

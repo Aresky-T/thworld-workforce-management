@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -19,11 +20,10 @@ public interface NotificationPreferenceRepository extends JpaRepository<Notifica
     
     @Query("SELECT p FROM NotificationPreference p WHERE p.id.userId = :userId AND p.id.templateId = :templateId")
     List<NotificationPreference> findByUserIdAndTemplateId(@Param("userId") UUID userId, @Param("templateId") UUID templateId);
-    
-    @Query("SELECT p FROM NotificationPreference p WHERE p.id.userId = :userId AND p.id.templateId = :templateId AND p.id.channel = :channel")
-    Optional<NotificationPreference> findByUserIdAndTemplateIdAndChannel(
-            @Param("userId") UUID userId,
-            @Param("templateId") UUID templateId,
-            @Param("channel") Channel channel
+
+    @Query("SELECT p FROM NotificationPreference p WHERE p.id.userId IN :userIds and p.id.templateId = :templateId")
+    List<NotificationPreference> findByUserIdsAndTemplateId(
+            @Param("userIds") Collection<UUID> userIds,
+            @Param("templateId") UUID templateId
     );
 }

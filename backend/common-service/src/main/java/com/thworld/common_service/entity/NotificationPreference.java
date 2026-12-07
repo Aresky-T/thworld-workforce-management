@@ -57,8 +57,11 @@ public class NotificationPreference implements Serializable {
         @Column(name = "template_id", nullable = false)
         private UUID templateId;
 
-        @Column(name = "channel", nullable = false, length = 20)
+        @Column(name = "group_code", nullable = false)
+        private String groupCode;
+
+        /*@Column(name = "channel", nullable = false, length = 20)
         @Enumerated(EnumType.STRING)
-        private Channel channel;
+        private Channel channel;*/
     }
 }

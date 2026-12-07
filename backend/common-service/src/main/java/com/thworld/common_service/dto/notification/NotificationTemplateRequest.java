@@ -19,7 +19,15 @@ public class NotificationTemplateRequest {
     private String bodyTemplate;
     private String entityType; // SCHEDULE / SHIFT / LEAVE_REQUEST / ...
     private String actionUrlTemplate;
+    private String scope;
     private boolean supportsInApp;
     private boolean supportsEmail;
     private List<String> keywords;
+    private List<PermissionRequest> permissions;
+
+    @Data
+    public static class PermissionRequest {
+        private String groupCode;
+        private String permissionType;
+    }
 }

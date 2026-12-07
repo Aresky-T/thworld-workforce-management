@@ -1,5 +1,6 @@
 package com.thworld.common_service.dto.notification;
 
+import com.thworld.common_service.entity.Staff;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -16,8 +17,8 @@ import java.util.UUID;
 @AllArgsConstructor
 public class RedisNotificationMessage {
     private String templateCode;
-    private List<UUID> recipientUserIds;
-    private UUID senderId;
+    private Staff sender;
+    private List<Staff> receivers;
     private String senderType; // SYSTEM, MANAGER, STAFF, SERVICE
     private String entityType; // SCHEDULE, SHIFT, LEAVE_REQUEST, SWAP_REQUEST, SHIFT_TRANSFER, ACCOUNT
     private UUID entityId;

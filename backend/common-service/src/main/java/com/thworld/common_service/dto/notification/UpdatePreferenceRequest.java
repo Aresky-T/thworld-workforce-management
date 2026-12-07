@@ -13,6 +13,6 @@ import java.util.UUID;
 @AllArgsConstructor
 public class UpdatePreferenceRequest {
     private UUID templateId;
-    private String channel; // IN_APP, EMAIL
-    private boolean isEnabled;
+    // private String channel; // IN_APP, EMAIL
+    private boolean enabled;
 }

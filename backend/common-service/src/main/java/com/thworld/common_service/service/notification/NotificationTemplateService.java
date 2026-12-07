@@ -1,5 +1,6 @@
 package com.thworld.common_service.service.notification;
 
+import com.thworld.common_service.dto.notification.NotificationTemplateFilter;
 import com.thworld.common_service.dto.notification.NotificationTemplateRequest;
 import com.thworld.common_service.dto.notification.NotificationTemplateResponse;
 import org.springframework.data.domain.Page;
@@ -12,7 +13,7 @@ public interface NotificationTemplateService {
     
     NotificationTemplateResponse updateTemplate(UUID id, NotificationTemplateRequest request);
     
-    Page<NotificationTemplateResponse> getTemplates(String search, Pageable pageable);
+    Page<NotificationTemplateResponse> getTemplates(NotificationTemplateFilter filter, Pageable pageable);
     
     NotificationTemplateResponse getTemplateById(UUID id);
     
