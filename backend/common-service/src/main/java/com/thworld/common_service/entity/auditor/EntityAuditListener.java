@@ -27,9 +27,11 @@ public class EntityAuditListener {
         if (entity instanceof Auditable auditable) {
             if (auditable.getCreatedAt() == null) {
                 auditable.setCreatedAt(now);
+                auditable.setModifiedAt(now);
             }
             if (!StringUtils.hasText(auditable.getCreatedBy())) {
                 auditable.setCreatedBy(currentUser);
+                auditable.setModifiedBy(currentUser);
             }
         }
     }

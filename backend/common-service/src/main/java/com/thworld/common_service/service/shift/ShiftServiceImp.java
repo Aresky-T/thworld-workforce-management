@@ -12,17 +12,21 @@ import com.thworld.common_service.enumerate.ShiftType;
 import com.thworld.common_service.exception.CommonException;
 import com.thworld.common_service.repository.BranchRepository;
 import com.thworld.common_service.repository.ShiftRepository;
+import com.thworld.common_service.utils.JpaSpecUtils;
+import com.thworld.common_service.utils.Messages;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
-import org.springframework.util.StringUtils;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+
+import static com.thworld.common_service.utils.JpaSpecUtils.*;
 
 @Slf4j
 @Service
@@ -31,12 +35,28 @@ public class ShiftServiceImp implements ShiftService {
 
     private final ShiftRepository shiftRepository;
     private final BranchRepository branchRepository;
+    private final Messages messages;
+
+    private static final Set<String> ALLOWED_SHIFT_SORT_FIELDS = Set.of(
+            "id", "code", "name", "startTime", "endTime",
+            "durationHours", "shiftType", "breakMinutes", "status",
+            "createdAt", "createdBy", "modifiedAt", "modifiedBy"
+    );
+
+    @Value("${thworld.config.pageable.max-page-size:100}")
+    private Integer MAX_PAGE_SIZE;
 
     @Override
     public Page<ShiftResponse> getAll(Pageable pageable, ShiftFilter filter) {
-        log.info("Getting shifts with pagination: page={}, size={}", pageable.getPageNumber(), pageable.getPageSize());
+        Pageable safePageable = sanitizePageable(
+                pageable,
+                ALLOWED_SHIFT_SORT_FIELDS,
+                Sort.by(Sort.Direction.DESC, "modifiedAt", "createdAt"),
+                MAX_PAGE_SIZE
+        );
+        log.info("Getting shifts with pagination: page={}, size={}", safePageable.getPageNumber(), safePageable.getPageSize());
         Specification<Shift> spec = buildSpecification(filter);
-        Page<Shift> pageResult = shiftRepository.findAll(spec, pageable);
+        Page<Shift> pageResult = shiftRepository.findAll(spec, safePageable);
         return pageResult.map(ShiftResponse::toDTO);
     }
 
@@ -44,7 +64,7 @@ public class ShiftServiceImp implements ShiftService {
     public ShiftDetails getById(UUID id) {
         log.info("Getting shift by id: {}", id);
         Shift shift = shiftRepository.findById(id)
-                .orElseThrow(() -> new CommonException("Shift not found with id: " + id));
+                .orElseThrow(() -> new CommonException(messages.get("com.thworld.common_service/error.shift_not_found", id)));
         return ShiftDetails.toDTO(shift);
     }
 
@@ -57,11 +77,11 @@ public class ShiftServiceImp implements ShiftService {
         Shift shift = ShiftCreateForm.toEntity(form);
 
         Branch branch = branchRepository.findById(UUID.fromString(form.getBranchId()))
-                .orElseThrow(() -> new CommonException("Branch not found with id: " + form.getBranchId()));
+                .orElseThrow(() -> new CommonException(messages.get("com.thworld.common_service/error.branch_not_found", form.getBranchId())));
         shift.setBranch(branch);
 
         if (shiftRepository.existsByCodeAndBranchId(form.getCode(), branch.getId())) {
-            throw new CommonException("Shift " + form.getCode() + " already exists for branch id: " + form.getBranchId());
+            throw new CommonException(messages.get("com.thworld.common_service/error.shift_already_exists_for_branch", form.getCode(), form.getBranchId()));
         }
 
         if (shift.getColorCode() == null) {
@@ -75,7 +95,7 @@ public class ShiftServiceImp implements ShiftService {
     public ShiftResponse update(UUID id, ShiftUpdateForm form) {
         log.info("Updating shift with id: {}", id);
         Shift shift = shiftRepository.findById(id)
-                .orElseThrow(() -> new CommonException("Shift not found with id: " + id));
+                .orElseThrow(() -> new CommonException(messages.get("com.thworld.common_service/error.shift_not_found", id)));
 
         shift.setName(form.getName());
         shift.setStartTime(form.getStartTime());
@@ -88,7 +108,7 @@ public class ShiftServiceImp implements ShiftService {
 
         if (form.getBranchId() != null) {
             Branch branch = branchRepository.findById(UUID.fromString(form.getBranchId()))
-                    .orElseThrow(() -> new CommonException("Branch not found with id: " + form.getBranchId()));
+                    .orElseThrow(() -> new CommonException(messages.get("com.thworld.common_service/error.branch_not_found", form.getBranchId())));
             shift.setBranch(branch);
         }
 
@@ -100,54 +120,36 @@ public class ShiftServiceImp implements ShiftService {
     public void delete(UUID id) {
         log.info("Deleting shift with id: {}", id);
         if (!shiftRepository.existsById(id)) {
-            throw new CommonException("Shift not found with id: " + id);
+            throw new CommonException(messages.get("com.thworld.common_service/error.shift_not_found", id));
         }
         shiftRepository.deleteById(id);
     }
 
     private Specification<Shift> buildSpecification(ShiftFilter filter) {
-        return (root, query, criteriaBuilder) -> {
-            if (filter == null) {
-                return criteriaBuilder.conjunction();
-            }
-
-            List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();
-
-            if (StringUtils.hasText(filter.getCode())) {
-                predicates.add(criteriaBuilder.like(
-                        criteriaBuilder.lower(root.get("code")),
-                        "%" + filter.getCode().toLowerCase() + "%"
-                ));
-            }
-
-            if (StringUtils.hasText(filter.getName())) {
-                predicates.add(criteriaBuilder.like(
-                        criteriaBuilder.lower(root.get("name")),
-                        "%" + filter.getName().toLowerCase() + "%"
-                ));
-            }
-
-            if (StringUtils.hasText(filter.getShiftType())) {
-                ShiftType shiftType = ShiftType.fromId(filter.getShiftType());
+        return JpaSpecUtils.buildSpecification(filter, (root, query, cb, f, where) -> {
+            addIfHasText(where, f.getCode(), val -> containsIgnoreCase(cb, root.get("code"), val));
+            addIfHasText(where, f.getName(), val -> containsIgnoreCase(cb, root.get("name"), val));
+            addIfHasText(where, f.getShiftType(), val -> {
+                ShiftType shiftType = ShiftType.fromId(val);
                 if (shiftType == null) {
-                    throw new CommonException("Shift type not found with id: " + filter.getShiftType());
+                    throw new CommonException(messages.get("com.thworld.common_service/error.shift_type_not_found", val));
                 }
-                predicates.add(criteriaBuilder.equal(root.get("shiftType"), filter.getShiftType()));
-            }
-
-            if (StringUtils.hasText(filter.getStatus())) {
-                ActiveStatus status = ActiveStatus.fromId(filter.getStatus());
+                return cb.equal(root.get("shiftType"), shiftType);
+            });
+            addIfHasText(where, f.getStatus(), val -> {
+                ActiveStatus status = ActiveStatus.fromId(val);
                 if (status == null) {
-                    throw new CommonException("Shift status not found with id: " + filter.getStatus());
+                    throw new CommonException(messages.get("com.thworld.common_service/error.shift_status_not_found", val));
                 }
-                predicates.add(criteriaBuilder.equal(root.get("status"), status));
-            }
-
-            if (StringUtils.hasText(filter.getBranchId())) {
-                predicates.add(criteriaBuilder.equal(root.get("branch").get("id"), UUID.fromString(filter.getBranchId())));
-            }
-
-            return criteriaBuilder.and(predicates.toArray(new jakarta.persistence.criteria.Predicate[0]));
-        };
+                return cb.equal(root.get("status"), status);
+            });
+            addIfHasText(where, f.getBranchId(), val -> {
+                try {
+                    return cb.equal(root.get("branch").get("id"), UUID.fromString(val));
+                } catch (IllegalArgumentException e) {
+                    throw new CommonException(messages.get("com.thworld.common_service/error.branch_not_found", val));
+                }
+            });
+        });
     }
 }

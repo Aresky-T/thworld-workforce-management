@@ -2,7 +2,10 @@ package com.thworld.common_service.exception;
 
 import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
 import com.thworld.common_service.dto.ApiResponse;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.ValidationException;
+import org.apache.hc.core5.http.ContentType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.convert.ConverterNotFoundException;
@@ -14,6 +17,7 @@ import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 
 import java.time.format.DateTimeParseException;
 import java.util.HashMap;
@@ -107,5 +111,21 @@ public class GlobalControllerExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handlingHttpRequestMethodNotSupportedException(HttpRequestMethodNotSupportedException ex) {
         log.error("HttpRequestMethodNotSupportedException: {}", ex.getMessage());
         return ResponseEntity.internalServerError().body(ApiResponse.failure("HTTP_METHOD_NOT_SUPPORTED", ex.getMessage()));
+    }
+
+    @ExceptionHandler(AsyncRequestNotUsableException.class)
+    public void handlingAsyncRequestNotUsableException(
+            AsyncRequestNotUsableException ex, HttpServletRequest request, HttpServletResponse response
+    ) {
+        log.error("AsyncRequestNotUsableException: {}", ex.getMessage());
+        String accept = request.getHeader("Accept");
+        boolean isSse = accept != null && accept.contains(ContentType.TEXT_EVENT_STREAM.getMimeType());
+        if (isSse) {
+            // Client disconnect khỏi SSE → log và bỏ qua
+            log.debug("SSE client disconnected (normal): {}", ex.getMessage());
+            return;
+        }
+
+        log.warn("Async request not usable (non-SSE)", ex);
     }
 }

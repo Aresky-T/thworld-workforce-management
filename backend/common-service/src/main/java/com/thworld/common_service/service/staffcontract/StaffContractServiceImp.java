@@ -12,19 +12,23 @@ import com.thworld.common_service.enumerate.ContractType;
 import com.thworld.common_service.exception.CommonException;
 import com.thworld.common_service.repository.StaffContractRepository;
 import com.thworld.common_service.repository.StaffRepository;
+import com.thworld.common_service.utils.JpaSpecUtils;
+import com.thworld.common_service.utils.Messages;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
-import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+
+import static com.thworld.common_service.utils.JpaSpecUtils.*;
 
 @Slf4j
 @Service
@@ -33,12 +37,28 @@ public class StaffContractServiceImp implements StaffContractService {
 
     private final StaffContractRepository staffContractRepository;
     private final StaffRepository staffRepository;
+    private final Messages messages;
+
+    private static final Set<String> ALLOWED_CONTRACT_SORT_FIELDS = Set.of(
+            "id", "contractNumber", "contractType", "effectiveFrom", "effectiveTo",
+            "maxHoursPerWeek", "minHoursPerWeek", "status",
+            "createdAt", "createdBy", "modifiedAt", "modifiedBy"
+    );
+
+    @Value("${thworld.config.pageable.max-page-size:100}")
+    private Integer MAX_PAGE_SIZE;
 
     @Override
     public Page<StaffContractResponse> getAll(Pageable pageable, StaffContractFilter filter) {
-        log.info("Getting staff contracts with pagination: page={}, size={}", pageable.getPageNumber(), pageable.getPageSize());
+        Pageable safePageable = sanitizePageable(
+                pageable,
+                ALLOWED_CONTRACT_SORT_FIELDS,
+                Sort.by(Sort.Direction.DESC, "modifiedAt", "createdAt"),
+                MAX_PAGE_SIZE
+        );
+        log.info("Getting staff contracts with pagination: page={}, size={}", safePageable.getPageNumber(), safePageable.getPageSize());
         Specification<StaffContract> spec = buildSpecification(filter);
-        Page<StaffContract> pageResult = staffContractRepository.findAll(spec, pageable);
+        Page<StaffContract> pageResult = staffContractRepository.findAll(spec, safePageable);
         return pageResult.map(StaffContractResponse::toDTO);
     }
 
@@ -46,7 +66,7 @@ public class StaffContractServiceImp implements StaffContractService {
     public StaffContractDetails getById(UUID id) {
         log.info("Getting staff contract by id: {}", id);
         StaffContract contract = staffContractRepository.findById(id)
-                .orElseThrow(() -> new CommonException("Staff contract not found with id: " + id));
+                .orElseThrow(() -> new CommonException(messages.get("com.thworld.common_service/error.staff_contract_not_found", id)));
         return StaffContractDetails.toDTO(contract);
     }
 
@@ -55,17 +75,17 @@ public class StaffContractServiceImp implements StaffContractService {
         log.info("Creating staff contract for staff: {}", form.getStaffId());
         UUID staffId = UUID.fromString(form.getStaffId());
         Staff staff = staffRepository.findById(staffId)
-                .orElseThrow(() -> new CommonException("Staff not found with id: " + form.getStaffId()));
+                .orElseThrow(() -> new CommonException(messages.get("com.thworld.common_service/error.staff_not_found", form.getStaffId())));
 
         StaffContract contract = StaffContractCreateForm.toEntity(form);
 
         if (contract.getContractType() == null) {
-            throw new CommonException("Contract type not found with id: " + form.getContractType());
+            throw new CommonException(messages.get("com.thworld.common_service/error.staff_contract_type_not_found", form.getContractType()));
         }
 
         if (contract.getMinHoursPerWeek() != null && contract.getMaxHoursPerWeek() != null) {
             if (contract.getMinHoursPerWeek().compareTo(contract.getMaxHoursPerWeek()) > 0) {
-                throw new CommonException("Contract min hours per week must be less than or equal to max hours per week");
+                throw new CommonException(messages.get("com.thworld.common_service/error.staff_contract_hours_invalid"));
             }
         } else if (contract.getMinHoursPerWeek() == null) {
             contract.setMinHoursPerWeek(BigDecimal.valueOf(8 * 4)); // 32h
@@ -74,7 +94,7 @@ public class StaffContractServiceImp implements StaffContractService {
         }
 
         if (contract.getEffectiveFrom().isBefore(LocalDate.now())) {
-            throw new CommonException("Effective date cannot be before current date");
+            throw new CommonException(messages.get("com.thworld.common_service/error.staff_contract_effective_date_invalid"));
         }
 
         String contractNumber = generateContractNumber(contract.getContractType(), staff);
@@ -104,14 +124,14 @@ public class StaffContractServiceImp implements StaffContractService {
 
             return contractNumber;
         }
-        throw new IllegalStateException("Failed to generate unique contract number");
+        throw new IllegalStateException(messages.get("com.thworld.common_service/error.staff_contract_generation_failed"));
     }
 
     @Override
     public StaffContractResponse update(UUID id, StaffContractUpdateForm form) {
         log.info("Updating staff contract with id: {}", id);
         StaffContract contract = staffContractRepository.findById(id)
-                .orElseThrow(() -> new CommonException("Staff contract not found with id: " + id));
+                .orElseThrow(() -> new CommonException(messages.get("com.thworld.common_service/error.staff_contract_not_found", id)));
 
         contract.setEffectiveFrom(form.getEffectiveFrom());
         contract.setEffectiveTo(form.getEffectiveTo());
@@ -120,13 +140,13 @@ public class StaffContractServiceImp implements StaffContractService {
 
         ContractType contractType = ContractType.fromId(form.getContractType());
         if (contractType == null) {
-            throw new CommonException("Contract type not found with id: " + form.getContractType());
+            throw new CommonException(messages.get("com.thworld.common_service/error.staff_contract_type_not_found", form.getContractType()));
         }
         contract.setContractType(contractType);
 
         ContractStatus status = ContractStatus.fromId(form.getStatus());
         if (status == null) {
-            throw new CommonException("Invalid status value: " + form.getStatus());
+            throw new CommonException(messages.get("com.thworld.common_service/error.staff_contract_status_invalid", form.getStatus()));
         }
         contract.setStatus(status);
 
@@ -138,11 +158,11 @@ public class StaffContractServiceImp implements StaffContractService {
     public StaffContractResponse updateContractStatus(UUID contractId, String statusId) {
         log.info("Updating staff contract with id: {}", contractId);
         StaffContract contract = staffContractRepository.findById(contractId)
-                .orElseThrow(() -> new CommonException("Staff contract not found with id: " + contractId));
+                .orElseThrow(() -> new CommonException(messages.get("com.thworld.common_service/error.staff_contract_not_found", contractId)));
 
         ContractStatus status = ContractStatus.fromId(statusId);
         if (status == null) {
-            throw new CommonException("Invalid status value: " + statusId);
+            throw new CommonException(messages.get("com.thworld.common_service/error.staff_contract_status_invalid", statusId));
         }
 
         contract.setStatus(status);
@@ -154,47 +174,29 @@ public class StaffContractServiceImp implements StaffContractService {
     public void delete(UUID id) {
         log.info("Deleting staff contract with id: {}", id);
         if (!staffContractRepository.existsById(id)) {
-            throw new CommonException("Staff contract not found with id: " + id);
+            throw new CommonException(messages.get("com.thworld.common_service/error.staff_contract_not_found", id));
         }
         staffContractRepository.deleteById(id);
     }
 
     private Specification<StaffContract> buildSpecification(StaffContractFilter filter) {
-        return (root, query, criteriaBuilder) -> {
-            if (filter == null) {
-                return criteriaBuilder.conjunction();
-            }
-
-            List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();
-
-            if (StringUtils.hasText(filter.getContractNumber())) {
-                predicates.add(criteriaBuilder.like(
-                        criteriaBuilder.lower(root.get("contractNumber")),
-                        "%" + filter.getContractNumber().toLowerCase() + "%"
-                ));
-            }
-
-            if (StringUtils.hasText(filter.getContractType())) {
-                ContractType contractType = ContractType.fromId(filter.getContractType());
+        return JpaSpecUtils.buildSpecification(filter, (root, query, cb, f, where) -> {
+            addIfHasText(where, f.getContractNumber(), val -> containsIgnoreCase(cb, root.get("contractNumber"), val));
+            addIfHasText(where, f.getContractType(), val -> {
+                ContractType contractType = ContractType.fromId(val);
                 if (contractType == null) {
-                    throw new CommonException("Contract type not found with id: " + filter.getContractType());
+                    throw new CommonException(messages.get("com.thworld.common_service/error.staff_contract_type_not_found", val));
                 }
-                predicates.add(criteriaBuilder.equal(root.get("contractType"), contractType));
-            }
-
-            if (StringUtils.hasText(filter.getStatus())) {
-                ContractStatus contractStatus = ContractStatus.fromId(filter.getStatus());
+                return cb.equal(root.get("contractType"), contractType);
+            });
+            addIfHasText(where, f.getStatus(), val -> {
+                ContractStatus contractStatus = ContractStatus.fromId(val);
                 if (contractStatus == null) {
-                    throw new CommonException("Contract status not found with id: " + filter.getStatus());
+                    throw new CommonException(messages.get("com.thworld.common_service/error.staff_contract_status_not_found", val));
                 }
-                predicates.add(criteriaBuilder.equal(root.get("status"), contractStatus));
-            }
-
-            if (StringUtils.hasText(filter.getStaffId())) {
-                predicates.add(criteriaBuilder.equal(root.get("staff").get("id"), UUID.fromString(filter.getStaffId())));
-            }
-
-            return criteriaBuilder.and(predicates.toArray(new jakarta.persistence.criteria.Predicate[0]));
-        };
+                return cb.equal(root.get("status"), contractStatus);
+            });
+            addIfHasText(where, f.getStaffId(), val -> cb.equal(root.get("staff").get("id"), UUID.fromString(val)));
+        });
     }
 }

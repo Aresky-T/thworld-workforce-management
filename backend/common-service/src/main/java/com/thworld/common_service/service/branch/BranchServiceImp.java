@@ -9,22 +9,27 @@ import com.thworld.common_service.entity.Branch;
 import com.thworld.common_service.entity.Location;
 import com.thworld.common_service.enumerate.ActiveStatus;
 import com.thworld.common_service.enumerate.BranchLevel;
+import com.thworld.common_service.event.CacheInvalidationEvent;
+import com.thworld.common_service.event.publisher.RedisEventPublisher;
 import com.thworld.common_service.exception.CommonException;
 import com.thworld.common_service.repository.BranchRepository;
 import com.thworld.common_service.repository.LocationRepository;
+import com.thworld.common_service.utils.JpaSpecUtils;
+import com.thworld.common_service.utils.Messages;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
-import org.springframework.util.StringUtils;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Set;
 import java.util.UUID;
-import java.util.function.Consumer;
-import java.util.function.Function;
+
+import static com.thworld.common_service.utils.JpaSpecUtils.*;
 
 @Slf4j
 @Service
@@ -33,13 +38,29 @@ public class BranchServiceImp implements BranchService {
 
     private final BranchRepository branchRepository;
     private final LocationRepository locationRepository;
+    private final Messages messages;
+    private final RedisEventPublisher redisEventPublisher;
+
+    private static final Set<String> ALLOWED_BRANCH_SORT_FIELDS = Set.of(
+            "id", "code", "name", "level", "status",
+            "createdAt", "createdBy", "modifiedAt", "modifiedBy"
+    );
+
+    @Value("${thworld.config.pageable.max-page-size:100}")
+    private Integer MAX_PAGE_SIZE;
 
     @Override
     public Page<BranchResponse> getAll(Pageable pageable, BranchFilter filter) {
-        log.info("Getting branches with pagination: page={}, size={}", pageable.getPageNumber(),
-                pageable.getPageSize());
+        Pageable safePageable = sanitizePageable(
+                pageable,
+                ALLOWED_BRANCH_SORT_FIELDS,
+                Sort.by(Sort.Direction.DESC, "modifiedAt", "createdAt"),
+                MAX_PAGE_SIZE
+        );
+        log.info("Getting branches with pagination: page={}, size={}", safePageable.getPageNumber(),
+                safePageable.getPageSize());
         Specification<Branch> spec = buildSpecification(filter);
-        Page<Branch> pageResult = branchRepository.findAll(spec, pageable);
+        Page<Branch> pageResult = branchRepository.findAll(spec, safePageable);
         return pageResult.map(BranchResponse::toDTO);
     }
 
@@ -47,7 +68,7 @@ public class BranchServiceImp implements BranchService {
     public BranchDetails getById(UUID id) {
         log.info("Getting branch by id: {}", id);
         Branch branch = branchRepository.findById(id)
-                .orElseThrow(() -> new CommonException("Branch not found with id: " + id));
+                .orElseThrow(() -> new CommonException(messages.get("com.thworld.common_service/error.branch_not_found", id)));
         return BranchDetails.toDTO(branch);
     }
 
@@ -55,15 +76,16 @@ public class BranchServiceImp implements BranchService {
     public BranchDetails getByCode(String code) {
         log.info("Getting branch by code: {}", code);
         Branch branch = branchRepository.findByCode(code)
-                .orElseThrow(() -> new CommonException("Branch not found with code: " + code));
+                .orElseThrow(() -> new CommonException(messages.get("com.thworld.common_service/error.branch_not_found_by_code", code)));
         return BranchDetails.toDTO(branch);
     }
 
+    @Transactional
     @Override
     public BranchResponse create(BranchCreateForm form) {
         log.info("Creating branch with code: {}", form.getCode());
         if (branchRepository.existsByCode(form.getCode())) {
-            throw new CommonException("Branch with code " + form.getCode() + " already exists");
+            throw new CommonException(messages.get("com.thworld.common_service/error.branch_code_already_exists", form.getCode()));
         }
         Branch branch = BranchCreateForm.toEntity(form);
         getLocationAndSetToBranch(branch, form.getLocationId());
@@ -75,7 +97,7 @@ public class BranchServiceImp implements BranchService {
     public BranchResponse update(UUID id, BranchUpdateForm form) {
         log.info("Updating branch with id: {}", id);
         Branch branch = branchRepository.findById(id)
-                .orElseThrow(() -> new CommonException("Branch not found with id: " + id));
+                .orElseThrow(() -> new CommonException(messages.get("com.thworld.common_service/error.branch_not_found", id)));
 
         /*if (branchRepository.existsByIdNotAndCode(id, form.getCode())) {
             throw new CommonException("Branch code " + form.getCode() + " already exists by another branch");
@@ -86,82 +108,76 @@ public class BranchServiceImp implements BranchService {
 
         BranchLevel level = BranchLevel.fromId(form.getLevel());
         if (level == null) {
-            throw new CommonException("Branch level not found with id: " + form.getLevel());
+            throw new CommonException(messages.get("com.thworld.common_service/error.branch_level_not_found", form.getLevel()));
         }
         branch.setLevel(level);
 
         ActiveStatus status = ActiveStatus.fromId(form.getStatus());
         if (status == null) {
-            throw new CommonException("Branch status not found with id: " + form.getStatus());
+            throw new CommonException(messages.get("com.thworld.common_service/error.branch_status_not_found", form.getStatus()));
         }
         branch.setStatus(status);
 
         getLocationAndSetToBranch(branch, form.getLocationId());
         Branch saved = branchRepository.save(branch);
+        publishCacheInvalidate(saved);
         return BranchResponse.toDTO(saved);
     }
 
+    @Transactional
     @Override
     public void delete(UUID id) {
         log.info("Deleting branch with id: {}", id);
-        if (!branchRepository.existsById(id)) {
-            throw new CommonException("Branch not found with id: " + id);
-        }
-        branchRepository.deleteById(id);
+        Branch branch = branchRepository.findById(id)
+                        .orElseThrow(() -> new CommonException(messages.get("com.thworld.common_service/error.branch_not_found", id)));
+        publishCacheInvalidate(branch);
+        branchRepository.delete(branch);
     }
 
     private void getLocationAndSetToBranch(Branch branch, String locationId) {
         if (locationId != null) {
             Location location = locationRepository.findById(UUID.fromString(locationId))
-                    .orElseThrow(() -> new CommonException("Location not found with id: " + locationId));
+                    .orElseThrow(() -> new CommonException(messages.get("com.thworld.common_service/error.location_not_found", locationId)));
             branch.setLocation(location);
         }
     }
 
     private Specification<Branch> buildSpecification(BranchFilter filter) {
-        return (root, query, criteriaBuilder) -> {
-            if (filter == null) {
-                return criteriaBuilder.conjunction();
-            }
-
-            List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();
-
-            if (StringUtils.hasText(filter.getCode())) {
-                predicates.add(criteriaBuilder.like(
-                        criteriaBuilder.lower(root.get("code")),
-                        "%" + filter.getCode().toLowerCase() + "%"));
-            }
-
-            if (StringUtils.hasText(filter.getName())) {
-                predicates.add(criteriaBuilder.like(
-                        criteriaBuilder.lower(root.get("name")),
-                        "%" + filter.getName().toLowerCase() + "%"));
-            }
-
-            if (StringUtils.hasText(filter.getLevel())) {
-                BranchLevel branchLevel = BranchLevel.fromId(filter.getLevel());
+        return JpaSpecUtils.buildSpecification(filter, (root, query, cb, f, where) -> {
+            addIfHasText(where, f.getCode(), val -> containsIgnoreCase(cb, root.get("code"), val));
+            addIfHasText(where, f.getName(), val -> containsIgnoreCase(cb, root.get("name"), val));
+            addIfHasText(where, f.getLevel(), val -> {
+                BranchLevel branchLevel = BranchLevel.fromId(val);
                 if (branchLevel == null) {
-                    throw new CommonException("Branch level not found with id: " + filter.getLevel());
+                    throw new CommonException(messages.get("com.thworld.common_service/error.branch_level_not_found", val));
                 }
-                predicates.add(criteriaBuilder.equal(root.get("level"), branchLevel));
-            }
-
-            if (StringUtils.hasText(filter.getStatus())) {
-                ActiveStatus activeStatus = ActiveStatus.fromId(filter.getStatus());
+                return cb.equal(root.get("level"), branchLevel);
+            });
+            addIfHasText(where, f.getStatus(), val -> {
+                ActiveStatus activeStatus = ActiveStatus.fromId(val);
                 if (activeStatus == null) {
-                    throw new CommonException("Branch status not found with id: " + filter.getStatus());
+                    throw new CommonException(messages.get("com.thworld.common_service/error.branch_status_not_found", val));
                 }
-                predicates.add(criteriaBuilder.equal(root.get("status"), activeStatus));
-            }
+                return cb.equal(root.get("status"), activeStatus);
+            });
+            addIfHasText(where, f.getLocationId(), val -> {
+                try {
+                    UUID locationId = UUID.fromString(val);
+                    return cb.equal(root.get("location").get("id"), locationId);
+                } catch (IllegalArgumentException e) {
+                    throw new CommonException(messages.get("com.thworld.common_service/error.branch_location_id_invalid", val));
+                }
+            });
+        });
+    }
 
-            if (StringUtils.hasText(filter.getLocationId())) {
-                predicates.add(criteriaBuilder.equal(
-                        root.get("location").get("id"),
-                        UUID.fromString(filter.getLocationId())
-                ));
-            }
-
-            return criteriaBuilder.and(predicates.toArray(new jakarta.persistence.criteria.Predicate[0]));
-        };
+    private void publishCacheInvalidate(Branch branch) {
+        if (branch == null) return;
+        redisEventPublisher.publish(
+                CacheInvalidationEvent.builder()
+                        .entityType("BRANCH")
+                        .branchId(branch.getId().toString())
+                        .build()
+        );
     }
 }

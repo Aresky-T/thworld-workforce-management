@@ -17,6 +17,8 @@ import org.springframework.stereotype.Service;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 
 @Slf4j
 @Service
@@ -74,6 +76,10 @@ public class ApiConnectionGrpcServiceImp implements ApiConnectionGrpcService {
     }
 
     private ApiConnectionServiceGrpc.ApiConnectionServiceBlockingStub getApiConnectionServiceBlockingStub() {
-        return ApiConnectionServiceGrpc.newBlockingStub(channel);
+        long deadlineMs = Optional.ofNullable(grpcConfig.getAuthService().getDeadlineMs())
+                .filter(d -> d > 0)
+                .orElse(3000L);
+        return ApiConnectionServiceGrpc.newBlockingStub(channel)
+                .withDeadlineAfter(deadlineMs, TimeUnit.MILLISECONDS);
     }
 }

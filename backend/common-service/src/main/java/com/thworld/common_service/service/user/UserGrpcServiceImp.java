@@ -3,6 +3,7 @@ package com.thworld.common_service.service.user;
 import com.thworld.common_service.config.GrpcConfig;
 import com.thworld.common_service.exception.CommonException;
 import com.thworld.common_service.grpc.GeneralGrpcResources;
+import com.thworld.common_service.security.SecurityResources;
 import com.thworld.grpc.entity.v1.User;
 import com.thworld.grpc.service.v1.user.*;
 import io.grpc.ManagedChannel;
@@ -11,16 +12,23 @@ import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.Cache;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.caffeine.CaffeineCacheManager;
 import org.springframework.stereotype.Service;
 
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
+import java.util.concurrent.TimeUnit;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class UserGrpcServiceImp implements UserGrpcService {
+    private static final String USER_IDS_GROUPED_BY_GROUP_CODES_CACHE = "userIdsGroupedByGroupCodes";
+    private static final String USERS_BY_GROUPS_CACHE = "usersByGroupCodes";
+
     private final GrpcConfig grpcConfig;
+    private final CaffeineCacheManager caffeineCacheManager;
     private ManagedChannel channel;
 
     @PostConstruct
@@ -40,11 +48,11 @@ public class UserGrpcServiceImp implements UserGrpcService {
     }
 
     @Override
-    public Optional<User> getUserById(UUID id) {
-        return getUserById(id, false);
-    }
-
-    @Override
+    @Cacheable(
+            cacheManager = "caffeineCacheManager",
+            cacheNames = "userById",
+            key = "#id + ':' + #withRoleGroups"
+    )
     public Optional<User> getUserById(UUID id, boolean withRoleGroups) {
         try {
             GetUserByIdRequest request = GetUserByIdRequest.newBuilder()
@@ -59,11 +67,11 @@ public class UserGrpcServiceImp implements UserGrpcService {
     }
 
     @Override
-    public Optional<User> getUserByUsername(String username) {
-        return getUserByUsername(username, false);
-    }
-
-    @Override
+    @Cacheable(
+            cacheManager = "caffeineCacheManager",
+            cacheNames = "userByUsername",
+            key = "#username + ':' + #withRoleGroups"
+    )
     public Optional<User> getUserByUsername(String username, boolean withRoleGroups) {
         try {
             GetUserByUsernameRequest request = GetUserByUsernameRequest.newBuilder()
@@ -76,11 +84,11 @@ public class UserGrpcServiceImp implements UserGrpcService {
     }
 
     @Override
-    public Optional<User> getUserByEmail(String email) {
-        return getUserByEmail(email, false);
-    }
-
-    @Override
+    @Cacheable(
+            cacheManager = "caffeineCacheManager",
+            cacheNames = "userByEmail",
+            key = "#email + ':' + #withRoleGroups"
+    )
     public Optional<User> getUserByEmail(String email, boolean withRoleGroups) {
         try {
             GetUserByEmailRequest request = GetUserByEmailRequest.newBuilder()
@@ -95,10 +103,12 @@ public class UserGrpcServiceImp implements UserGrpcService {
     @Override
     public Optional<User> createUserByStaff(com.thworld.common_service.entity.Staff staff) {
         try {
+            String randomPassword = SecurityResources.generateRandomPassword();
+            log.info("Generating random password for staff: {} is done", staff.getCode());
             CreateUserRequest request = CreateUserRequest.newBuilder()
                     .setUsername(staff.getCode())
                     .setEmail(staff.getEmail())
-                    .setPassword("12345678")
+                    .setPassword(randomPassword)
                     .setFullName(staff.getFullName())
                     .build();
             UserResponse response = getUserServiceStub().createUser(request);
@@ -109,21 +119,72 @@ public class UserGrpcServiceImp implements UserGrpcService {
     }
 
     @Override
-    public boolean existsById(UUID id) {
-        throw new UnsupportedOperationException("Not supported yet.");
+    public List<User> getUsersByGroupCodes(List<String> groupCodes) {
+        try {
+            GroupCodesRequest request = GroupCodesRequest.newBuilder()
+                    .addAllGroupCodes(groupCodes).build();
+            UserListResponse response = getUserServiceStub().getUsersByGroupCodes(request);
+            return response.getUsersList();
+        } catch (Exception e) {
+            throw new CommonException("[User gRPC] getUsersByGroupCodes failed: " + e.getMessage());
+        }
     }
 
     @Override
-    public boolean existsByUsername(String username) {
-        throw new UnsupportedOperationException("Not supported yet.");
+    public Map<String, List<User>> getUsersGroupedByGroupCodes(List<String> groupCodes) {
+        Map<String, List<User>> result = new java.util.LinkedHashMap<>();
+        var usersByGroupCodes = fetchGrpcGroupUserEntries(sort(groupCodes));
+        for (GroupUsersEntry entry : usersByGroupCodes) {
+            String groupCode = entry.getGroupCode();
+            List<User> grpcUsers = entry.getUsersList();
+            result.put(groupCode, grpcUsers);
+        }
+        return result;
     }
 
     @Override
-    public boolean existsByEmail(String email) {
-        throw new UnsupportedOperationException("Not supported yet.");
+    public Map<String, List<java.util.UUID>> getUserIdsGroupedByGroupCodes(List<String> groupCodes) {
+        Map<String, List<java.util.UUID>> result = new java.util.LinkedHashMap<>();
+        var usersByGroupCodes = fetchGrpcGroupUserEntries(sort(groupCodes));
+        for (GroupUsersEntry entry : usersByGroupCodes) {
+            String groupCode = entry.getGroupCode();
+            result.put(groupCode, entry.getUsersList().stream()
+                    .map(user -> java.util.UUID.fromString(user.getId()))
+                    .distinct().toList());
+        }
+        return result;
+    }
+
+    private List<GroupUsersEntry> fetchGrpcGroupUserEntries (List<String> groupCodes) {
+        Cache cache = Objects.requireNonNull(
+                caffeineCacheManager.getCache(USERS_BY_GROUPS_CACHE),
+                "Cache not configured: " + USERS_BY_GROUPS_CACHE
+        );
+        return cache.get(groupCodes, () -> {
+            try {
+                GroupCodesRequest request = GroupCodesRequest.newBuilder()
+                        .addAllGroupCodes(groupCodes).build();
+                GroupedUserListResponse response = getUserServiceStub().getUsersGroupedByGroupCodes(request);
+                return response.getEntriesList().stream().toList();
+            } catch (Exception e) {
+                throw new CommonException("[User Grpc] getUsersGroupedByGroupCodes failed: " + e.getMessage());
+            }
+        });
     }
 
     private UserServiceGrpc.UserServiceBlockingStub getUserServiceStub() {
-        return UserServiceGrpc.newBlockingStub(channel);
+        long deadlineMs = Optional.ofNullable(grpcConfig.getAuthService().getDeadlineMs())
+                .filter(d -> d > 0)
+                .orElse(3000L);
+        return UserServiceGrpc.newBlockingStub(channel)
+                .withDeadlineAfter(deadlineMs, TimeUnit.MILLISECONDS);
+    }
+
+    private List<String> sort(List<String> values) {
+        return values.stream()
+                .filter(Objects::nonNull)
+                .distinct()
+                .sorted()
+                .toList();
     }
 }

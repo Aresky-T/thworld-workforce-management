@@ -20,7 +20,9 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor(access = AccessLevel.PACKAGE)
 @Entity
-@Table(name = "shifts")
+@Table(name = "shifts",  uniqueConstraints = {
+        @UniqueConstraint(name = "uk_shifts_code_branch", columnNames = {"code", "branch_id"})
+})
 public class Shift extends AuditableEntity {
 
     @Id
@@ -28,7 +30,7 @@ public class Shift extends AuditableEntity {
     @Column(name = "id", columnDefinition = "uuid")
     private UUID id;
 
-    @Column(name = "code", length = 50, nullable = false, unique = true)
+    @Column(name = "code", length = 50, nullable = false)
     private String code;
 
     @Column(name = "name", nullable = false)

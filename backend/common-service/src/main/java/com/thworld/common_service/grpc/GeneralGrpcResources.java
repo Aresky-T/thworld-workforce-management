@@ -259,26 +259,6 @@ public class GeneralGrpcResources {
         return staffBuilder.build();
     }
 
-    public static StaffSkill convertStaffSkillToProto(com.thworld.common_service.entity.StaffSkill staffSkill) {
-        com.thworld.common_service.entity.Skill skill = staffSkill.getSkill();
-        if (skill == null || !skill.isActive()) {
-            return null;
-        }
-
-        com.thworld.common_service.entity.Staff staff = staffSkill.getStaff();
-        if (staff == null) {
-            return null;
-        }
-
-        return StaffSkill.newBuilder()
-                .setId(buildUUID(skill.getId()))
-                .setStaffId(buildOptionalUUID(staff.getId()))
-                .setSkillId(buildOptionalUUID(skill.getId()))
-                .setProficiency(buildOptionalProficiency(staffSkill.getProficiency()))
-                .setSkill(buildOptionalSkill(skill))
-                .build();
-    }
-
     public static PositionSkill convertPositionSkillToProto(com.thworld.common_service.entity.PositionSkill positionSkill) {
         com.thworld.common_service.entity.Skill skill = positionSkill.getSkill();
         if (skill == null || !skill.isActive()) {

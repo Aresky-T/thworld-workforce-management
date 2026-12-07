@@ -156,6 +156,42 @@ public class StaffServiceGrpcProvider extends StaffServiceGrpc.StaffServiceImplB
         }
     }
 
+    @Override
+    public void existsStaffById(ExistsStaffByIdRequest request, StreamObserver<ExistsStaffResponse> responseObserver) {
+        try {
+            java.util.UUID staffId = UUID.fromString(request.getId().getValue());
+            boolean isExists = staffRepository.existsById(staffId);
+            sendExistsStaffResponse(responseObserver, isExists);
+        } catch (Exception e) {
+            log.error("Error retrieving exists staff by id: {}", e.getMessage(), e);
+            sendErrorExistsStaffResponse(responseObserver, "Error retrieving exists staff by id: " + e.getMessage());
+        }
+    }
+
+    @Override
+    public void existsStaffByCode(ExistsStaffByCodeRequest request, StreamObserver<ExistsStaffResponse> responseObserver) {
+        try {
+            String staffCode = request.getCode();
+            boolean isExists = staffRepository.existsByCode(staffCode);
+            sendExistsStaffResponse(responseObserver, isExists);
+        } catch (Exception e) {
+            log.error("Error retrieving exists staff by id: {}", e.getMessage(), e);
+            sendErrorExistsStaffResponse(responseObserver, "Error retrieving exists staff by code: " + e.getMessage());
+        }
+    }
+
+    @Override
+    public void existsStaffByAccountId(ExistsStaffByAccountIdRequest request, StreamObserver<ExistsStaffResponse> responseObserver) {
+        try {
+            java.util.UUID accountId = UUID.fromString(request.getAccountId().getValue());
+            boolean isExists = staffRepository.existsByAccountId(accountId);
+            sendExistsStaffResponse(responseObserver, isExists);
+        } catch (Exception e) {
+            log.error("Error retrieving exists staff by id: {}", e.getMessage(), e);
+            sendErrorExistsStaffResponse(responseObserver, "Error retrieving exists staff by account id: " + e.getMessage());
+        }
+    }
+
     private void sendStaffResponse(
             StreamObserver<StaffResponse> responseObserver,
             Optional<com.thworld.common_service.entity.Staff> staffOpt,
@@ -206,6 +242,24 @@ public class StaffServiceGrpcProvider extends StaffServiceGrpc.StaffServiceImplB
 
     private void sendErrorStaffListResponse(StreamObserver<StaffListResponse> responseObserver, String errorMessage) {
         StaffListResponse response = StaffListResponse.newBuilder()
+                .setSuccess(false)
+                .setMessage(errorMessage)
+                .build();
+        responseObserver.onNext(response);
+        responseObserver.onCompleted();
+    }
+
+    private void sendExistsStaffResponse(StreamObserver<ExistsStaffResponse> responseObserver, boolean isExists) {
+        ExistsStaffResponse response = ExistsStaffResponse.newBuilder()
+                .setIsExists(isExists)
+                .setSuccess(true)
+                .build();
+        responseObserver.onNext(response);
+        responseObserver.onCompleted();
+    }
+
+    private void sendErrorExistsStaffResponse(StreamObserver<ExistsStaffResponse> responseObserver, String errorMessage) {
+        ExistsStaffResponse response = ExistsStaffResponse.newBuilder()
                 .setSuccess(false)
                 .setMessage(errorMessage)
                 .build();

@@ -9,18 +9,23 @@ import com.thworld.common_service.entity.Skill;
 import com.thworld.common_service.enumerate.ActiveStatus;
 import com.thworld.common_service.exception.CommonException;
 import com.thworld.common_service.repository.SkillRepository;
+import com.thworld.common_service.utils.JpaSpecUtils;
+import com.thworld.common_service.utils.Messages;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.util.StringUtils;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+
+import static com.thworld.common_service.utils.JpaSpecUtils.*;
 
 @Slf4j
 @Service
@@ -28,54 +33,49 @@ import java.util.UUID;
 public class SkillServiceImp implements SkillService {
 
     private final SkillRepository skillRepository;
+    private final Messages messages;
+
+    private static final Set<String> ALLOWED_SKILL_SORT_FIELDS = Set.of(
+            "id", "code", "name", "status",
+            "createdAt", "createdBy", "modifiedAt", "modifiedBy"
+    );
+
+    @Value("${thworld.config.pageable.max-page-size:100}")
+    private Integer MAX_PAGE_SIZE;
 
     @Override
     public Page<SkillResponse> getAll(Pageable pageable, SkillFilter filter) {
-        log.info("Getting skills with pagination: page={}, size={}", pageable.getPageNumber(), pageable.getPageSize());
+        Pageable safePageable = sanitizePageable(
+                pageable,
+                ALLOWED_SKILL_SORT_FIELDS,
+                Sort.by(Sort.Direction.DESC, "modifiedAt", "createdAt"),
+                MAX_PAGE_SIZE
+        );
+        log.info("Getting skills with pagination: page={}, size={}", safePageable.getPageNumber(), safePageable.getPageSize());
         Specification<Skill> spec = buildSpecification(filter);
-        Page<Skill> pageResult = skillRepository.findAll(spec, pageable);
+        Page<Skill> pageResult = skillRepository.findAll(spec, safePageable);
         return pageResult.map(SkillResponse::toDTO);
     }
 
     private Specification<Skill> buildSpecification(SkillFilter filter) {
-        return (root, query, criteriaBuilder) -> {
-            if (filter == null) {
-                return criteriaBuilder.conjunction();
-            }
-
-            List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();
-
-            if (StringUtils.hasText(filter.getCode())) {
-                predicates.add(criteriaBuilder.like(
-                        criteriaBuilder.lower(root.get("code")),
-                        "%" + filter.getCode().toLowerCase() + "%"
-                ));
-            }
-
-            if (StringUtils.hasText(filter.getName())) {
-                predicates.add(criteriaBuilder.like(
-                        criteriaBuilder.lower(root.get("name")),
-                        "%" + filter.getName().toLowerCase() + "%"
-                ));
-            }
-
-            if (StringUtils.hasText(filter.getStatus())) {
-                ActiveStatus status = ActiveStatus.fromId(filter.getStatus());
+        return JpaSpecUtils.buildSpecification(filter, (root, query, cb, f, where) -> {
+            addIfHasText(where, f.getCode(), val -> containsIgnoreCase(cb, root.get("code"), val));
+            addIfHasText(where, f.getName(), val -> containsIgnoreCase(cb, root.get("name"), val));
+            addIfHasText(where, f.getStatus(), val -> {
+                ActiveStatus status = ActiveStatus.fromId(val);
                 if (status == null) {
-                    throw new CommonException("Skill status not found with id: " + filter.getStatus());
+                    throw new CommonException(messages.get("com.thworld.common_service/error.skill_status_not_found", val));
                 }
-                predicates.add(criteriaBuilder.equal(root.get("status"), status));
-            }
-
-            return criteriaBuilder.and(predicates.toArray(new jakarta.persistence.criteria.Predicate[0]));
-        };
+                return cb.equal(root.get("status"), status);
+            });
+        });
     }
 
     @Override
     public SkillDetails getById(UUID id) {
         log.info("Getting skill by id: {}", id);
         Skill skill = skillRepository.findById(id)
-                .orElseThrow(() -> new CommonException("Skill not found with id: " + id));
+                .orElseThrow(() -> new CommonException(messages.get("com.thworld.common_service/error.skill_not_found", id)));
         return SkillDetails.toDTO(skill);
     }
 
@@ -83,7 +83,7 @@ public class SkillServiceImp implements SkillService {
     public SkillDetails getByCode(String code) {
         log.info("Getting skill by code: {}", code);
         Skill skill = skillRepository.findByCode(code)
-                .orElseThrow(() -> new CommonException("Skill not found with code: " + code));
+                .orElseThrow(() -> new CommonException(messages.get("com.thworld.common_service/error.skill_not_found_by_code", code)));
         return SkillDetails.toDTO(skill);
     }
 
@@ -91,7 +91,7 @@ public class SkillServiceImp implements SkillService {
     public SkillResponse create(SkillCreateForm form) {
         log.info("Creating skill with code: {}", form.getCode());
         if (skillRepository.existsByCode(form.getCode())) {
-            throw new CommonException("Skill with code " + form.getCode() + " already exists");
+            throw new CommonException(messages.get("com.thworld.common_service/error.skill_code_already_exists", form.getCode()));
         }
         Skill skill = SkillCreateForm.toEntity(form);
         Skill saved = skillRepository.save(skill);
@@ -107,7 +107,7 @@ public class SkillServiceImp implements SkillService {
 
         for (Skill skill : skills) {
             if (skillRepository.existsByCode(skill.getCode())) {
-                throw new CommonException("Skill with code " + skill.getCode() + " already exists");
+                throw new CommonException(messages.get("com.thworld.common_service/error.skill_code_already_exists", skill.getCode()));
             }
         }
 
@@ -120,13 +120,13 @@ public class SkillServiceImp implements SkillService {
     public SkillResponse update(UUID id, SkillUpdateForm form) {
         log.info("Updating skill with id: {}", id);
         Skill skill = skillRepository.findById(id)
-                .orElseThrow(() -> new CommonException("Skill not found with id: " + id));
+                .orElseThrow(() -> new CommonException(messages.get("com.thworld.common_service/error.skill_not_found", id)));
 
 
         if (form.getStatus() != null) {
             ActiveStatus status = ActiveStatus.fromId(form.getStatus());
             if (status == null) {
-                throw new CommonException("Skill status not found with id: " + form.getStatus());
+                throw new CommonException(messages.get("com.thworld.common_service/error.skill_status_not_found", form.getStatus()));
             }
             skill.setStatus(status);
         }
@@ -141,7 +141,7 @@ public class SkillServiceImp implements SkillService {
     public void delete(UUID id) {
         log.info("Deleting skill with id: {}", id);
         if (!skillRepository.existsById(id)) {
-            throw new CommonException("Skill not found with id: " + id);
+            throw new CommonException(messages.get("com.thworld.common_service/error.skill_not_found", id));
         }
         skillRepository.deleteById(id);
     }

@@ -11,21 +11,26 @@ import com.thworld.common_service.repository.PositionRepository;
 import com.thworld.common_service.repository.PositionSkillRepository;
 import com.thworld.common_service.repository.SkillRepository;
 import com.thworld.common_service.repository.StaffRepository;
-
+import com.thworld.common_service.utils.JpaSpecUtils;
+import com.thworld.common_service.utils.Messages;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+
+import static com.thworld.common_service.utils.JpaSpecUtils.*;
 
 @Slf4j
 @Service
@@ -36,12 +41,33 @@ public class PositionServiceImp implements PositionService {
     private final SkillRepository skillRepository;
     private final PositionSkillRepository positionSkillRepository;
     private final StaffRepository staffRepository;
+    private final Messages messages;
+
+    private static final Set<String> ALLOWED_POSITION_SORT_FIELDS = Set.of(
+            "id", "code", "name",
+            "createdAt", "createdBy", "modifiedAt", "modifiedBy"
+    );
+
+    private static final Set<String> ALLOWED_STAFF_SORT_FIELDS = Set.of(
+            "id", "code", "fullName", "fullNameNormalized", "gender",
+            "dateOfBirth", "email", "phone", "status",
+            "createdAt", "createdBy", "modifiedAt", "modifiedBy"
+    );
+
+    @Value("${thworld.config.pageable.max-page-size:100}")
+    private Integer MAX_PAGE_SIZE;
 
     @Override
     public Page<PositionResponse> getAll(Pageable pageable, PositionFilter filter) {
-        log.info("Getting positions with pagination: page={}, size={}", pageable.getPageNumber(), pageable.getPageSize());
+        Pageable safePageable = sanitizePageable(
+                pageable,
+                ALLOWED_POSITION_SORT_FIELDS,
+                Sort.by(Sort.Direction.DESC, "modifiedAt", "createdAt"),
+                MAX_PAGE_SIZE
+        );
+        log.info("Getting positions with pagination: page={}, size={}", safePageable.getPageNumber(), safePageable.getPageSize());
         Specification<Position> spec = buildSpecification(filter);
-        Page<Position> pageResult = positionRepository.findAll(spec, pageable);
+        Page<Position> pageResult = positionRepository.findAll(spec, safePageable);
         return pageResult.map(PositionResponse::toDTO);
     }
 
@@ -49,7 +75,7 @@ public class PositionServiceImp implements PositionService {
     public PositionDetails getById(UUID id) {
         log.info("Getting position by id: {}", id);
         Position position = positionRepository.findById(id)
-                .orElseThrow(() -> new CommonException("Position not found with id: " + id));
+                .orElseThrow(() -> new CommonException(messages.get("com.thworld.common_service/error.position_not_found_by_id", id)));
         return PositionDetails.toDTO(position);
     }
 
@@ -57,7 +83,7 @@ public class PositionServiceImp implements PositionService {
     public PositionDetails getByCode(String code) {
         log.info("Getting position by code: {}", code);
         Position position = positionRepository.findByCode(code)
-                .orElseThrow(() -> new CommonException("Position not found with code: " + code));
+                .orElseThrow(() -> new CommonException(messages.get("com.thworld.common_service/error.position_not_found_by_code", code)));
         return PositionDetails.toDTO(position);
     }
 
@@ -65,7 +91,7 @@ public class PositionServiceImp implements PositionService {
     public PositionResponse create(PositionCreateForm form) {
         log.info("Creating position with code: {}", form.getCode());
         if (positionRepository.existsByCode(form.getCode())) {
-            throw new CommonException("Position with code " + form.getCode() + " already exists");
+            throw new CommonException(messages.get("com.thworld.common_service/error.position_code_already_exists", form.getCode()));
         }
 
         Position position = PositionCreateForm.toEntity(form);
@@ -82,7 +108,7 @@ public class PositionServiceImp implements PositionService {
                     .stream()
                     .map(skillCode -> skillRepository
                             .findByCodeAndStatus(skillCode, ActiveStatus.ACTIVE)
-                            .orElseThrow(() -> new CommonException("Skill not found with code: " + skillCode)))
+                            .orElseThrow(() -> new CommonException(messages.get("com.thworld.common_service/error.position_skill_not_found_by_code", skillCode))))
                     .toList();
 
             if (!dbSkills.isEmpty()) {
@@ -105,7 +131,7 @@ public class PositionServiceImp implements PositionService {
     public PositionResponse update(UUID id, PositionUpdateForm form) {
         log.info("Updating position with id: {}", id);
         Position position = positionRepository.findById(id)
-                .orElseThrow(() -> new CommonException("Position not found with id: " + id));
+                .orElseThrow(() -> new CommonException(messages.get("com.thworld.common_service/error.position_not_found_by_id", id)));
         // Update position meta info
         position.setName(form.getName());
         position.setDescription(form.getDescription());
@@ -125,7 +151,7 @@ public class PositionServiceImp implements PositionService {
                     .stream()
                     .map(skillCode -> skillRepository
                     .findByCodeAndStatus(skillCode, ActiveStatus.ACTIVE)
-                            .orElseThrow(() -> new CommonException("Skill not found with code: " + skillCode)))
+                            .orElseThrow(() -> new CommonException(messages.get("com.thworld.common_service/error.position_skill_not_found_by_code", skillCode))))
                     .toList();
             if (!skills.isEmpty()) {
                 var positionSkillMap = position.getPositionSkills().stream()
@@ -164,7 +190,7 @@ public class PositionServiceImp implements PositionService {
     public void delete(UUID id) {
         log.info("Deleting position with id: {}", id);
         if (!positionRepository.existsById(id)) {
-            throw new CommonException("Position not found with id: " + id);
+            throw new CommonException(messages.get("com.thworld.common_service/error.position_not_found_by_id", id));
         }
         positionRepository.deleteById(id);
     }
@@ -173,17 +199,17 @@ public class PositionServiceImp implements PositionService {
     public void deleteByCode(String code) {
         log.info("Deleting positino with code: {}", code);
         Position position = positionRepository.findByCode(code)
-                .orElseThrow(() -> new CommonException("Position not found with code: " + code));
+                .orElseThrow(() -> new CommonException(messages.get("com.thworld.common_service/error.position_not_found_by_code", code)));
         positionRepository.delete(position);
     }
 
     @Override
     public PositionDetails addSingleSkill(SingleSkillAddingForm form) {
         Position position = positionRepository.findByCode(form.getPositionCode())
-                .orElseThrow(() -> new CommonException("Position not found with code: " + form.getPositionCode()));
+                .orElseThrow(() -> new CommonException(messages.get("com.thworld.common_service/error.position_not_found_by_code", form.getPositionCode())));
 
         Skill skill = skillRepository.findByCode(form.getSkillCode())
-                .orElseThrow(() -> new CommonException("Skill not found with code: " + form.getSkillCode()));
+                .orElseThrow(() -> new CommonException(messages.get("com.thworld.common_service/error.position_skill_not_found_by_code", form.getSkillCode())));
 
         PositionSkill.PositionSkillPK positionSkillId = PositionSkill.PositionSkillPK.builder()
                 .skillId(skill.getId())
@@ -191,7 +217,7 @@ public class PositionServiceImp implements PositionService {
                 .build();
 
         if (positionSkillRepository.existsById(positionSkillId)) {
-            throw new CommonException("Mapping already exists");
+            throw new CommonException(messages.get("com.thworld.common_service/error.position_skill_mapping_already_exists"));
         }
 
         boolean mandatory = Optional.ofNullable(form.getMandatory()).orElse(false);
@@ -208,12 +234,12 @@ public class PositionServiceImp implements PositionService {
     @Override
     public PositionDetails addMultipleSkills(MultipleSkillAddingForm form) {
         Position position = positionRepository.findByCode(form.getPositionCode())
-                .orElseThrow(() -> new CommonException("Position not found with code: " + form.getPositionCode()));
+                .orElseThrow(() -> new CommonException(messages.get("com.thworld.common_service/error.position_not_found_by_code", form.getPositionCode())));
 
         List<PositionSkill> positionSkills = new ArrayList<>();
         for (var skillReq : form.getSkills()) {
             Skill skill = skillRepository.findByCode(skillReq.getSkillCode())
-                    .orElseThrow(() -> new CommonException("Skill not found with code: " + skillReq.getSkillCode()));
+                    .orElseThrow(() -> new CommonException(messages.get("com.thworld.common_service/error.position_skill_not_found_by_code", skillReq.getSkillCode())));
 
             PositionSkill.PositionSkillPK positionSkillId = PositionSkill.PositionSkillPK.builder()
                     .skillId(skill.getId())
@@ -244,20 +270,26 @@ public class PositionServiceImp implements PositionService {
     @Override
     public Page<Staff> getAllStaffsByPosition(UUID positionId, Pageable pageable) {
         if (!positionRepository.existsById(positionId)) {
-            throw new CommonException("Position not found with id: " + positionId);
+            throw new CommonException(messages.get("com.thworld.common_service/error.position_not_found_by_id", positionId));
         }
-        return staffRepository.findAllByPositionId(positionId, pageable);
+        Pageable safePageable = sanitizePageable(
+                pageable,
+                ALLOWED_STAFF_SORT_FIELDS,
+                Sort.by(Sort.Direction.DESC, "modifiedAt", "createdAt"),
+                MAX_PAGE_SIZE
+        );
+        return staffRepository.findAllByPositionId(positionId, safePageable);
     }
 
     @Transactional
     @Override
     public void addSingleStaff(SingleStaffAddingForm form) {
         Position position = positionRepository.findByCode(form.getPositionCode())
-                .orElseThrow(() -> new CommonException("Position not found with code: " + form.getPositionCode()));
+                .orElseThrow(() -> new CommonException(messages.get("com.thworld.common_service/error.position_not_found_by_code", form.getPositionCode())));
 
         Staff staff = staffRepository.findByCode(form.getStaffCode()).orElse(null);
         if (staff == null) {
-            throw new CommonException("Staff not found with code: " + form.getStaffCode());
+            throw new CommonException(messages.get("com.thworld.common_service/error.staff_not_found_by_code", form.getStaffCode()));
         }
         if (staff.getPosition() != null && staff.getPosition().getId().equals(position.getId())) {
             log.warn("Cannot assign position [{}] to staff [{}]: mapping already exists", form.getStaffCode(), form.getPositionCode());
@@ -272,7 +304,7 @@ public class PositionServiceImp implements PositionService {
     @Override
     public void addMultipleStaffs(MultipleStaffAddingForm form) {
         Position position = positionRepository.findByCode(form.getPositionCode())
-                .orElseThrow(() -> new CommonException("Position not found with code: " + form.getPositionCode()));
+                .orElseThrow(() -> new CommonException(messages.get("com.thworld.common_service/error.position_not_found_by_code", form.getPositionCode())));
 
         List<Staff> staffs = new ArrayList<>();
         for (String staffCode : form.getStaffCodes()) {
@@ -292,29 +324,10 @@ public class PositionServiceImp implements PositionService {
     }
 
     private Specification<Position> buildSpecification(PositionFilter filter) {
-        return (root, query, criteriaBuilder) -> {
-            if (filter == null) {
-                return criteriaBuilder.conjunction();
-            }
-
-            List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();
-
-            if (StringUtils.hasText(filter.getCode())) {
-                predicates.add(criteriaBuilder.like(
-                        criteriaBuilder.lower(root.get("code")),
-                        "%" + filter.getCode().toLowerCase() + "%"
-                ));
-            }
-
-            if (StringUtils.hasText(filter.getName())) {
-                predicates.add(criteriaBuilder.like(
-                        criteriaBuilder.lower(root.get("name")),
-                        "%" + filter.getName().toLowerCase() + "%"
-                ));
-            }
-
-            return criteriaBuilder.and(predicates.toArray(new jakarta.persistence.criteria.Predicate[0]));
-        };
+        return JpaSpecUtils.buildSpecification(filter, (root, query, cb, f, where) -> {
+            addIfHasText(where, f.getCode(), val -> containsIgnoreCase(cb, root.get("code"), val));
+            addIfHasText(where, f.getName(), val -> containsIgnoreCase(cb, root.get("name"), val));
+        });
     }
 
     private PositionSkill buildPositionSkill(Position position, Skill skill, boolean mandatory) {
