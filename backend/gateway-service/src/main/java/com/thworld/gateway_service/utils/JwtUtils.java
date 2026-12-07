@@ -56,7 +56,7 @@ public class JwtUtils {
     }
 
     public Claims getClaimsFromToken(String token) {
-        return Jwts.parser().decryptWith(this.key)
+        return Jwts.parser().verifyWith(this.key)
                 .build().parseSignedClaims(token).getPayload();
     }
 

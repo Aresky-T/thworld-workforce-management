@@ -1,11 +1,11 @@
-#spring:
-#  data:
-#    redis:
-#      database: ${REDIS_DATABASE:0}
-#      username: ${REDIS_USERNAME}
-#      password: ${REDIS_PASSWORD}
-#      timeout: ${REDIS_TIMEOUT:10000ms}
-#      connect-timeout: ${REDIS_CONNECT_TIMEOUT:10000ms}
+spring:
+  data:
+    redis:
+      database: ${REDIS_DATABASE:0}
+      username: ${REDIS_USERNAME}
+      password: ${REDIS_PASSWORD}
+      timeout: ${REDIS_TIMEOUT:5000ms}
+      connect-timeout: ${REDIS_CONNECT_TIMEOUT:5000ms}
 #      client-type: lettuce
 #      lettuce:
 #        pool:
@@ -17,3 +17,6 @@
 #          time-between-eviction-runs: ${LETTUCE_POOL_TIME_BETWEEN_EVICTION_RUNS:6000ms}
 #      cluster:
 #        nodes: ${REDIS_CLUSTER_NODES}
+rate-limit:
+  # Số reverse proxy tin cậy đứng trước gateway (0 = client gọi thẳng gateway như hiện tại)
+  trusted-proxy-count: ${RATE_LIMIT_TRUSTED_PROXY_COUNT}

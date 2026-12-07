@@ -1,5 +1,9 @@
 server:
   port: 8080
+  max-http-request-header-size: 16KB
+  netty:
+    connection-timeout: 5s
+    idle-timeout: 45s
 spring:
   profiles:
     active: dev
@@ -7,11 +11,19 @@ spring:
     name: gateway-service
   main:
     web-application-type: reactive
+  codec:
+    max-in-memory-size: 2MB
   cloud:
     gateway:
       discovery:
         locator:
-          enabled: true
+          enabled: false
+      httpclient:
+        connect-timeout: 3000
+        response-timeout: 15s
+        pool:
+          type: elastic # Pool mở rộng linh hoạt
+          max-idle-time: 15s # Thời gian tối đa connection được rảnh rỗi
 eureka:
   server:
     host: ${SERVICE_REGISTRY_HOST:localhost}
@@ -25,5 +37,5 @@ auth:
   jwt:
     header: Authorization
     prefix: Bearer
-    secret: ${JWT_SECRET:thworld-jwt-secret-test-123456789-abcdefghijklmnopqrstuvw-abc123xyz456-aresky}
-    expiration: ${JWT_EXPIRATION:3600000}
+    secret: ${JWT_SECRET:Hn931U2xq+Kal2zVhGqNYLumWR1OHM93LQdA2wvNqCDzTselESUzK/kJWNVsQqq0ihDHDXjS2oFgF9zyADtetw==}
+    expiration: ${JWT_EXPIRATION:900000}

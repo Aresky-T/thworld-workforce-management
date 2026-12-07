@@ -35,13 +35,22 @@ public class CorsGatewayConfig {
                 "Content-Type",
                 "Accept",
                 "X-Requested-With",
-                "Cache-Control"
+                "Cache-Control",
+                "Idempotency-Key",
+                "X-Device-ID",
+                "X-Platform",
+                "X-App-Version"
         ));
 
         // Headers client được phép đọc từ response
         config.setExposedHeaders(List.of(
                 "Authorization",
-                "X-Total-Count"   // thêm nếu dùng pagination header
+                "X-Total-Count",
+                "Retry-After",
+                "X-RateLimit-Remaining",
+                "X-RateLimit-Replenish-Rate",
+                "X-RateLimit-Burst-Capacity",
+                "X-RateLimit-Requested-Tokens"
         ));
 
         // Cache preflight (OPTIONS) trong 1 tiếng

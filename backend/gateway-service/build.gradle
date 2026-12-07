@@ -41,8 +41,8 @@ dependencies {
 	implementation "io.jsonwebtoken:jjwt-jackson:${jwtVersion}"
 
 	// for caching
-	/*implementation 'org.springframework.boot:spring-boot-starter-data-redis-reactive'
-	implementation 'org.springframework.boot:spring-boot-starter-cache'
+	implementation 'org.springframework.boot:spring-boot-starter-data-redis-reactive'
+	/*implementation 'org.springframework.boot:spring-boot-starter-cache'
 	implementation 'org.apache.commons:commons-pool2'*/
 
 	compileOnly 'org.projectlombok:lombok'
