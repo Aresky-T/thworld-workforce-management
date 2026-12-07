@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="1" author="Thworld" runAlways="true">
+        <preConditions onFail="CONTINUE" onFailMessage="Table schedules already exists!">
+            <not>
+                <tableExists tableName="schedules"/>
+            </not>
+        </preConditions>
+        <createTable tableName="schedules">
+            <column name="id" type="uuid">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="branch_id" type="uuid">
+                <constraints nullable="false"/>
+            </column>
+            <column name="schedule_name" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="week_start" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="week_end" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="hard_score" type="integer" defaultValueNumeric="0"/>
+            <column name="medium_score" type="integer" defaultValueNumeric="0"/>
+            <column name="soft_score" type="integer" defaultValueNumeric="0"/>
+            <column name="algorithm_used" type="varchar(100)"/>
+            <column name="generation_time_ms" type="bigint"/>
+            <column name="notes" type="text"/>
+            <column name="version" type="integer" defaultValueNumeric="1">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="varchar(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="published_at" type="timestamp"/>
+            <column name="published_by" type="varchar(255)"/>
+            <column name="created_at" type="timestamp" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="modified_at" type="timestamp"/>
+            <column name="modified_by" type="varchar(255)"/>
+        </createTable>
+
+        <addUniqueConstraint tableName="schedules"
+                             columnNames="branch_id, week_start, version"
+                             constraintName="uk_schedule"/>
+
+        <createIndex indexName="idx_schedule_branch" tableName="schedules">
+            <column name="branch_id"/>
+        </createIndex>
+
+        <createIndex indexName="idx_schedule_week" tableName="schedules">
+            <column name="week_start"/>
+        </createIndex>
+
+        <createIndex indexName="idx_schedule_publish_status" tableName="schedules">
+            <column name="status"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="2" author="Thworld">
+        <preConditions onFail="CONTINUE" onFailMessage="Data in schedules table already exists!">
+            <sqlCheck expectedResult="0">SELECT COUNT(*) FROM schedules</sqlCheck>
+        </preConditions>
+        <sqlFile path="db/changelog/data/schedules.sql"/>
+    </changeSet>
+
+    <changeSet id="3" author="Thworld" runAlways="true">
+        <preConditions onFail="CONTINUE" onFailMessage="Table schedule_assignments already exists!">
+            <not>
+                <tableExists tableName="schedule_assignments"/>
+            </not>
+        </preConditions>
+        <createTable tableName="schedule_assignments">
+            <column name="id" type="uuid" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="schedule_id" type="uuid">
+                <constraints nullable="false"
+                             foreignKeyName="fk_schedule_assignments_on_schedule_id"
+                             referencedTableName="schedules"
+                             referencedColumnNames="id"
+                             deleteCascade="true"/>
+            </column>
+            <column name="work_date" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="shift_id" type="uuid">
+                <constraints nullable="false"/>
+            </column>
+            <column name="zone_id" type="uuid"/>
+            <column name="staff_id" type="uuid"/>
+            <column name="requirement_id" type="uuid">
+                <constraints foreignKeyName="fk_schedule_assignments_on_requirement_id"
+                             referencedTableName="schedule_requirements"
+                             referencedColumnNames="id"
+                             deleteCascade="true"/>
+            </column>
+            <column name="actual_start" type="time"/>
+            <column name="actual_end" type="time"/>
+            <column name="auto_assigned" type="boolean" defaultValueBoolean="true"/>
+            <column name="notes" type="text"/>
+            <column name="created_at" type="timestamp" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="varchar(255)" defaultValue="system">
+                <constraints nullable="false"/>
+            </column>
+            <column name="modified_at" type="timestamp"/>
+            <column name="modified_by" type="varchar(255)"/>
+        </createTable>
+
+        <createIndex indexName="idx_schedule_assignment_on_schedule" tableName="schedule_assignments">
+            <column name="schedule_id"/>
+        </createIndex>
+
+        <createIndex indexName="idx_schedule_assignment_on_staff" tableName="schedule_assignments">
+            <column name="staff_id"/>
+        </createIndex>
+
+        <createIndex indexName="idx_schedule_assignment_on_date" tableName="schedule_assignments">
+            <column name="work_date"/>
+        </createIndex>
+
+        <createIndex indexName="idx_schedule_assignment_on_zone" tableName="schedule_assignments">
+            <column name="zone_id"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="4" author="Thworld">
+        <preConditions onFail="CONTINUE" onFailMessage="Data in schedule_assignments table already exists!">
+            <sqlCheck expectedResult="0">SELECT COUNT(*) FROM schedule_assignments</sqlCheck>
+        </preConditions>
+        <sqlFile path="db/changelog/data/schedule_assignments.sql"/>
+    </changeSet>
+</databaseChangeLog>

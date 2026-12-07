@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="create-table-desired-shifts" author="Thworld" runAlways="true">
+        <preConditions onFail="CONTINUE" onFailMessage="Table desired_shifts already exists!">
+            <not>
+                <tableExists tableName="desired_shifts"/>
+            </not>
+        </preConditions>
+        <createTable tableName="desired_shifts">
+            <column name="id" type="uuid" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="branch_id" type="uuid">
+                <constraints nullable="false"/>
+            </column>
+            <column name="staff_id" type="uuid">
+                <constraints nullable="false"/>
+            </column>
+            <column name="shift_id" type="uuid">
+                <constraints nullable="false"/>
+            </column>
+            <column name="work_date" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reason" type="text"/>
+            <column name="approve_status" type="varchar(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="approved_by" type="varchar(50)"/>
+            <column name="approved_at" type="timestamp"/>
+            <column name="created_at" type="timestamp" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="varchar(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="modified_at" type="timestamp"/>
+            <column name="modified_by" type="varchar(50)"/>
+        </createTable>
+
+        <createIndex indexName="idx_desired_shifts_branch" tableName="desired_shifts">
+            <column name="branch_id"/>
+        </createIndex>
+
+        <createIndex indexName="idx_desired_shifts_staff" tableName="desired_shifts">
+            <column name="staff_id"/>
+        </createIndex>
+
+        <createIndex indexName="idx_desired_shifts_work_date" tableName="desired_shifts">
+            <column name="work_date"/>
+        </createIndex>
+    </changeSet>
+    <changeSet id="insert-into-table-desired-shifts-from-sql-file" author="Thworld">
+        <preConditions onFail="CONTINUE" onFailMessage="Data in desired_shifts table already exists!">
+            <sqlCheck expectedResult="0">SELECT COUNT(*) FROM desired_shifts</sqlCheck>
+        </preConditions>
+        <sqlFile path="db/changelog/data/desired_shifts.sql" relativeToChangelogFile="false"/>
+    </changeSet>
+    <changeSet id="update-desired-shifts-partial-indexes-20261013" author="Thworld">
+        <comment>Create partial unique indexes for desired_shifts where approve_status in list</comment>
+        <sql dbms="postgresql" splitStatements="true" stripComments="true">
+            <![CDATA[
+            CREATE UNIQUE INDEX uk_desired_shifts
+                ON desired_shifts (staff_id, shift_id, work_date)
+                WHERE approve_status IN ('P', 'N', 'PENDING', 'WAIT_FOR_APPROVE');
+            ]]>
+        </sql>
+    </changeSet>
+</databaseChangeLog>

@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="1" author="Thworld" runAlways="true">
+        <preConditions onFail="CONTINUE" onFailMessage="Table schedule_requirements already exists!">
+            <not>
+                <tableExists tableName="schedule_requirements"/>
+            </not>
+        </preConditions>
+        <createTable tableName="schedule_requirements">
+            <column name="id" type="uuid" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="code" type="varchar(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="name" type="varchar(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="branch_id" type="uuid">
+                <constraints nullable="false"/>
+            </column>
+            <column name="type" type="varchar(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="shift_id" type="uuid"/>
+            <column name="zone_id" type="uuid"/>
+            <column name="position_id" type="uuid"/>
+            <column name="day_type" type="varchar(50)"/>
+            <column name="specific_date" type="date"/>
+            <column name="priority" type="integer" defaultValueNumeric="1">
+                <constraints nullable="false"/>
+            </column>
+            <column name="min_staff_count" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="active_status" type="varchar(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="effect_date" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="expiry_date" type="date"/>
+            <column name="description" type="varchar(500)"/>
+            <column name="created_at" type="timestamp" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="varchar(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="modified_at" type="timestamp"/>
+            <column name="modified_by" type="varchar(50)"/>
+        </createTable>
+
+        <addUniqueConstraint tableName="schedule_requirements"
+                             columnNames="branch_id, code"
+                             constraintName="uk_schedule_requirements_branch_code"/>
+
+        <addUniqueConstraint tableName="schedule_requirements"
+                             columnNames="branch_id, zone_id, shift_id, position_id, day_type, specific_date"
+                             constraintName="uk_schedule_requirements_specific"/>
+
+        <sql dbms="postgresql">
+            ALTER TABLE schedule_requirements
+                ADD CONSTRAINT ck_schedule_requirements_effective_date
+                    CHECK ((expiry_date IS NULL) OR (expiry_date &gt;= effect_date));
+        </sql>
+
+        <createIndex indexName="idx_schedule_requirements_branch" tableName="schedule_requirements">
+            <column name="branch_id"/>
+        </createIndex>
+
+        <createIndex indexName="idx_schedule_requirements_code" tableName="schedule_requirements">
+            <column name="code"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="2" author="Thworld">
+        <preConditions onFail="CONTINUE" onFailMessage="Data in schedule_requirements table already exists!">
+            <sqlCheck expectedResult="0">SELECT COUNT(*) FROM schedule_requirements</sqlCheck>
+        </preConditions>
+        <sqlFile path="db/changelog/data/schedule_requirements.sql"/>
+    </changeSet>
+
+    <changeSet id="3" author="Thworld" runAlways="true">
+        <preConditions onFail="CONTINUE" onFailMessage="Table schedule_skill_requirements already exists!">
+            <not>
+                <tableExists tableName="schedule_skill_requirements"/>
+            </not>
+        </preConditions>
+        <createTable tableName="schedule_skill_requirements">
+            <column name="id" type="uuid" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="requirement_id" type="uuid">
+                <constraints nullable="false"
+                             foreignKeyName="fk_schedule_skill_requirements_requirement_id"
+                             referencedTableName="schedule_requirements"
+                             referencedColumnNames="id"
+                             deleteCascade="true"/>
+            </column>
+            <column name="skill_id" type="uuid">
+                <constraints nullable="false"/>
+            </column>
+            <column name="mandatory" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addUniqueConstraint tableName="schedule_skill_requirements"
+                             columnNames="requirement_id, skill_id"
+                             constraintName="uk_schedule_skill_requirements"/>
+
+        <createIndex indexName="idx_schedule_skill_requirements_requirement_id" tableName="schedule_skill_requirements">
+            <column name="requirement_id"/>
+        </createIndex>
+
+        <createIndex indexName="idx_schedule_skill_requirements_skill_id" tableName="schedule_skill_requirements">
+            <column name="skill_id"/>
+        </createIndex>
+    </changeSet>
+</databaseChangeLog>

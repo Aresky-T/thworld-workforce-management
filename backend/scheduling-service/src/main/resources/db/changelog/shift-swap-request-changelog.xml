@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="1" author="Thworld" runAlways="true">
+        <preConditions onFail="CONTINUE" onFailMessage="Table shift_swap_requests already exists!">
+            <not>
+                <tableExists tableName="shift_swap_requests"/>
+            </not>
+        </preConditions>
+        <createTable tableName="shift_swap_requests">
+            <column name="id" type="uuid" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="branch_id" type="uuid">
+                <constraints nullable="false"/>
+            </column>
+            <column name="requester_id" type="uuid">
+                <constraints nullable="false"/>
+            </column>
+            <column name="target_id" type="uuid"/>
+            <column name="requester_assignment_id" type="uuid">
+                <constraints nullable="false"/>
+            </column>
+            <column name="target_assignment_id" type="uuid"/>
+            <column name="desired_shift_id" type="uuid"/>
+            <column name="desired_work_date" type="date"/>
+            <column name="swap_type" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reason" type="text"/>
+            <column name="status" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="target_approved_status" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="manager_approved_status" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="approved_by" type="varchar(255)"/>
+            <column name="approved_at" type="timestamp"/>
+            <column name="responded_at" type="timestamp"/>
+            <column name="expires_at" type="timestamp"/>
+            <column name="created_at" type="timestamp" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="modified_at" type="timestamp"/>
+            <column name="modified_by" type="varchar(255)"/>
+        </createTable>
+
+        <sql dbms="postgresql">
+            ALTER TABLE shift_swap_requests
+                ADD CONSTRAINT chk_different_staff
+                    CHECK (requester_id &lt;&gt; target_id);
+        </sql>
+
+        <sql dbms="postgresql">
+            ALTER TABLE shift_swap_requests
+                ADD CONSTRAINT chk_different_assign
+                    CHECK ((target_assignment_id IS NULL) OR (requester_assignment_id &lt;&gt; target_assignment_id));
+        </sql>
+
+        <createIndex indexName="idx_swap_req_branch" tableName="shift_swap_requests">
+            <column name="branch_id"/>
+        </createIndex>
+
+        <createIndex indexName="idx_swap_req_requester" tableName="shift_swap_requests">
+            <column name="requester_id"/>
+        </createIndex>
+
+        <createIndex indexName="idx_swap_req_target" tableName="shift_swap_requests">
+            <column name="target_id"/>
+        </createIndex>
+    </changeSet>
+    <changeSet id="2" author="Thworld">
+        <preConditions onFail="CONTINUE" onFailMessage="Data in shift_swap_requests table already exists!">
+            <sqlCheck expectedResult="0">SELECT COUNT(*) FROM shift_swap_requests</sqlCheck>
+        </preConditions>
+        <sqlFile path="db/changelog/data/shift_swap_requests.sql"/>
+    </changeSet>
+    <!-- responded_at -> accepted_at (code cũ chỉ set responded_at khi accept nên ý nghĩa giữ nguyên) -->
+    <changeSet id="shift-swap-requests-rename-responded-at" author="Thworld">
+        <preConditions onFail="MARK_RAN">
+            <columnExists tableName="shift_swap_requests" columnName="responded_at"/>
+            <not>
+                <columnExists tableName="shift_swap_requests" columnName="accepted_at"/>
+            </not>
+        </preConditions>
+        <renameColumn tableName="shift_swap_requests"
+                      oldColumnName="responded_at"
+                      newColumnName="accepted_at"
+                      columnDataType="timestamp"/>
+    </changeSet>
+    <changeSet id="shift-swap-requests-drop-approve-status-columns" author="Thworld">
+        <dropColumn tableName="shift_swap_requests" columnName="target_approved_status"/>
+        <dropColumn tableName="shift_swap_requests" columnName="manager_approved_status"/>
+    </changeSet>
+    <changeSet id="shift-swap-requests-add-version-column" author="Thworld">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <columnExists tableName="shift_swap_requests" columnName="version"/>
+            </not>
+        </preConditions>
+        <addColumn tableName="shift_swap_requests">
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
+</databaseChangeLog>

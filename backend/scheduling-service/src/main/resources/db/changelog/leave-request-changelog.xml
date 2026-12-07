@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="create-table-leave-requests" author="Thworld" runAlways="true">
+        <preConditions onFail="CONTINUE" onFailMessage="Table leave_requests already exists!">
+            <not>
+                <tableExists tableName="leave_requests"/>
+            </not>
+        </preConditions>
+        <createTable tableName="leave_requests">
+            <column name="id" type="uuid" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="branch_id" type="uuid">
+                <constraints nullable="false"/>
+            </column>
+            <column name="staff_id" type="uuid">
+                <constraints nullable="false"/>
+            </column>
+            <column name="leave_type" type="varchar(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="leave_kind" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="start_date" type="date"/>
+            <column name="end_date" type="date"/>
+            <column name="shift_id" type="uuid"/>
+            <column name="shift_date" type="date"/>
+            <column name="reason" type="text"/>
+            <column name="approve_status" type="varchar(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="approved_by" type="varchar(50)"/>
+            <column name="approved_at" type="timestamp"/>
+            <column name="created_at" type="timestamp" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="varchar(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="modified_at" type="timestamp"/>
+            <column name="modified_by" type="varchar(50)"/>
+        </createTable>
+
+        <addUniqueConstraint tableName="leave_requests"
+                             columnNames="staff_id, start_date, end_date, approve_status"
+                             constraintName="uk_leave_requests_daily"/>
+
+        <addUniqueConstraint tableName="leave_requests"
+                             columnNames="staff_id, shift_id, shift_date, approve_status"
+                             constraintName="uk_leave_requests_shift"/>
+
+        <sql dbms="postgresql">
+            ALTER TABLE leave_requests
+                ADD CONSTRAINT ck_leave_requests_dates
+                    CHECK (((start_date IS NULL) AND (end_date IS NULL)) OR
+                           ((start_date IS NOT NULL) AND (end_date IS NOT NULL) AND (start_date &lt;= end_date)));
+        </sql>
+
+        <createIndex indexName="idx_leave_request_shift_id" tableName="leave_requests">
+            <column name="shift_id"/>
+        </createIndex>
+
+        <createIndex indexName="idx_leave_requests_branch_id" tableName="leave_requests">
+            <column name="branch_id"/>
+        </createIndex>
+
+        <createIndex indexName="idx_leave_requests_staff_id" tableName="leave_requests">
+            <column name="staff_id"/>
+        </createIndex>
+    </changeSet>
+    <changeSet id="insert-into-table-leave-requests-from-sql-file" author="Thworld">
+        <preConditions onFail="CONTINUE" onFailMessage="Data in leave_requests table already exists!">
+            <sqlCheck expectedResult="0">SELECT COUNT(*) FROM leave_requests</sqlCheck>
+        </preConditions>
+        <sqlFile path="db/changelog/data/leave_requests.sql"/>
+    </changeSet>
+    <changeSet id="update-leave-requests-partial-indexes-20261013" author="Thworld">
+        <comment>Drop old indexes and create partial unique indexes for leave_requests where approve_status in list</comment>
+        <sql dbms="postgresql" splitStatements="true" stripComments="true">
+            <![CDATA[
+            -- Xóa index cũ nếu tồn tại
+            DROP INDEX IF EXISTS uk_leave_requests_shift;
+            DROP INDEX IF EXISTS uk_leave_requests_daily;
+
+            -- Tạo partial unique index cho nghỉ theo ca
+            CREATE UNIQUE INDEX uk_leave_requests_shift
+                ON leave_requests (staff_id, shift_id, shift_date)
+                WHERE approve_status IN ('P', 'N', 'PENDING', 'WAIT_FOR_APPROVE');
+
+            -- Tạo partial unique index cho nghỉ theo khoảng thời gian
+            CREATE UNIQUE INDEX uk_leave_requests_daily
+                ON leave_requests (staff_id, start_date, end_date)
+                WHERE approve_status IN ('P', 'N', 'PENDING', 'WAIT_FOR_APPROVE');
+            ]]>
+        </sql>
+    </changeSet>
+</databaseChangeLog>
