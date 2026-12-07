@@ -13,6 +13,7 @@ FROM nginx:1.25-alpine
 
 # Copy optimized nginx configuration
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY security-headers.conf /etc/nginx/snippets/security-headers.conf
 
 # Copy build output from STAGE 1
 COPY --from=builder /app/dist /usr/share/nginx/html
