@@ -16,12 +16,11 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class DesiredShiftRequestRejectedEvent implements RedisPublishableEvent {
-    private java.util.UUID desiredShiftId;
+    private java.util.UUID requestId;
     private java.util.UUID staffId;
     private java.util.UUID managerId;
-    private java.time.LocalDate preferenceDate;
+    private java.time.LocalDate workDate;
     private java.util.UUID shiftId;
-    private String shiftName;
     private String rejectionReason;
 
     @Override

@@ -5,6 +5,9 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.util.Collection;
+import java.util.UUID;
+
 /**
  * Event khi lịch làm việc mới được publish thành công <br/>
  * 1. Người nhận: Nhân viên cùng chi nhánh với quản lý tạo lịch <br/>
@@ -19,6 +22,7 @@ public class NewSchedulePublishedEvent implements RedisPublishableEvent {
     private java.util.UUID scheduleId;
     private java.util.UUID branchId;
     private java.util.UUID managerId;
+    private Collection<UUID> staffIds;
     private java.time.LocalDate weekStart;
     private java.time.LocalDate weekEnd;
     private String scheduleName;
