@@ -1,11 +1,23 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { X, AlertCircle } from 'lucide-react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { AlertCircle } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import Modal from '@/components/common/Modal';
 import type {
   SolverStaff,
   SolverShift,
   SolverZone,
   LocalAssignment,
 } from '../../types/schedule.types';
+import { formatDate } from '@/utils/dateHelper';
+import CommonSelect from '@/components/common/CommonSelect';
+// import useForm from '@/hooks/useForm';
+// import CommonForm, { type FormFieldConfig } from '@/components/common/CommonForm';
+
+// interface EditAssignmentForm {
+//   staffId: string;
+//   zoneId: string;
+//   notes: string;
+// }
 
 interface EditAssignmentModalProps {
   isOpen: boolean;
@@ -62,11 +74,13 @@ export const EditAssignmentModal: React.FC<EditAssignmentModalProps> = ({
   onSave,
   onDelete,
 }) => {
+  const { t } = useTranslation();
   const [staffId, setStaffId] = useState<string>('');
   const [shiftId, setShiftId] = useState<string>('');
   const [zoneId, setZoneId] = useState<string>('');
   const [notes, setNotes] = useState<string>('');
   const [validationError, setValidationError] = useState<string | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
 
   // Sync state when modal is opened or fields change
   useEffect(() => {
@@ -221,7 +235,7 @@ export const EditAssignmentModal: React.FC<EditAssignmentModalProps> = ({
     const activeZoneId = zoneId;
 
     if (!activeStaffId && (mode === 'add_zone' || mode === 'edit_zone')) {
-      setValidationError('Vui lòng chọn nhân viên cho ca trực.');
+      setValidationError(t('manager.schedule.editModal.validationStaffRequired'));
       return;
     }
 
@@ -230,7 +244,7 @@ export const EditAssignmentModal: React.FC<EditAssignmentModalProps> = ({
     const currentZoneObj = zonesCache.find((z) => String(z.id) === String(activeZoneId)) || null;
 
     if (!currentShiftObj) {
-      setValidationError('Vui lòng chọn ca trực hợp lệ.');
+      setValidationError(t('manager.schedule.editModal.validationShiftRequired'));
       return;
     }
 
@@ -238,13 +252,13 @@ export const EditAssignmentModal: React.FC<EditAssignmentModalProps> = ({
     if (currentStaffObj && selectedDateStr) {
       if (isStaffBusy(activeStaffId, selectedDateStr, currentShiftObj, selectedAssignment)) {
         setValidationError(
-          `Nhân viên ${currentStaffObj.fullName} đã được phân ca trực trùng giờ trong ngày này.`
+          t('manager.schedule.editModal.validationStaffBusy', { name: currentStaffObj.fullName })
         );
         return;
       }
       if (isStaffOnLeave(currentStaffObj, selectedDateStr, currentShiftObj)) {
         setValidationError(
-          `Nhân viên ${currentStaffObj.fullName} có lịch nghỉ phép trùng với ca trực này.`
+          t('manager.schedule.editModal.validationStaffOnLeave', { name: currentStaffObj.fullName })
         );
         return;
       }
@@ -258,7 +272,7 @@ export const EditAssignmentModal: React.FC<EditAssignmentModalProps> = ({
       shift: currentShiftObj || undefined,
       shiftId: currentShiftObj?.id,
       zone: currentZoneObj || undefined,
-      zoneId: currentZoneObj?.id || null,
+      zoneId: currentZoneObj?.id || undefined,
       notes: notes,
     };
 
@@ -274,16 +288,12 @@ export const EditAssignmentModal: React.FC<EditAssignmentModalProps> = ({
   };
 
   const isAddMode = mode === 'add_staff' || mode === 'add_zone';
-  const displayTitle = isAddMode ? 'Thêm mới lịch làm việc' : 'Chỉnh sửa lịch làm việc';
+  const displayTitle = isAddMode
+    ? t('manager.schedule.editModal.titleAdd')
+    : t('manager.schedule.editModal.titleEdit');
 
-  // Format Date for display (e.g. 2026-05-31 -> 31/05/2026)
   const formatDisplayDate = (dateStr: string | null) => {
-    if (!dateStr) return '—';
-    const parts = dateStr.split('-');
-    if (parts.length === 3) {
-      return `${parts[2]}/${parts[1]}/${parts[0]}`;
-    }
-    return dateStr;
+    return dateStr ? formatDate(dateStr) : '—';
   };
 
   const currentStaffDetails = staffsCache.find((s) => Number(s.id) === Number(staffId));
@@ -301,262 +311,310 @@ export const EditAssignmentModal: React.FC<EditAssignmentModalProps> = ({
           .join('')
           .toUpperCase()
           .substring(0, 2)
-      : 'US';
+      : t('manager.schedule.editModal.avatarLabelUser');
 
-  if (!isOpen) return null;
+  // const form = useForm<EditAssignmentForm>({
+  //   initialValues: {
+  //     staffId: selectedStaff?.id || '',
+  //     zoneId: selectedZone?.id || '',
+  //     notes: notes,
+  //   },
+  // });
+
+  // const fields = useMemo<FormFieldConfig<EditAssignmentForm>[]>(
+  //   () => [
+  //     {
+  //       type: 'select',
+  //       name: 'staffId',
+  //       label: t('manager.schedule.editModal.selectStaffLabel'),
+  //       placeholder: t('manager.schedule.editModal.placeholderStaff'),
+  //       // required: mode.includes('zone'),
+  //       hidden: !mode.includes('zone'),
+  //       options: sortedStaffs
+  //         .filter((s) => s.staff)
+  //         .map(({ staff: s, isBusy, isOnLeave }) => {
+  //           let labelSuffix = '';
+  //           if (isBusy) labelSuffix = t('manager.schedule.editModal.suffixBusy');
+  //           if (isOnLeave) labelSuffix = t('manager.schedule.editModal.suffixLeave');
+
+  //           return {
+  //             value: s.id || '',
+  //             disabled: isBusy || isOnLeave,
+  //             label: `${s.code || 'N/A'} - ${s.fullName} ${labelSuffix}`,
+  //           };
+  //         }),
+  //     },
+  //     {
+  //       type: 'select',
+  //       name: 'zoneId',
+  //       label: t('manager.schedule.editModal.zoneLabel'),
+  //       placeholder: t('manager.schedule.editModal.branchLevelOption'),
+  //       // required: mode.includes('staff'),
+  //       hidden: !mode.includes('staff'),
+  //       options: zonesCache
+  //         .filter((z) => z.id)
+  //         .map((z) => ({
+  //           value: z.id || '',
+  //           label: z.name || `${t('manager.schedule.statsModal.zoneHeader')} ${z.code}`,
+  //         })),
+  //     },
+  //     {
+  //       type: 'textarea',
+  //       name: 'notes',
+  //       label: t('manager.schedule.editModal.notesLabel'),
+  //       placeholder: t('manager.schedule.editModal.notesPlaceholder'),
+  //       rows: 4,
+  //       rules: [{ rule: 'MAX_LENGTH', value: 500 }],
+  //     },
+  //   ],
+  //   [t, sortedStaffs, zonesCache, mode]
+  // );
 
   return (
-    <div className="modal-overlay show" onClick={onClose}>
-      <div
-        className="modal-container"
-        onClick={(e) => e.stopPropagation()}
-        style={{ maxWidth: '520px', width: '90%' }}
-      >
-        <div className="modal-header">
-          <h2>{displayTitle}</h2>
-          <button type="button" className="close-modal" onClick={onClose}>
-            <X size={20} />
-          </button>
-        </div>
-        <div className="modal-body">
-          <form onSubmit={handleSubmit}>
-            {validationError && (
-              <div
-                className="d-flex align-items-center gap-2 p-3 mb-3 text-danger rounded"
-                style={{
-                  background: 'rgba(239, 68, 68, 0.08)',
-                  border: '1px solid rgba(239, 68, 68, 0.2)',
-                  fontSize: '0.85rem',
-                }}
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={displayTitle}
+      size="md"
+      closeOnOverlayClick={false}
+      onSubmit={() => formRef.current?.requestSubmit()}
+      customFooter={
+        <div className="d-flex gap-2 justify-content-between align-items-center w-100">
+          <div>
+            {!isAddMode && (
+              <button
+                type="button"
+                className="btn btn-danger"
+                style={{ borderRadius: '8px' }}
+                onClick={handleDeleteClick}
               >
-                <AlertCircle size={16} className="flex-shrink-0" />
-                <span>{validationError}</span>
-              </div>
+                {t('manager.schedule.editModal.deleteBtn')}
+              </button>
             )}
+          </div>
+          <div className="d-flex gap-2">
+            <button
+              type="button"
+              className="btn btn-secondary"
+              style={{ borderRadius: '8px' }}
+              onClick={onClose}
+            >
+              {t('manager.schedule.editModal.cancelBtn')}
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              style={{ borderRadius: '8px' }}
+              onClick={() => formRef.current?.requestSubmit()}
+            >
+              {t('manager.schedule.editModal.saveBtn')}
+            </button>
+          </div>
+        </div>
+      }
+    >
+      <form ref={formRef} onSubmit={handleSubmit}>
+        {validationError && (
+          <div
+            className="d-flex align-items-center gap-2 p-3 mb-3 text-danger rounded"
+            style={{
+              background: 'rgba(239, 68, 68, 0.08)',
+              border: '1px solid rgba(239, 68, 68, 0.2)',
+              fontSize: '0.85rem',
+            }}
+          >
+            <AlertCircle size={16} className="flex-shrink-0" />
+            <span>{validationError}</span>
+          </div>
+        )}
 
+        <div
+          className="leave-detail-card glass-panel p-3 mb-4"
+          style={{
+            background: 'rgba(255, 255, 255, 0.4)',
+            borderRadius: '12px',
+            border: '1px solid rgba(226, 232, 240, 0.8)',
+          }}
+        >
+          {/* Staff header row */}
+          <div className="d-flex align-items-center gap-3 mb-3">
             <div
-              className="leave-detail-card glass-panel p-3 mb-4"
               style={{
-                background: 'rgba(255, 255, 255, 0.4)',
-                borderRadius: '12px',
-                border: '1px solid rgba(226, 232, 240, 0.8)',
+                width: '48px',
+                height: '48px',
+                fontSize: '1.25rem',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRadius: '50%',
+                background: mode.includes('zone') ? '#0891b2' : '#4f46e5',
+                color: '#fff',
+                fontWeight: 'bold',
+                flexShrink: 0,
               }}
             >
-              {/* Staff header row */}
-              <div className="d-flex align-items-center gap-3 mb-3">
-                <div
-                  style={{
-                    width: '48px',
-                    height: '48px',
-                    fontSize: '1.25rem',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    borderRadius: '50%',
-                    background: mode.includes('zone') ? '#0891b2' : '#4f46e5',
-                    color: '#fff',
-                    fontWeight: 'bold',
-                    flexShrink: 0,
-                  }}
-                >
-                  {mode.includes('zone') && !staffId ? 'Z' : initials}
-                </div>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  {/* Readonly staff name display for Staff Grid Mode */}
-                  {!mode.includes('zone') ? (
-                    <div>
-                      <h3
-                        className="mb-0 fw-bold"
-                        style={{
-                          color: '#1e1b4b',
-                          fontSize: '1.1rem',
-                          whiteSpace: 'nowrap',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                        }}
-                      >
-                        {selectedStaff?.fullName || 'Tên nhân viên'}
-                      </h3>
-                      <div
-                        className="text-muted small"
-                        style={{ fontSize: '0.82rem', color: '#64748b' }}
-                      >
-                        Mã nhân viên: {selectedStaff?.code || '—'} |{' '}
-                        {selectedStaff?.position?.name || selectedStaff?.positionName || 'Chung'}
-                      </div>
-                    </div>
-                  ) : (
-                    /* Staff select for Zone Grid Mode */
-                    <div>
-                      <label
-                        className="text-muted small d-block"
-                        style={{
-                          fontSize: '0.72rem',
-                          color: '#64748b',
-                          textTransform: 'uppercase',
-                          marginBottom: '4px',
-                        }}
-                      >
-                        Chọn nhân viên
-                      </label>
-                      <select
-                        className="form-control"
-                        style={{ borderRadius: '8px', fontSize: '0.9rem' }}
-                        value={staffId}
-                        onChange={(e) => setStaffId(e.target.value)}
-                        required
-                      >
-                        <option value="">-- Chọn nhân viên --</option>
-                        {sortedStaffs.map(({ staff: s, isBusy, isOnLeave }) => {
-                          let labelSuffix = '';
-                          if (isBusy) labelSuffix = ' (Đã phân công)';
-                          if (isOnLeave) labelSuffix = ' (Nghỉ phép)';
-
-                          return (
-                            <option key={s.id} value={s.id} disabled={isBusy || isOnLeave}>
-                              {s.code || 'N/A'} - {s.fullName} {labelSuffix}
-                            </option>
-                          );
-                        })}
-                      </select>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <hr style={{ borderColor: 'rgba(226, 232, 240, 0.8)', margin: '12px 0' }} />
-
-              {/* Shift / Date info row */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '16px' }}>
-                <div>
-                  <span
-                    className="text-muted d-block small"
-                    style={{ fontSize: '0.72rem', color: '#64748b', textTransform: 'uppercase' }}
-                  >
-                    Ca làm
-                  </span>
-                  <strong style={{ color: '#4f46e5', fontSize: '0.95rem' }}>
-                    {selectedShift?.name || 'Ca làm'}
-                  </strong>
-                </div>
-                <div>
-                  <span
-                    className="text-muted d-block small"
-                    style={{ fontSize: '0.72rem', color: '#64748b', textTransform: 'uppercase' }}
-                  >
-                    Ngày
-                  </span>
-                  <strong style={{ fontSize: '0.95rem' }}>
-                    {formatDisplayDate(selectedDateStr || selectedAssignment?.workDate || null)}
-                  </strong>
-                </div>
-              </div>
-
-              <hr style={{ borderColor: 'rgba(226, 232, 240, 0.8)', margin: '12px 0' }} />
-
-              {/* Zone selection row */}
-              <div style={{ marginBottom: '12px' }}>
-                <span
-                  className="text-muted d-block small"
-                  style={{
-                    fontSize: '0.72rem',
-                    color: '#64748b',
-                    textTransform: 'uppercase',
-                    marginBottom: '6px',
-                  }}
-                >
-                  Khu vực làm việc
-                </span>
-
-                {/* Zone select (Visible in Staff mode add/edit, or read-only/disabled in Zone mode) */}
-                {!mode.includes('zone') ? (
-                  <div>
-                    <select
-                      className="form-control"
-                      style={{ borderRadius: '8px', fontSize: '0.9rem' }}
-                      value={zoneId}
-                      onChange={(e) => setZoneId(e.target.value)}
-                    >
-                      <option value="">-- Cấp chi nhánh (Không thuộc khu vực) --</option>
-                      {zonesCache
-                        .filter((z) => z.id)
-                        .map((z) => (
-                          <option key={z.id} value={z.id}>
-                            {z.name || `Khu vực ${z.code}`}
-                          </option>
-                        ))}
-                    </select>
-                  </div>
-                ) : (
-                  <div>
-                    <strong style={{ fontSize: '0.95rem' }}>
-                      {selectedZone?.name || 'Toàn chi nhánh'}
-                    </strong>
-                  </div>
-                )}
-              </div>
-
-              <hr style={{ borderColor: 'rgba(226, 232, 240, 0.8)', margin: '12px 0' }} />
-
-              {/* Notes row */}
-              <div>
-                <span
-                  className="text-muted d-block small"
-                  style={{
-                    fontSize: '0.72rem',
-                    color: '#64748b',
-                    textTransform: 'uppercase',
-                    marginBottom: '6px',
-                  }}
-                >
-                  Ghi chú
-                </span>
-                <textarea
-                  className="form-control"
-                  rows={3}
-                  placeholder="Nhập ghi chú..."
-                  style={{ borderRadius: '8px', fontSize: '0.9rem', resize: 'vertical' }}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                />
-              </div>
+              {mode.includes('zone') && !staffId
+                ? t('manager.schedule.editModal.avatarLabelZone')
+                : initials}
             </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              {/* Readonly staff name display for Staff Grid Mode */}
+              {!mode.includes('zone') ? (
+                <div>
+                  <h3
+                    className="mb-0 fw-bold"
+                    style={{
+                      color: '#1e1b4b',
+                      fontSize: '1.1rem',
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                    }}
+                  >
+                    {selectedStaff?.fullName || t('manager.schedule.statsModal.staff')}
+                  </h3>
+                  <div
+                    className="text-muted small"
+                    style={{ fontSize: '0.82rem', color: '#64748b' }}
+                  >
+                    {t('manager.staffs.code')}: {selectedStaff?.code || '—'} |{' '}
+                    {selectedStaff?.position?.name ||
+                      selectedStaff?.positionName ||
+                      t('manager.schedule.staffGrid.general')}
+                  </div>
+                </div>
+              ) : (
+                /* Staff select for Zone Grid Mode */
+                <div>
+                  <label
+                    className="text-muted small d-block"
+                    style={{
+                      fontSize: '0.72rem',
+                      color: '#64748b',
+                      textTransform: 'uppercase',
+                      marginBottom: '4px',
+                    }}
+                  >
+                    {t('manager.schedule.editModal.selectStaffLabel')}
+                  </label>
+                  <CommonSelect
+                    name="staffId"
+                    required
+                    value={staffId}
+                    onChange={(value) => setStaffId(value as string)}
+                    placeholder={t('manager.schedule.editModal.placeholderStaff')}
+                    options={(sortedStaffs || [])
+                      .filter((item) => !!item.staff.id)
+                      .map(({ staff, isBusy, isOnLeave }) => {
+                        let labelSuffix = '';
+                        if (isBusy) labelSuffix = t('manager.schedule.editModal.suffixBusy');
+                        if (isOnLeave) labelSuffix = t('manager.schedule.editModal.suffixLeave');
+                        return {
+                          value: staff.id || '',
+                          label: `${staff.code || 'N/A'} - ${staff.fullName} ${labelSuffix}`,
+                          disabled: isBusy || isOnLeave,
+                        };
+                      })}
+                  />
+                </div>
+              )}
+            </div>
+          </div>
 
-            {/* Footer */}
-            <div
-              className="modal-footer d-flex gap-2 justify-content-between align-items-center mt-3 pt-3"
-              style={{ borderTop: '1px solid #e2e8f0' }}
+          <hr style={{ borderColor: 'rgba(226, 232, 240, 0.8)', margin: '12px 0' }} />
+
+          {/* Shift / Date info row */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '16px' }}>
+            <div>
+              <span
+                className="text-muted d-block small"
+                style={{ fontSize: '0.72rem', color: '#64748b', textTransform: 'uppercase' }}
+              >
+                {t('manager.schedule.editModal.shiftLabel')}
+              </span>
+              <strong style={{ color: '#4f46e5', fontSize: '0.95rem' }}>
+                {selectedShift?.name || t('manager.schedule.editModal.shiftLabel')}
+              </strong>
+            </div>
+            <div>
+              <span
+                className="text-muted d-block small"
+                style={{ fontSize: '0.72rem', color: '#64748b', textTransform: 'uppercase' }}
+              >
+                {t('manager.schedule.editModal.dateLabel')}
+              </span>
+              <strong style={{ fontSize: '0.95rem' }}>
+                {formatDisplayDate(selectedDateStr || selectedAssignment?.workDate || null)}
+              </strong>
+            </div>
+          </div>
+
+          <hr style={{ borderColor: 'rgba(226, 232, 240, 0.8)', margin: '12px 0' }} />
+
+          {/* Zone selection row */}
+          <div style={{ marginBottom: '12px' }}>
+            <span
+              className="text-muted d-block small"
+              style={{
+                fontSize: '0.72rem',
+                color: '#64748b',
+                textTransform: 'uppercase',
+                marginBottom: '6px',
+              }}
             >
+              {t('manager.schedule.editModal.zoneLabel')}
+            </span>
+
+            {/* Zone select (Visible in Staff mode add/edit, or read-only/disabled in Zone mode) */}
+            {!mode.includes('zone') ? (
+              <CommonSelect
+                name="zoneId"
+                placeholder={t('manager.schedule.editModal.branchLevelOption')}
+                value={zoneId}
+                onChange={(value) => setZoneId(value as string)}
+                options={zonesCache
+                  .filter((z) => z.id)
+                  .map((z) => ({
+                    value: z.id || '',
+                    label: z.name || `${t('manager.schedule.statsModal.zoneHeader')} ${z.code}`,
+                  }))}
+              />
+            ) : (
               <div>
-                {!isAddMode && (
-                  <button
-                    type="button"
-                    className="btn btn-danger"
-                    style={{ borderRadius: '8px' }}
-                    onClick={handleDeleteClick}
-                  >
-                    Xóa phân công
-                  </button>
-                )}
+                <strong style={{ fontSize: '0.95rem' }}>
+                  {selectedZone?.name || t('manager.schedule.zoneGrid.entireCenter')}
+                </strong>
               </div>
-              <div className="d-flex gap-2">
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  style={{ borderRadius: '8px' }}
-                  onClick={onClose}
-                >
-                  Hủy
-                </button>
-                <button type="submit" className="btn btn-primary" style={{ borderRadius: '8px' }}>
-                  Lưu
-                </button>
-              </div>
-            </div>
-          </form>
+            )}
+          </div>
+
+          <hr style={{ borderColor: 'rgba(226, 232, 240, 0.8)', margin: '12px 0' }} />
+
+          {/* Notes row */}
+          <div>
+            <span
+              className="text-muted d-block small"
+              style={{
+                fontSize: '0.72rem',
+                color: '#64748b',
+                textTransform: 'uppercase',
+                marginBottom: '6px',
+              }}
+            >
+              {t('manager.schedule.editModal.notesLabel')}
+            </span>
+            <textarea
+              className="form-control"
+              rows={3}
+              placeholder={t('manager.schedule.editModal.notesPlaceholder')}
+              style={{ borderRadius: '8px', fontSize: '0.9rem', resize: 'vertical' }}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+            />
+          </div>
         </div>
-      </div>
-    </div>
+      </form>
+    </Modal>
   );
 };
 

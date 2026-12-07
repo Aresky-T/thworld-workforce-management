@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
-import { Search, Plus, X } from 'lucide-react';
-import { formatDateVi, formatYMD } from '@/utils/dateHelper';
+import { Search, Plus, SquarePen, Building2, MapPin, AlertCircle, Users } from 'lucide-react';
+import { formatDate, formatYMD } from '@/utils/dateHelper';
+import { useTranslation } from 'react-i18next';
 import type {
   WeekNavigation,
   ScheduleDataState,
@@ -8,7 +9,7 @@ import type {
   SolverShift,
 } from '../../types/schedule.types';
 import SegmentedControl from '@/components/common/SegmentedControl';
-import { showConfirm } from '@/components/common/ConfirmModal';
+import DesiredShiftDetailModal from './DesiredShiftDetailModal';
 
 interface ZoneScheduleGridProps {
   week: WeekNavigation;
@@ -31,6 +32,7 @@ export const ZoneScheduleGrid: React.FC<ZoneScheduleGridProps> = ({
   approveDesired,
   rejectDesired,
 }) => {
+  const { t } = useTranslation();
   const [filterValue, setFilterValue] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
@@ -112,25 +114,147 @@ export const ZoneScheduleGrid: React.FC<ZoneScheduleGridProps> = ({
     return true;
   }, [filterValue, branchHasScheduled, branchHasUnassigned]);
 
+  const todayStr = formatYMD(new Date());
+  const weekDateSet = useMemo(
+    () => new Set(week.daysOfWeek.map((d) => formatYMD(d))),
+    [week.daysOfWeek]
+  );
+
+  const branchMetrics = useMemo(() => {
+    const branchAssigns = schedule.assignmentsList.filter(
+      (a: any) => !a.zone && !a.zoneId && weekDateSet.has(a.workDate)
+    );
+    const assigned = branchAssigns.filter((a: any) => a.staff || a.staffId).length;
+    const missing = branchAssigns.filter((a: any) => !a.staff && !a.staffId).length;
+    return { assigned, missing };
+  }, [schedule.assignmentsList, weekDateSet]);
+
   if (schedule.isScheduleLoading) {
-    return <div className="text-center py-5 text-muted">Đang tải lịch trực chi nhánh...</div>;
+    return (
+      <div className="text-center py-5 text-muted">
+        {t('manager.schedule.zoneGrid.loadingBranchSchedule')}
+      </div>
+    );
   }
+
+  const dayKeys = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+
+  const renderZoneCellContent = (
+    shiftAssignments: any[],
+    pendingDesiredList: any[],
+    zoneOrNull: SolverZone | null,
+    dateStr: string,
+    shift: SolverShift
+  ) => {
+    return (
+      <div className="cell-shifts justify-content-between">
+        <div className="d-flex flex-column gap-1">
+          {/* Render Assignments */}
+          {shiftAssignments.map((assign: any, aIdx: number) => {
+            const staffObj = schedule.staffsCache.find(
+              (st: any) => String(st.id) === String(assign.staff?.id || assign.staffId)
+            );
+            const isDraft = (assign.isNew || !assign.id) && isEditMode;
+
+            return (
+              <div
+                key={assign.id || aIdx}
+                className={`shift-card ${isDraft ? 'draft-card' : ''} ${!staffObj ? 'warning-card' : ''}`}
+                style={{ cursor: isEditMode ? 'pointer' : 'default' }}
+                onClick={() => {
+                  if (isEditMode && onEditAssignment) {
+                    onEditAssignment(assign);
+                  }
+                }}
+              >
+                {isEditMode && (
+                  <div className="card-edit-icon">
+                    <SquarePen size={12} />
+                  </div>
+                )}
+                {staffObj ? (
+                  <>
+                    <span className="shift-card-title">{staffObj.code || staffObj.fullName}</span>
+                    {staffObj.position && (
+                      <span className="shift-card-subtitle">[{staffObj.position.name}]</span>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <span className="shift-card-title">
+                      <AlertCircle size={12} className="flex-shrink-0" />
+                      <span>{t('manager.schedule.zoneGrid.missingStaffLabel')}</span>
+                    </span>
+                    {assign.requirement && (
+                      <span className="shift-card-subtitle">
+                        [
+                        {assign.requirement.positionName ||
+                          t('manager.schedule.zoneGrid.requirement')}
+                        ]
+                      </span>
+                    )}
+                  </>
+                )}
+                {assign.notes && (
+                  <span className="shift-notes" title={assign.notes}>
+                    {assign.notes}
+                  </span>
+                )}
+              </div>
+            );
+          })}
+
+          {/* Render Pending Desired Shifts */}
+          {pendingDesiredList.map((ds: any, dsIdx: number) => {
+            const staffObj = schedule.staffsCache.find((s) => String(s.id) === String(ds.staffId));
+            if (!staffObj) return null;
+            return (
+              <div
+                key={ds.id || dsIdx}
+                className="shift-card desired-shift-card desired-pending"
+                style={{ cursor: 'pointer' }}
+                onClick={() => setSelectedDesired(ds)}
+              >
+                <span className="shift-zone" style={{ fontSize: '0.7rem' }}>
+                  {t('manager.schedule.zoneGrid.desired')}
+                </span>
+                <span className="shift-card-subtitle">
+                  {t('manager.schedule.zoneGrid.pendingWithStaff', {
+                    name: staffObj.fullName,
+                  })}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Render Add Button */}
+        {isEditMode && (
+          <button
+            type="button"
+            className="btn-add-shift-grid"
+            onClick={() => onAddAssignment && onAddAssignment(zoneOrNull, dateStr, shift)}
+          >
+            <Plus size={11} />
+            <span>{t('common.action.add')}</span>
+          </button>
+        )}
+      </div>
+    );
+  };
 
   return (
     <div id="gridByZone" className="sub-tab-pane active">
       {/* Filter and search bar */}
       <div
-        className="staff-filter-bar mb-3 d-flex justify-content-between align-items-center"
+        className="staff-filter-bar mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2"
         style={{
-          background: 'rgba(255, 255, 255, 0.65)',
           padding: '10px 16px',
           borderRadius: '12px',
-          border: '1px solid rgba(226, 232, 240, 0.8)',
-          backdropFilter: 'blur(8px)',
           marginBottom: '1rem',
         }}
       >
-        <div className="view-selector-wrapper d-flex align-items-center gap-3">
+        <div className="view-selector-wrapper d-flex align-items-center gap-3 flex-wrap">
           <span
             className="fw-bold"
             style={{
@@ -140,14 +264,14 @@ export const ZoneScheduleGrid: React.FC<ZoneScheduleGridProps> = ({
               textTransform: 'uppercase',
             }}
           >
-            Lọc khu vực:
+            {t('manager.schedule.zoneGrid.filterLabel')}
           </span>
           <SegmentedControl
             name="zoneGridFilter"
             options={[
-              { value: 'all', label: 'Tất cả khu vực' },
-              { value: 'scheduled', label: 'Đã phân công' },
-              { value: 'unscheduled', label: 'Chưa phân công' },
+              { value: 'all', label: t('manager.schedule.zoneGrid.filterAll') },
+              { value: 'scheduled', label: t('manager.schedule.zoneGrid.filterScheduled') },
+              { value: 'unscheduled', label: t('manager.schedule.zoneGrid.filterUnscheduled') },
             ]}
             value={filterValue}
             onChange={setFilterValue}
@@ -157,78 +281,120 @@ export const ZoneScheduleGrid: React.FC<ZoneScheduleGridProps> = ({
           <Search className="search-icon" size={16} />
           <input
             type="text"
-            placeholder="Tìm kiếm khu vực..."
+            placeholder={t('manager.schedule.zoneGrid.searchPlaceholder')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
         </div>
       </div>
 
-      <div className="table-container" style={{ overflowX: 'auto' }}>
+      <div className="schedule-grid-container">
         <table id="scheduleGridZone" className="schedule-table">
           <thead>
             <tr>
               <th rowSpan={2} className="zone-header">
-                Facility Zone
+                {t('manager.schedule.zoneGrid.zoneHeader')}
               </th>
-              {week.daysOfWeek.map((day, idx) => (
-                <th
-                  key={idx}
-                  className="grid-header-day"
-                  colSpan={sortedShifts.length || 1}
-                  style={{ textAlign: 'center' }}
-                >
-                  <div className="fw-bold">
-                    {['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'][idx]}
-                  </div>
-                  <div
-                    style={{ fontSize: '0.75rem', fontWeight: 500 }}
-                    className="text-muted text-xs"
+              {week.daysOfWeek.map((day, idx) => {
+                const dateStr = formatYMD(day);
+                const isToday = dateStr === todayStr;
+                return (
+                  <th
+                    key={idx}
+                    className={`grid-header-day ${isToday ? 'is-today' : ''}`}
+                    colSpan={sortedShifts.length || 1}
                   >
-                    {formatDateVi(formatYMD(day)).slice(0, 5)}
-                  </div>
-                </th>
-              ))}
+                    <div className="grid-header-day-inner">
+                      <div className="grid-header-day-title">
+                        {isToday && <span className="today-dot" title={t('common.today')} />}
+                        <span>{t(`common.days.${dayKeys[idx]}`)}</span>
+                      </div>
+                      <div className="grid-header-day-date">{formatDate(dateStr).slice(0, 5)}</div>
+                    </div>
+                  </th>
+                );
+              })}
             </tr>
             <tr>
-              {week.daysOfWeek.map((_, dayIdx) =>
-                sortedShifts.length === 0 ? (
-                  <th key={`empty-${dayIdx}`} className="grid-header-shift">
+              {week.daysOfWeek.map((day, dayIdx) => {
+                const dateStr = formatYMD(day);
+                const isToday = dateStr === todayStr;
+                return sortedShifts.length === 0 ? (
+                  <th
+                    key={`empty-${dayIdx}`}
+                    className={`grid-header-shift is-day-end ${isToday ? 'is-today' : ''}`}
+                  >
                     —
                   </th>
                 ) : (
-                  sortedShifts.map((shift) => (
-                    <th
-                      key={`shift-${dayIdx}-${shift.id}`}
-                      className="grid-header-shift"
-                      style={{ fontSize: '0.7rem', fontWeight: 600 }}
-                    >
-                      {shift.name ||
-                        `${shift.startTime?.slice(0, 5)}-${shift.endTime?.slice(0, 5)}`}
-                    </th>
-                  ))
-                )
-              )}
+                  sortedShifts.map((shift, shiftIdx) => {
+                    const isDayEnd = shiftIdx === sortedShifts.length - 1;
+                    return (
+                      <th
+                        key={`shift-${dayIdx}-${shift.id}`}
+                        className={`grid-header-shift ${isDayEnd ? 'is-day-end' : ''} ${isToday ? 'is-today' : ''}`}
+                      >
+                        {shift.name ||
+                          `${shift.startTime?.slice(0, 5)}-${shift.endTime?.slice(0, 5)}`}
+                      </th>
+                    );
+                  })
+                );
+              })}
             </tr>
           </thead>
           <tbody>
             {/* Render Branch Level row first */}
             {shouldShowBranchRow && (
-              <tr className="branch-row" style={{ background: 'rgba(255, 255, 255, 0.05)' }}>
+              <tr className="branch-row">
                 <td className="staff-cell">
-                  <strong>Toàn trung tâm</strong>
+                  <div className="staff-info-wrapper">
+                    <div className="staff-avatar branch-avatar">
+                      <Building2 size={16} />
+                    </div>
+                    <div className="staff-details">
+                      <div className="staff-name">
+                        {t('manager.schedule.zoneGrid.entireCenter')}
+                      </div>
+                      <div className="staff-meta-inline">
+                        <span
+                          className={`grid-metric-badge ${branchMetrics.assigned === 0 ? 'metric-muted' : ''}`}
+                        >
+                          <Users size={10} />
+                          {branchMetrics.assigned}
+                        </span>
+                        {branchMetrics.missing > 0 && (
+                          <span className="grid-metric-badge metric-warning">
+                            <AlertCircle size={10} />
+                            {t('manager.schedule.zoneGrid.missingStaff', {
+                              count: branchMetrics.missing,
+                            })}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
                 </td>
                 {week.daysOfWeek.map((day, dayIdx) => {
                   const dateStr = formatYMD(day);
+                  const isToday = dateStr === todayStr;
                   const branchAssignments = schedule.assignmentsList.filter(
                     (a: any) => !a.zone && !a.zoneId && a.workDate === dateStr
                   );
 
                   if (sortedShifts.length === 0) {
-                    return <td key={`branch-empty-${dayIdx}`}>-</td>;
+                    return (
+                      <td
+                        key={`branch-empty-${dayIdx}`}
+                        className={`schedule-grid-cell is-day-end ${isToday ? 'is-today' : ''}`}
+                      >
+                        -
+                      </td>
+                    );
                   }
 
-                  return sortedShifts.map((shift) => {
+                  return sortedShifts.map((shift, shiftIdx) => {
+                    const isDayEnd = shiftIdx === sortedShifts.length - 1;
                     let shiftAssignments = branchAssignments.filter(
                       (a: any) => String(a.shift?.id || a.shiftId) === String(shift.id)
                     );
@@ -254,187 +420,18 @@ export const ZoneScheduleGrid: React.FC<ZoneScheduleGridProps> = ({
                       pendingDesiredBranch = [];
                     }
 
-                    const showAddButton = isEditMode;
-
                     return (
                       <td
                         key={`branch-cell-${dayIdx}-${shift.id}`}
-                        style={{
-                          border: '1px solid rgba(226, 232, 240, 0.8)',
-                          padding: '1rem',
-                          verticalAlign: 'top',
-                          minWidth: '95px',
-                        }}
+                        className={`schedule-grid-cell ${isDayEnd ? 'is-day-end' : ''} ${isToday ? 'is-today' : ''}`}
                       >
-                        <div className="cell-shifts d-flex flex-column gap-1 h-100 justify-content-between">
-                          <div className="d-flex flex-column gap-3">
-                            {/* Render Branch Assignments */}
-                            {shiftAssignments.map((assign: any, aIdx: number) => {
-                              const staffObj = schedule.staffsCache.find(
-                                (st: any) =>
-                                  String(st.id) === String(assign.staff?.id || assign.staffId)
-                              );
-                              const isDraft = (assign.isNew || !assign.id) && isEditMode;
-
-                              return (
-                                <div
-                                  key={assign.id || aIdx}
-                                  className={`shift-card ${isDraft ? 'draft-card' : ''} ${!staffObj ? 'warning-card' : ''}`}
-                                  style={{ cursor: 'pointer' }}
-                                  onClick={() => {
-                                    if (isEditMode && onEditAssignment) {
-                                      onEditAssignment(assign);
-                                    }
-                                  }}
-                                >
-                                  {isEditMode && (
-                                    <div className="card-edit-icon">
-                                      <svg
-                                        xmlns="http://www.w3.org/2000/svg"
-                                        width="10"
-                                        height="10"
-                                        viewBox="0 0 24 24"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        strokeWidth="2.5"
-                                      >
-                                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
-                                        <path d="M18.5 2.5a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
-                                      </svg>
-                                    </div>
-                                  )}
-                                  {staffObj ? (
-                                    <>
-                                      <span
-                                        className="shift-time"
-                                        style={{ fontSize: '0.75rem', fontWeight: 600 }}
-                                      >
-                                        {staffObj.code || staffObj.fullName}
-                                      </span>
-                                      {staffObj.position && (
-                                        <span
-                                          className="shift-position"
-                                          style={{
-                                            fontSize: '0.65rem',
-                                            display: 'block',
-                                            opacity: 0.8,
-                                          }}
-                                        >
-                                          [{staffObj.position.name}]
-                                        </span>
-                                      )}
-                                    </>
-                                  ) : (
-                                    <>
-                                      <span
-                                        className="shift-time text-danger"
-                                        style={{ fontSize: '0.75rem', fontWeight: 600 }}
-                                      >
-                                        Thiếu nhân sự
-                                      </span>
-                                      {assign.requirement && (
-                                        <span
-                                          className="shift-position text-danger"
-                                          style={{
-                                            fontSize: '0.65rem',
-                                            display: 'block',
-                                            opacity: 0.8,
-                                          }}
-                                        >
-                                          [{assign.requirement.positionName || 'Yêu cầu'}]
-                                        </span>
-                                      )}
-                                    </>
-                                  )}
-                                  {assign.notes && (
-                                    <span
-                                      className="shift-notes"
-                                      style={{
-                                        fontSize: '0.62rem',
-                                        display: 'block',
-                                        opacity: 0.7,
-                                        fontStyle: 'italic',
-                                        whiteSpace: 'nowrap',
-                                        overflow: 'hidden',
-                                        textOverflow: 'ellipsis',
-                                        maxWidth: '75px',
-                                      }}
-                                      title={assign.notes}
-                                    >
-                                      {assign.notes}
-                                    </span>
-                                  )}
-                                </div>
-                              );
-                            })}
-
-                            {/* Render Pending Desired Shifts */}
-                            {pendingDesiredBranch.map((ds: any, dsIdx: number) => {
-                              const staffObj = schedule.staffsCache.find(
-                                (s) => String(s.id) === String(ds.staffId)
-                              );
-                              if (!staffObj) return null;
-                              return (
-                                <div
-                                  key={ds.id || dsIdx}
-                                  className="shift-card desired-shift-card"
-                                  style={{ borderLeft: '3px solid #f59e0b', cursor: 'pointer' }}
-                                  onClick={() => setSelectedDesired(ds)}
-                                >
-                                  <span
-                                    className="shift-time"
-                                    style={{
-                                      color: '#d97706',
-                                      fontWeight: 'bold',
-                                      fontSize: '0.7rem',
-                                    }}
-                                  >
-                                    Mong muốn
-                                  </span>
-                                  <span
-                                    className="shift-zone"
-                                    style={{
-                                      color: '#d97706',
-                                      fontSize: '0.65rem',
-                                      display: 'block',
-                                      fontWeight: 500,
-                                    }}
-                                  >
-                                    Pending: {staffObj.fullName}
-                                  </span>
-                                </div>
-                              );
-                            })}
-
-                            {/* Render Add Button */}
-                            {showAddButton && (
-                              <button
-                                type="button"
-                                className="btn-add-shift-grid"
-                                onClick={() =>
-                                  onAddAssignment && onAddAssignment(null, dateStr, shift)
-                                }
-                                style={{
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'center',
-                                  width: '100%',
-                                  padding: '2px 4px',
-                                  background: 'rgba(79, 70, 229, 0.06)',
-                                  color: '#4f46e5',
-                                  border: '1px dashed rgba(79, 70, 229, 0.3)',
-                                  borderRadius: '8px',
-                                  fontSize: '0.65rem',
-                                  fontWeight: 600,
-                                  cursor: 'pointer',
-                                }}
-                              >
-                                <Plus size={8} style={{ marginRight: '2px' }} />
-                                Thêm
-                              </button>
-                            )}
-                          </div>
-                        </div>
+                        {renderZoneCellContent(
+                          shiftAssignments,
+                          pendingDesiredBranch,
+                          null,
+                          dateStr,
+                          shift
+                        )}
                       </td>
                     );
                   });
@@ -449,35 +446,77 @@ export const ZoneScheduleGrid: React.FC<ZoneScheduleGridProps> = ({
                   colSpan={1 + week.daysOfWeek.length * (sortedShifts.length || 1)}
                   className="text-center py-4 text-muted"
                 >
-                  Không tìm thấy khu vực phù hợp hoặc chưa có khu vực nào tại chi nhánh.
+                  {t('manager.schedule.zoneGrid.emptySearch')}
                 </td>
               </tr>
             ) : (
               filteredZones.map((zone: any) => {
+                const zoneWeekAssignments = schedule.assignmentsList.filter(
+                  (a: any) =>
+                    (String(a.zoneId) === String(zone.id) ||
+                      (a.zone && String(a.zone.id) === String(zone.id))) &&
+                    weekDateSet.has(a.workDate)
+                );
+                const assignedCount = zoneWeekAssignments.filter(
+                  (a: any) => a.staff || a.staffId
+                ).length;
+                const missingCount = zoneWeekAssignments.filter(
+                  (a: any) => !a.staff && !a.staffId
+                ).length;
+
                 return (
                   <tr key={zone.id}>
                     <td className="staff-cell">
-                      <div className="fw-bold" style={{ fontSize: '0.85rem' }}>
-                        {zone.name}
-                      </div>
-                      <div className="text-muted text-xs" style={{ fontSize: '0.7rem' }}>
-                        {zone.code}
+                      <div className="staff-info-wrapper">
+                        <div className="staff-avatar zone-avatar">
+                          <MapPin size={16} />
+                        </div>
+                        <div className="staff-details">
+                          <div className="staff-name" title={zone.name}>
+                            {zone.name}
+                          </div>
+                          <div className="staff-meta-inline">
+                            <span className="staff-code">({zone.code})</span>
+                          </div>
+                          <div className="staff-meta-inline">
+                            <span
+                              className={`grid-metric-badge ${assignedCount === 0 ? 'metric-muted' : ''}`}
+                            >
+                              <Users size={10} />
+                              {assignedCount}
+                            </span>
+                            {missingCount > 0 && (
+                              <span className="grid-metric-badge metric-warning">
+                                <AlertCircle size={10} />
+                                {t('manager.schedule.zoneGrid.missingStaff', {
+                                  count: missingCount,
+                                })}
+                              </span>
+                            )}
+                          </div>
+                        </div>
                       </div>
                     </td>
                     {week.daysOfWeek.map((day, dayIdx) => {
                       const dateStr = formatYMD(day);
-                      const zoneAssignments = schedule.assignmentsList.filter(
-                        (a: any) => a.zoneId === zone.id || (a.zone && a.zone.id === zone.id)
-                      );
-                      const dayAssignments = zoneAssignments.filter(
+                      const isToday = dateStr === todayStr;
+                      const dayAssignments = zoneWeekAssignments.filter(
                         (a: any) => a.workDate === dateStr
                       );
 
                       if (sortedShifts.length === 0) {
-                        return <td key={`zone-empty-${zone.id}-${dayIdx}`}>-</td>;
+                        return (
+                          <td
+                            key={`zone-empty-${zone.id}-${dayIdx}`}
+                            className={`schedule-grid-cell is-day-end ${isToday ? 'is-today' : ''}`}
+                          >
+                            -
+                          </td>
+                        );
                       }
 
-                      return sortedShifts.map((shift) => {
+                      return sortedShifts.map((shift, shiftIdx) => {
+                        const isDayEnd = shiftIdx === sortedShifts.length - 1;
                         let shiftAssignments = dayAssignments.filter(
                           (a: any) => String(a.shift?.id || a.shiftId) === String(shift.id)
                         );
@@ -505,188 +544,18 @@ export const ZoneScheduleGrid: React.FC<ZoneScheduleGridProps> = ({
                           pendingDesiredZone = [];
                         }
 
-                        const showAddButton = isEditMode;
-
                         return (
                           <td
                             key={`cell-${zone.id}-${dayIdx}-${shift.id}`}
-                            style={{
-                              border: '1px solid rgba(226, 232, 240, 0.8)',
-                              padding: '1rem',
-                              verticalAlign: 'top',
-                              minWidth: '95px',
-                              background: 'rgba(255,255,255,0.01)',
-                            }}
+                            className={`schedule-grid-cell ${isDayEnd ? 'is-day-end' : ''} ${isToday ? 'is-today' : ''}`}
                           >
-                            <div className="cell-shifts d-flex flex-column gap-1 h-100 justify-content-between">
-                              <div className="d-flex flex-column justify-content-center gap-3">
-                                {/* Render Zone Assignments */}
-                                {shiftAssignments.map((assign: any, aIdx: number) => {
-                                  const staffObj = schedule.staffsCache.find(
-                                    (st: any) =>
-                                      String(st.id) === String(assign.staff?.id || assign.staffId)
-                                  );
-                                  const isDraft = (assign.isNew || !assign.id) && isEditMode;
-
-                                  return (
-                                    <div
-                                      key={assign.id || aIdx}
-                                      className={`shift-card ${isDraft ? 'draft-card' : ''} ${!staffObj ? 'warning-card' : ''}`}
-                                      style={{ cursor: 'pointer' }}
-                                      onClick={() => {
-                                        if (isEditMode && onEditAssignment) {
-                                          onEditAssignment(assign);
-                                        }
-                                      }}
-                                    >
-                                      {isEditMode && (
-                                        <div className="card-edit-icon">
-                                          <svg
-                                            xmlns="http://www.w3.org/2000/svg"
-                                            width="10"
-                                            height="10"
-                                            viewBox="0 0 24 24"
-                                            fill="none"
-                                            stroke="currentColor"
-                                            strokeWidth="2.5"
-                                          >
-                                            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
-                                            <path d="M18.5 2.5a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
-                                          </svg>
-                                        </div>
-                                      )}
-                                      {staffObj ? (
-                                        <>
-                                          <span
-                                            className="shift-time"
-                                            style={{ fontSize: '0.75rem', fontWeight: 600 }}
-                                          >
-                                            {staffObj.code || staffObj.fullName}
-                                          </span>
-                                          {staffObj.position && (
-                                            <span
-                                              className="shift-position"
-                                              style={{
-                                                fontSize: '0.65rem',
-                                                display: 'block',
-                                                opacity: 0.8,
-                                              }}
-                                            >
-                                              [{staffObj.position.name}]
-                                            </span>
-                                          )}
-                                        </>
-                                      ) : (
-                                        <>
-                                          <span
-                                            className="shift-time text-danger"
-                                            style={{ fontSize: '0.75rem', fontWeight: 600 }}
-                                          >
-                                            Thiếu nhân sự
-                                          </span>
-                                          {assign.requirement && (
-                                            <span
-                                              className="shift-position text-danger"
-                                              style={{
-                                                fontSize: '0.65rem',
-                                                display: 'block',
-                                                opacity: 0.8,
-                                              }}
-                                            >
-                                              [{assign.requirement.positionName || 'Yêu cầu'}]
-                                            </span>
-                                          )}
-                                        </>
-                                      )}
-                                      {assign.notes && (
-                                        <span
-                                          className="shift-notes"
-                                          style={{
-                                            fontSize: '0.62rem',
-                                            display: 'block',
-                                            opacity: 0.7,
-                                            fontStyle: 'italic',
-                                            whiteSpace: 'nowrap',
-                                            overflow: 'hidden',
-                                            textOverflow: 'ellipsis',
-                                            maxWidth: '75px',
-                                          }}
-                                          title={assign.notes}
-                                        >
-                                          {assign.notes}
-                                        </span>
-                                      )}
-                                    </div>
-                                  );
-                                })}
-
-                                {/* Render Pending Desired Shifts */}
-                                {pendingDesiredZone.map((ds: any, dsIdx: number) => {
-                                  const staffObj = schedule.staffsCache.find(
-                                    (s) => String(s.id) === String(ds.staffId)
-                                  );
-                                  if (!staffObj) return null;
-                                  return (
-                                    <div
-                                      key={ds.id || dsIdx}
-                                      className="shift-card desired-shift-card"
-                                      style={{ borderLeft: '3px solid #f59e0b', cursor: 'pointer' }}
-                                      onClick={() => setSelectedDesired(ds)}
-                                    >
-                                      <span
-                                        className="shift-time"
-                                        style={{
-                                          color: '#d97706',
-                                          fontWeight: 'bold',
-                                          fontSize: '0.7rem',
-                                        }}
-                                      >
-                                        Mong muốn
-                                      </span>
-                                      <span
-                                        className="shift-zone"
-                                        style={{
-                                          color: '#d97706',
-                                          fontSize: '0.65rem',
-                                          display: 'block',
-                                          fontWeight: 500,
-                                        }}
-                                      >
-                                        Pending: {staffObj.fullName}
-                                      </span>
-                                    </div>
-                                  );
-                                })}
-
-                                {/* Render Add Button */}
-                                {showAddButton && (
-                                  <button
-                                    type="button"
-                                    className="btn-add-shift-grid"
-                                    onClick={() =>
-                                      onAddAssignment && onAddAssignment(zone, dateStr, shift)
-                                    }
-                                    style={{
-                                      display: 'flex',
-                                      alignItems: 'center',
-                                      justifyContent: 'center',
-                                      width: '100%',
-                                      padding: '2px 4px',
-                                      background: 'rgba(79, 70, 229, 0.06)',
-                                      color: '#4f46e5',
-                                      border: '1px dashed rgba(79, 70, 229, 0.3)',
-                                      borderRadius: '8px',
-                                      fontSize: '0.65rem',
-                                      fontWeight: 600,
-                                      cursor: 'pointer',
-                                    }}
-                                  >
-                                    <Plus size={8} style={{ marginRight: '2px' }} />
-                                    Thêm
-                                  </button>
-                                )}
-                              </div>
-                            </div>
+                            {renderZoneCellContent(
+                              shiftAssignments,
+                              pendingDesiredZone,
+                              zone,
+                              dateStr,
+                              shift
+                            )}
                           </td>
                         );
                       });
@@ -700,165 +569,13 @@ export const ZoneScheduleGrid: React.FC<ZoneScheduleGridProps> = ({
       </div>
 
       {/* Desired Shift Detail Modal */}
-      {selectedDesired && (
-        <div className="modal-overlay show" onClick={() => setSelectedDesired(null)}>
-          <div
-            className="modal-container"
-            onClick={(e) => e.stopPropagation()}
-            style={{ maxWidth: '500px', width: '90%' }}
-          >
-            <div className="modal-header">
-              <h2>Chi tiết Ca làm Mong muốn</h2>
-              <button className="close-modal" onClick={() => setSelectedDesired(null)}>
-                <X size={18} />
-              </button>
-            </div>
-            <div className="modal-body">
-              <div
-                className="leave-detail-card glass-panel p-3 mb-4"
-                style={{
-                  background: 'rgba(255, 255, 255, 0.4)',
-                  borderRadius: '12px',
-                  border: '1px solid rgba(226, 232, 240, 0.8)',
-                }}
-              >
-                {(() => {
-                  const staffObj = schedule.staffsCache.find(
-                    (s) => String(s.id) === String(selectedDesired.staffId)
-                  );
-                  const shiftDetail = selectedDesired.shiftId
-                    ? schedule.getShiftDetails(selectedDesired.shiftId)
-                    : null;
-                  const isPending =
-                    selectedDesired.approveStatus === 'N' ||
-                    selectedDesired.approveStatus === 'PENDING';
-                  return (
-                    <>
-                      <div className="d-flex align-items-center gap-3 mb-3">
-                        <div
-                          style={{
-                            width: '40px',
-                            height: '40px',
-                            borderRadius: '50%',
-                            background: '#fbbf24',
-                            color: '#fff',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontWeight: 'bold',
-                          }}
-                        >
-                          {staffObj?.fullName?.slice(0, 2).toUpperCase()}
-                        </div>
-                        <div>
-                          <h3
-                            className="mb-0 fw-bold"
-                            style={{ fontSize: '1rem', color: '#1e1b4b' }}
-                          >
-                            {staffObj?.fullName || 'Nhân viên'}
-                          </h3>
-                          <small className="text-muted">Mã: {staffObj?.code || 'N/A'}</small>
-                        </div>
-                      </div>
-                      <hr style={{ borderColor: '#e2e8f0', margin: '10px 0' }} />
-                      <div
-                        style={{
-                          display: 'grid',
-                          gridTemplateColumns: '1fr 1fr',
-                          gap: '10px',
-                          fontSize: '0.85rem',
-                        }}
-                      >
-                        <div>
-                          <span className="text-muted d-block text-xs uppercase">
-                            Ca làm đăng ký
-                          </span>
-                          <strong>
-                            {shiftDetail
-                              ? `${shiftDetail.name} (${shiftDetail.startTime?.slice(0, 5)}-${shiftDetail.endTime?.slice(0, 5)})`
-                              : `Ca ID: ${selectedDesired.shiftId}`}
-                          </strong>
-                        </div>
-                        <div>
-                          <span className="text-muted d-block text-xs uppercase">Ngày trực</span>
-                          <strong>
-                            {selectedDesired.workDate
-                              ? new Date(selectedDesired.workDate).toLocaleDateString('vi-VN')
-                              : ''}
-                          </strong>
-                        </div>
-                      </div>
-                      <div className="mt-3">
-                        <span className="text-muted text-xs uppercase">Lý do đăng ký</span>
-                        <div
-                          style={{
-                            background: '#f8fafc',
-                            padding: '6px 10px',
-                            borderRadius: '6px',
-                            fontSize: '0.85rem',
-                            fontStyle: 'italic',
-                            color: '#475569',
-                            border: '1px solid #e2e8f0',
-                            marginTop: '4px',
-                          }}
-                        >
-                          {selectedDesired.reason || 'Không ghi lý do.'}
-                        </div>
-                      </div>
-                      <div className="mt-3">
-                        <span className="text-muted text-xs mr-2">Trạng thái:</span>
-                        <span
-                          className={`badge ${selectedDesired.approveStatus === 'A' ? 'badge-success' : selectedDesired.approveStatus === 'R' ? 'badge-danger' : 'badge-warning'}`}
-                        >
-                          {selectedDesired.approveStatus === 'A'
-                            ? 'Đã duyệt'
-                            : selectedDesired.approveStatus === 'R'
-                              ? 'Từ chối'
-                              : 'Chờ duyệt'}
-                        </span>
-                      </div>
-                      {isPending && (approveDesired || rejectDesired) && (
-                        <div className="d-flex gap-2 mt-4 pt-3 border-top">
-                          <button
-                            type="button"
-                            className="btn btn-success flex-1"
-                            onClick={async () => {
-                              const conf = await showConfirm(
-                                `Phê duyệt đăng ký ca làm của ${staffObj?.fullName || 'nhân viên'}?`
-                              );
-                              if (conf && approveDesired) {
-                                approveDesired(selectedDesired.id);
-                                setSelectedDesired(null);
-                              }
-                            }}
-                          >
-                            Phê duyệt
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-danger flex-1"
-                            onClick={async () => {
-                              const conf = await showConfirm(
-                                `Từ chối đăng ký ca làm của ${staffObj?.fullName || 'nhân viên'}?`
-                              );
-                              if (conf && rejectDesired) {
-                                rejectDesired(selectedDesired.id);
-                                setSelectedDesired(null);
-                              }
-                            }}
-                          >
-                            Từ chối
-                          </button>
-                        </div>
-                      )}
-                    </>
-                  );
-                })()}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <DesiredShiftDetailModal
+        schedule={schedule}
+        desiredShift={selectedDesired}
+        onClose={() => setSelectedDesired(null)}
+        onApprove={() => approveDesired && approveDesired(selectedDesired.id)}
+        onReject={() => rejectDesired && rejectDesired(selectedDesired.id)}
+      />
     </div>
   );
 };

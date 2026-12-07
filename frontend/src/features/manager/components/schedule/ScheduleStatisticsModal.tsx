@@ -1,7 +1,9 @@
-import React, { useState, useMemo } from 'react';
-import { X } from 'lucide-react';
+import React, { useMemo } from 'react';
+import { BadgeCheck, CircleX } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import Modal from '@/components/common/Modal';
 import type { WeekNavigation, ScheduleDataState, SolverJobState } from '../../types/schedule.types';
-import { formatYMD, formatDateVi } from '@/utils/dateHelper';
+import { formatYMD, formatDate } from '@/utils/dateHelper';
 
 interface ScheduleStatisticsModalProps {
   isOpen: boolean;
@@ -54,7 +56,7 @@ export const ScheduleStatisticsModal: React.FC<ScheduleStatisticsModalProps> = (
   schedule,
   solver,
 }) => {
-  const [activeTab, setActiveTab] = useState<'staff' | 'zone'>('staff');
+  const { t } = useTranslation();
 
   const assignmentsList = useMemo(() => {
     return solver.activeJobData?.assignmentList || schedule.dbAssignments || [];
@@ -71,6 +73,14 @@ export const ScheduleStatisticsModal: React.FC<ScheduleStatisticsModalProps> = (
       assignmentsList.length > 0
     );
   }, [solver.activeJobData?.solverStatus, assignmentsList]);
+
+  // Helper to translate staff constraint status
+  const getStatusLabel = (status: string) => {
+    if (status === 'OK') return t('manager.schedule.statsModal.okStatus');
+    if (status === 'Under') return t('manager.schedule.statsModal.underStatus');
+    if (status === 'Over') return t('manager.schedule.statsModal.overStatus');
+    return status;
+  };
 
   // Compute staff statistics
   const staffStats = useMemo(() => {
@@ -118,7 +128,7 @@ export const ScheduleStatisticsModal: React.FC<ScheduleStatisticsModalProps> = (
                   }
                   if (isUnavailable) {
                     leaveConflicts.push(
-                      `Ngày: ${formatDateVi(dateStr).slice(0, 5)}, Ca: ${
+                      `${t('manager.schedule.statsModal.dateHeader')}: ${formatDate(dateStr).slice(0, 5)}, ${t('manager.schedule.statsModal.shiftHeader')}: ${
                         shiftDetail.name || shiftDetail.startTime
                       }`
                     );
@@ -129,14 +139,14 @@ export const ScheduleStatisticsModal: React.FC<ScheduleStatisticsModalProps> = (
           });
 
           if (assignedShiftsForDay.length >= 2) {
-            multipleShiftsDays.push(formatDateVi(dateStr).slice(0, 5));
+            multipleShiftsDays.push(formatDate(dateStr).slice(0, 5));
 
             // Check overlap
             for (let i = 0; i < assignedShiftsForDay.length; i++) {
               for (let j = i + 1; j < assignedShiftsForDay.length; j++) {
                 if (checkShiftOverlap(assignedShiftsForDay[i], assignedShiftsForDay[j])) {
                   overlapIssues.push(
-                    `Ngày: ${formatDateVi(dateStr).slice(0, 5)}, Ca: ${
+                    `${t('manager.schedule.statsModal.dateHeader')}: ${formatDate(dateStr).slice(0, 5)}, ${t('manager.schedule.statsModal.shiftHeader')}: ${
                       assignedShiftsForDay[i].name || assignedShiftsForDay[i].startTime
                     } & ${assignedShiftsForDay[j].name || assignedShiftsForDay[j].startTime}`
                   );
@@ -147,9 +157,9 @@ export const ScheduleStatisticsModal: React.FC<ScheduleStatisticsModalProps> = (
         });
 
         const totalHours = totalMinutes / 60;
-        const contract = staff.contract || { minHoursPerWeek: 0, maxHoursPerWeek: 40 };
-        const min = contract.minHoursPerWeek ?? 0;
-        const max = contract.maxHoursPerWeek ?? 40;
+        const contract = staff.contract;
+        const min = contract?.minHoursPerWeek ?? 0;
+        const max = contract?.maxHoursPerWeek ?? 0;
 
         let status = 'OK';
         let statusColor = '#10B981'; // success
@@ -176,7 +186,7 @@ export const ScheduleStatisticsModal: React.FC<ScheduleStatisticsModalProps> = (
           leaveConflicts,
         };
       });
-  }, [hasData, week.daysOfWeek, assignmentsList, schedule]);
+  }, [hasData, week.daysOfWeek, assignmentsList, schedule, t]);
 
   // Compute zone requirements statistics
   const zoneStats = useMemo(() => {
@@ -235,7 +245,8 @@ export const ScheduleStatisticsModal: React.FC<ScheduleStatisticsModalProps> = (
           if (foundReq || count > 0) {
             statsRows.push({
               key: `${zone.id}-${dateStr}-${shift.id}`,
-              targetName: zone.name || `Khu vực ${zone.code}`,
+              targetName:
+                zone.name || `${t('manager.schedule.statsModal.zoneHeader')} ${zone.code}`,
               dateStr,
               shiftName: shift.name || shift.startTime,
               count,
@@ -264,7 +275,7 @@ export const ScheduleStatisticsModal: React.FC<ScheduleStatisticsModalProps> = (
           const minReq = branchExact ? branchExact.minStaffCount || 0 : 0;
           statsRows.push({
             key: `branch-${dateStr}-${shift.id}`,
-            targetName: 'Toàn trung tâm',
+            targetName: t('manager.schedule.zoneGrid.entireCenter'),
             dateStr,
             shiftName: shift.name || shift.startTime,
             count: branchCount,
@@ -283,164 +294,66 @@ export const ScheduleStatisticsModal: React.FC<ScheduleStatisticsModalProps> = (
     week.daysOfWeek,
     requirementList,
     assignmentsList,
+    t,
   ]);
 
   if (!isOpen) return null;
 
   return (
-    <div className="modal-overlay show" onClick={onClose}>
-      <div
-        className="modal-container"
-        onClick={(e) => e.stopPropagation()}
-        style={{ maxWidth: '1000px', width: '95%' }}
-      >
-        <div className="modal-header">
-          <h2>Thống kê Lập lịch</h2>
-          <button className="close-modal" onClick={onClose}>
-            <X size={20} />
-          </button>
-        </div>
-        <div className="modal-tabs">
-          <div
-            className={`modal-tab ${activeTab === 'staff' ? 'active' : ''}`}
-            onClick={() => setActiveTab('staff')}
-          >
-            Theo nhân viên
-          </div>
-          <div
-            className={`modal-tab ${activeTab === 'zone' ? 'active' : ''}`}
-            onClick={() => setActiveTab('zone')}
-          >
-            Theo khu vực
-          </div>
-        </div>
-        <div className="modal-body">
-          {activeTab === 'staff' && (
-            <div id="statsStaffTab" className="modal-tab-pane active">
-              <div className="table-container">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Nhân viên</th>
-                      <th>Tổng số giờ</th>
-                      <th>Trùng ca làm</th>
-                      <th>Ca chồng chéo</th>
-                      <th>Trùng lịch nghỉ</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {!hasData || staffStats.length === 0 ? (
-                      <tr>
-                        <td colSpan={5} className="empty-state text-center py-4">
-                          Không có dữ liệu thống kê.
-                        </td>
-                      </tr>
-                    ) : (
-                      staffStats.map((staff) => (
-                        <tr key={staff.id}>
-                          <td>
-                            <strong>{staff.fullName}</strong>
-                            <br />
-                            <small className="text-muted">{staff.code}</small>
-                            {staff.positionName && (
-                              <>
-                                <br />
-                                <span
-                                  className="badge badge-outline"
-                                  style={{
-                                    fontSize: '0.65rem',
-                                    padding: '1px 4px',
-                                    marginTop: '4px',
-                                    display: 'inline-block',
-                                  }}
-                                >
-                                  {staff.positionName}
-                                </span>
-                              </>
-                            )}
-                          </td>
-                          <td>
-                            <strong>{staff.totalHours.toFixed(2)}</strong>{' '}
-                            <small>
-                              ({staff.min}-{staff.max})
-                            </small>{' '}
-                            <span
-                              style={{
-                                color: staff.statusColor,
-                                fontWeight: 'bold',
-                                fontSize: '0.8rem',
-                              }}
-                            >
-                              [{staff.status}]
-                            </span>
-                          </td>
-                          <td>
-                            {staff.multipleShiftsDays.length > 0
-                              ? staff.multipleShiftsDays.map((d, index) => (
-                                  <div key={index}>{d}</div>
-                                ))
-                              : 'None'}
-                          </td>
-                          <td>
-                            {staff.overlapIssues.length > 0 ? (
-                              staff.overlapIssues.map((issue, index) => (
-                                <div key={index} style={{ color: '#ef4444' }}>
-                                  {issue} 🔴
-                                </div>
-                              ))
-                            ) : (
-                              <span style={{ color: '#10B981' }}>None ✅</span>
-                            )}
-                          </td>
-                          <td>
-                            {staff.leaveConflicts.length > 0 ? (
-                              staff.leaveConflicts.map((lc, index) => (
-                                <div key={index} style={{ color: '#ef4444' }}>
-                                  {lc} 🔴
-                                </div>
-                              ))
-                            ) : (
-                              <span style={{ color: '#10B981' }}>None ✅</span>
-                            )}
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'zone' && (
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={t('manager.schedule.statsModal.title')}
+      size="xl"
+      readOnly={true}
+      closeOnOverlayClick={true}
+      closeText={t('manager.schedule.statsModal.closeBtn')}
+      multipleTabs={true}
+      generalTabName={t('manager.schedule.statsModal.tabStaff')}
+      tabItems={[
+        {
+          id: 'zone',
+          name: t('manager.schedule.statsModal.tabZone'),
+          show: true,
+          component: (
             <div id="statsZoneTab" className="modal-tab-pane active">
               <div className="table-container">
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>Khu vực</th>
-                      <th>Ngày</th>
-                      <th>Ca làm</th>
-                      <th>Trạng thái đạt yêu cầu</th>
+                      <th>{t('manager.schedule.statsModal.zoneHeader')}</th>
+                      <th>{t('manager.schedule.statsModal.dateHeader')}</th>
+                      <th>{t('manager.schedule.statsModal.shiftHeader')}</th>
+                      <th>{t('manager.schedule.statsModal.statusHeader')}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {!hasData || zoneStats.length === 0 ? (
                       <tr>
                         <td colSpan={4} className="empty-state text-center py-4">
-                          Không tìm thấy yêu cầu hoặc dữ liệu lập lịch trong giai đoạn này.
+                          {t('manager.schedule.statsModal.noZoneData')}
                         </td>
                       </tr>
                     ) : (
                       zoneStats.map((row) => (
                         <tr key={row.key}>
                           <td>{row.targetName}</td>
-                          <td>{formatDateVi(row.dateStr)}</td>
+                          <td>
+                            <div className="badge badge-primary">{formatDate(row.dateStr)}</div>
+                          </td>
                           <td>{row.shiftName}</td>
                           <td style={{ color: row.isMet ? '#10B981' : '#ef4444' }}>
-                            {row.isMet
-                              ? `Met (${row.count}/${row.minReq}) ✅`
-                              : `Missing (${row.count}/${row.minReq}) 🔴`}
+                            {row.isMet ? (
+                              <>
+                                {t('manager.schedule.statsModal.statusMet')} ({row.count}/
+                                {row.minReq}) <BadgeCheck size={18} />
+                              </>
+                            ) : (
+                              <>
+                                {t('manager.schedule.statsModal.statusMissing')} ({row.count}/
+                                {row.minReq}) <CircleX size={18} />
+                              </>
+                            )}
                           </td>
                         </tr>
                       ))
@@ -449,20 +362,117 @@ export const ScheduleStatisticsModal: React.FC<ScheduleStatisticsModalProps> = (
                 </table>
               </div>
             </div>
-          )}
-        </div>
-        <div className="modal-footer mt-4 pt-3 border-top d-flex justify-content-end">
-          <button
-            type="button"
-            onClick={onClose}
-            className="btn btn-secondary"
-            style={{ borderRadius: '8px', minWidth: '100px' }}
-          >
-            Đóng
-          </button>
+          ),
+        },
+      ]}
+    >
+      <div id="statsStaffTab" className="modal-tab-pane active">
+        <div className="table-container">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>{t('manager.schedule.statsModal.staffHeader')}</th>
+                <th>{t('manager.schedule.statsModal.hoursHeader')}</th>
+                <th>{t('manager.schedule.statsModal.multipleShiftsHeader')}</th>
+                <th>{t('manager.schedule.statsModal.overlapHeader')}</th>
+                <th>{t('manager.schedule.statsModal.leaveHeader')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {!hasData || staffStats.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="empty-state text-center py-4">
+                    {t('manager.schedule.statsModal.noData')}
+                  </td>
+                </tr>
+              ) : (
+                staffStats.map((staff) => (
+                  <tr key={staff.id}>
+                    <td>
+                      <strong>{staff.fullName}</strong>
+                      <br />
+                      <small className="text-muted">{staff.code}</small>
+                      {staff.positionName && (
+                        <>
+                          <br />
+                          <span
+                            className="badge badge-outline"
+                            style={{
+                              fontSize: '0.65rem',
+                              padding: '1px 4px',
+                              marginTop: '4px',
+                              display: 'inline-block',
+                            }}
+                          >
+                            {staff.positionName}
+                          </span>
+                        </>
+                      )}
+                    </td>
+                    <td>
+                      <div className="d-flex flex-column">
+                        <span className="text-nowrap">
+                          <strong>{staff.totalHours.toFixed(2)}</strong>{' '}
+                          <small>
+                            ({staff.min}-{staff.max})
+                          </small>
+                        </span>
+                        <span
+                          style={{
+                            color: staff.statusColor,
+                            fontWeight: 'bold',
+                            fontSize: '0.8rem',
+                          }}
+                        >
+                          [{getStatusLabel(staff.status)}]
+                        </span>
+                      </div>
+                    </td>
+                    <td>
+                      <div className="d-flex gap-2">
+                        {staff.multipleShiftsDays.length > 0
+                          ? staff.multipleShiftsDays.map((d, index) => (
+                              <div className="badge badge-primary" key={index}>
+                                {d}
+                              </div>
+                            ))
+                          : '-'}
+                      </div>
+                    </td>
+                    <td>
+                      {staff.overlapIssues.length > 0 ? (
+                        staff.overlapIssues.map((issue, index) => (
+                          <span key={index} style={{ color: '#ef4444' }}>
+                            {issue} 🔴
+                          </span>
+                        ))
+                      ) : (
+                        <span style={{ color: '#10B981' }}>
+                          {t('manager.schedule.statsModal.none')} <BadgeCheck size={18} />
+                        </span>
+                      )}
+                    </td>
+                    <td>
+                      {staff.leaveConflicts.length > 0 ? (
+                        staff.leaveConflicts.map((lc, index) => (
+                          <div key={index} style={{ color: '#ef4444' }}>
+                            {lc} 🔴
+                          </div>
+                        ))
+                      ) : (
+                        <span style={{ color: '#10B981' }}>
+                          {t('manager.schedule.statsModal.none')} <BadgeCheck size={18} />
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 };
 

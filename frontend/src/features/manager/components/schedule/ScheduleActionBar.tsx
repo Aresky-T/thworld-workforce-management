@@ -6,17 +6,20 @@ import {
   X,
   Send,
   Edit2,
+  Trash,
   // AlertTriangle,
   // FileCheck,
 } from 'lucide-react';
 import type { WeekNavigation, ActionBarState } from '../../types/schedule.types';
 import WeekNavigator from '@/components/common/WeekNavigator';
+import { useTranslation } from 'react-i18next';
+import ScheduleSubTabs, { type ViewMode } from './ScheduleSubTabs';
 
 interface ScheduleActionBarProps {
   week: WeekNavigation;
   actionBarState: ActionBarState;
-  currentScheduleId: string | null;
-  isPublished: boolean;
+  viewMode: string;
+  setViewMode: (mode: string) => void;
   onOpenConfig: () => void;
   onOpenStatistics: () => void;
   onSave: () => void;
@@ -24,29 +27,24 @@ interface ScheduleActionBarProps {
   onPublish: () => void;
   onEdit: () => void;
   onAnalyze: () => void;
+  onDelete: () => void;
 }
 
 export const ScheduleActionBar: React.FC<ScheduleActionBarProps> = ({
   week,
+  viewMode,
+  setViewMode,
   actionBarState,
-  // currentScheduleId,
-  // isPublished,
   onOpenConfig,
   onOpenStatistics,
   onSave,
   onCancel,
   onPublish,
   onEdit,
+  onDelete,
   // onAnalyze,
 }) => {
-  // const [isCurrent, setIsCurrent] = useState<boolean>(false);
-
-  // useEffect(() => {
-  //   function setCurrentWeek(week: WeekNavigation) {
-  //     setIsCurrent(isCurrentWeek(week));
-  //   }
-  //   if (week) setCurrentWeek(week);
-  // }, [week]);
+  const { t } = useTranslation();
 
   return (
     <div className="schedule-action-bar glass-panel mb-3">
@@ -56,7 +54,9 @@ export const ScheduleActionBar: React.FC<ScheduleActionBarProps> = ({
       </div>
 
       {/* Center section: placeholder/empty spacer */}
-      <div className="action-bar-center"></div>
+      <div className="action-bar-center">
+        <ScheduleSubTabs viewMode={viewMode as ViewMode} onChangeViewMode={setViewMode} />
+      </div>
 
       {/* Right section: Action Buttons */}
       <div className="action-bar-right">
@@ -67,7 +67,7 @@ export const ScheduleActionBar: React.FC<ScheduleActionBarProps> = ({
             className="btn btn-create btn-sm d-flex align-items-center gap-1"
           >
             <Plus size={14} />
-            <span>Tạo lịch</span>
+            <span>{t('manager.schedule.actionBar.create')}</span>
           </button>
         )}
 
@@ -78,7 +78,7 @@ export const ScheduleActionBar: React.FC<ScheduleActionBarProps> = ({
             className="btn btn-outline btn-sm d-flex align-items-center gap-1"
           >
             <BarChart2 size={14} />
-            <span>Thống kê</span>
+            <span>{t('manager.schedule.actionBar.stats')}</span>
           </button>
         )}
 
@@ -89,7 +89,7 @@ export const ScheduleActionBar: React.FC<ScheduleActionBarProps> = ({
             className="btn btn-primary btn-sm d-flex align-items-center gap-1"
           >
             <Save size={14} />
-            <span>Lưu</span>
+            <span>{t('common.action.save')}</span>
           </button>
         )}
 
@@ -100,7 +100,7 @@ export const ScheduleActionBar: React.FC<ScheduleActionBarProps> = ({
             className="btn btn-secondary btn-sm d-flex align-items-center gap-1"
           >
             <X size={14} />
-            <span>Hủy</span>
+            <span>{t('manager.schedule.actionBar.cancel')}</span>
           </button>
         )}
 
@@ -111,7 +111,7 @@ export const ScheduleActionBar: React.FC<ScheduleActionBarProps> = ({
             className="btn btn-success btn-sm d-flex align-items-center gap-1"
           >
             <Send size={14} />
-            <span>Công bố</span>
+            <span>{t('manager.schedule.actionBar.publish')}</span>
           </button>
         )}
 
@@ -122,7 +122,18 @@ export const ScheduleActionBar: React.FC<ScheduleActionBarProps> = ({
             className="btn btn-edit btn-sm d-flex align-items-center gap-1"
           >
             <Edit2 size={14} />
-            <span>Chỉnh sửa</span>
+            <span>{t('manager.schedule.actionBar.edit')}</span>
+          </button>
+        )}
+
+        {actionBarState.showDeleteBtn && (
+          <button
+            type="button"
+            onClick={onDelete}
+            className="btn btn-danger btn-sm d-flex align-items-center gap-1"
+          >
+            <Trash size={14} />
+            <span>{t('manager.schedule.actionBar.delete')}</span>
           </button>
         )}
 

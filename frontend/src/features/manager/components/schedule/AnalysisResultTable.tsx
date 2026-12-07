@@ -1,98 +1,145 @@
 import React from 'react';
-import { PREDEFINED_CONSTRAINTS } from '../../constants/schedule.constants';
-import type { ScoreAnalysis } from '../../types/schedule.types';
+// import { PREDEFINED_CONSTRAINTS } from '../../constants/schedule.constants';
+import type { ConstraintAnalysis, ScoreAnalysis } from '../../types/schedule.types';
+import { useTranslation } from 'react-i18next';
+import { BadgeCheck } from 'lucide-react';
 
 interface AnalysisResultTableProps {
-  analysisData: ScoreAnalysis | null;
+  analysisData: ScoreAnalysis<string> | null;
   isAnalysisVisible: boolean;
 }
+
+const isScoreZero = (score: any): boolean => {
+  if (!score) return true;
+  if (typeof score === 'number') {
+    return score === 0;
+  }
+
+  if (typeof score === 'string') {
+    const parts = score.split('/');
+    return parts.every((part) => {
+      const num = parseInt(part.replace(/[^0-9-]/g, ''), 10);
+      return isNaN(num) || num === 0;
+    });
+  }
+
+  const hard = score.hardScore !== undefined ? score.hardScore : score.hard || 0;
+  const medium = score.mediumScore !== undefined ? score.mediumScore : score.medium || 0;
+  const soft = score.softScore !== undefined ? score.softScore : score.soft || 0;
+  return hard === 0 && medium === 0 && soft === 0;
+};
+
+const analyzeScore = (constraint: ConstraintAnalysis) => {
+  const score: any = constraint.score;
+  const weight: any = constraint.weight;
+
+  const scoreParts = score.split('/');
+
+  if (typeof weight === 'string') {
+    const weightParts = weight.split('/');
+    const hard = parseInt(weightParts[0].replace(/[^0-9-]/g, ''), 10) || 0;
+    if (hard !== 0)
+      return { type: 'HARD', score: parseInt(scoreParts[0].replace(/[^0-9-]/g, ''), 10) || 0 };
+
+    const medium = parseInt(weightParts[1].replace(/[^0-9-]/g, ''), 10) || 0;
+    if (medium !== 0)
+      return { type: 'MEDIUM', score: parseInt(scoreParts[1].replace(/[^0-9-]/g, ''), 10) || 0 };
+
+    const soft = parseInt(weightParts[2].replace(/[^0-9-]/g, ''), 10) || 0;
+    if (soft !== 0)
+      return { type: 'SOFT', score: parseInt(scoreParts[2].replace(/[^0-9-]/g, ''), 10) || 0 };
+  }
+
+  return null;
+};
 
 export const AnalysisResultTable: React.FC<AnalysisResultTableProps> = ({
   analysisData,
   isAnalysisVisible,
 }) => {
+  const { t } = useTranslation();
+
   if (!isAnalysisVisible || !analysisData) return null;
+  const { constraints } = analysisData;
+  const constraintMap = new Map(
+    constraints.map((constraint: ConstraintAnalysis) => [
+      constraint.name || 'Unknown constraint',
+      constraint,
+    ])
+  );
 
   return (
     <div id="analysisResult" className="analysis-box mt-3 pt-3 border-top">
-      <h3>Phân tích Điểm số tối ưu</h3>
+      <h3>{t('manager.schedule.processBar.analysis.title')}</h3>
       <div className="table-container">
         <table className="data-table mt-2">
           <thead>
             <tr>
-              <th>Tên ràng buộc</th>
-              <th>Trạng thái</th>
-              <th>Số lần vi phạm/khớp</th>
-              <th>Điểm số ảnh hưởng</th>
+              <th>{t('manager.schedule.processBar.analysis.constraintName')}</th>
+              <th>{t('manager.schedule.processBar.analysis.status')}</th>
+              <th>{t('manager.schedule.processBar.analysis.violationCount')}</th>
+              <th>{t('manager.schedule.processBar.analysis.scoreImpact')}</th>
             </tr>
           </thead>
           <tbody>
-            {PREDEFINED_CONSTRAINTS.map((def, index) => {
-              const matchedApiC = (analysisData.constraints || []).find(
-                (c: any) =>
-                  c.name === def.name ||
-                  (c.constraintRef && c.constraintRef.constraintName === def.name)
-              ) as any;
-
-              let scoreVal = '0hard/0soft';
+            {Array.from(constraintMap.keys()).map((name, index) => {
+              const matchedApiC = constraintMap.get(name);
+              let scoreVal = '0hard/0medium/0soft';
               let isZero = true;
-              let matchCount: any = '0';
+              const analyzed = matchedApiC ? analyzeScore(matchedApiC) : null;
+              const type = analyzed?.type;
+              const score =
+                Number(analyzed?.score) < 0 ? 0 - Number(analyzed?.score) : analyzed?.score;
 
               if (matchedApiC) {
-                scoreVal =
-                  typeof matchedApiC.score === 'string'
-                    ? matchedApiC.score
-                    : `${matchedApiC.score?.hardScore || 0}hard/${
-                        matchedApiC.score?.softScore || 0
-                      }soft`;
-                isZero = scoreVal === '0hard/0soft' || scoreVal === '0';
-                matchCount =
-                  matchedApiC.matchCount !== undefined
-                    ? matchedApiC.matchCount
-                    : isZero
-                    ? '0'
-                    : 'N/A';
+                scoreVal = matchedApiC.score;
+                isZero = isScoreZero(matchedApiC.score);
               }
 
               return (
                 <tr key={index}>
                   <td>
-                    <strong>{def.name}</strong>
+                    <strong>{t(`manager.schedule.constraints.${name}`, name)}</strong>
                     <br />
-                    <small
-                      className="text-muted"
-                      style={{ fontSize: '0.8rem', opacity: 0.7 }}
-                    >
-                      {def.type}
+                    <small className="text-muted" style={{ fontSize: '0.8rem', opacity: 0.7 }}>
+                      {type || 'Unknown type'}
                     </small>
                   </td>
                   <td>
                     {isZero ? (
-                      <span style={{ color: 'var(--success)', fontWeight: 500 }}>
-                        Satisfied ✅
+                      <span
+                        style={{ color: 'var(--success)', fontWeight: 500 }}
+                        className="text-nowrap"
+                      >
+                        {t('manager.schedule.processBar.analysis.satisfied')}{' '}
+                        <BadgeCheck size={18} />
                       </span>
-                    ) : def.type === 'HARD' ? (
-                      <span style={{ color: 'var(--error)', fontWeight: 500 }}>
-                        Violated 🔴
+                    ) : type === 'HARD' ? (
+                      <span style={{ color: 'var(--th-error)', fontWeight: 500 }}>
+                        {t('manager.schedule.processBar.analysis.violated')}
                       </span>
-                    ) : def.isReward ? (
+                    ) : type === 'MEDIUM' ? (
+                      <span style={{ color: 'var(--th-warning)', fontWeight: 500 }}>
+                        {t('manager.schedule.processBar.analysis.violated')}
+                      </span>
+                    ) : type === 'SOFT' ? (
                       <span style={{ color: 'var(--success)', fontWeight: 500 }}>
-                        Rewarded 🟢
+                        {t('manager.schedule.processBar.analysis.rewarded')}
                       </span>
                     ) : (
-                      <span style={{ color: 'var(--warning)', fontWeight: 500 }}>
-                        Warning ⚠️
+                      <span style={{ color: 'var(--th-warning)', fontWeight: 500 }}>
+                        {t('manager.schedule.processBar.analysis.warning')}
                       </span>
                     )}
                   </td>
-                  <td>{matchCount}</td>
+                  <td>{score}</td>
                   <td
                     style={{
                       color: isZero
                         ? 'inherit'
-                        : def.type === 'HARD'
-                        ? 'var(--error)'
-                        : 'var(--warning)',
+                        : type === 'HARD'
+                          ? 'var(--th-error)'
+                          : 'var(--th-warning)',
                       fontWeight: isZero ? 'normal' : 'bold',
                     }}
                   >

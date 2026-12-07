@@ -2,10 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import api from '@/apis';
 import { showConfirm } from '@/components/common/ConfirmModal';
-import { formatDateVi, formatYMD } from '@/utils/dateHelper';
+import { formatDate, formatYMD, getApproveStatusLabelAndClass } from '@/utils/dateHelper';
 import type { ScheduleDataState, WeekNavigation } from '../../types/schedule.types';
 import SegmentedControl from '@/components/common/SegmentedControl';
 import DesiredShiftDetailModal from './DesiredShiftDetailModal';
+import { useTranslation } from 'react-i18next';
 
 interface DesiredShiftsTabProps {
   week: WeekNavigation;
@@ -24,33 +25,24 @@ export const DesiredShiftsTab: React.FC<DesiredShiftsTabProps> = ({
   approveDesired,
   rejectDesired,
 }) => {
+  const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
-  const desiredId = searchParams.get('desired');
+  const desiredId = searchParams.get('id');
 
   const [viewMode, setViewMode] = useState<string>(desiredId ? 'table' : 'grid');
   const [selectedDesired, setSelectedDesired] = useState<any>(null);
+  const todayStr = formatYMD(new Date());
 
   useEffect(() => {
     if (desiredId) {
-      api.schedule.getDesiredShiftRequestById(desiredId)
+      api.schedule
+        .getDesiredShiftRequestById(desiredId)
         .then((res) => {
           const ds = res.data?.data;
           if (ds) {
             setSelectedDesired(ds);
-
-            const dateStr = ds.workDate;
-            if (dateStr) {
-              const [y, m, d] = dateStr.split('-').map(Number);
-              const targetDate = new Date(y, m - 1, d);
-              const day = targetDate.getDay();
-              const diff = targetDate.getDate() - day + (day === 0 ? -6 : 1);
-              const monday = new Date(targetDate);
-              monday.setDate(diff);
-              monday.setHours(0, 0, 0, 0);
-
-              if (week.weekStart.getTime() !== monday.getTime()) {
-                week.setWeekStart(monday);
-              }
+            if (ds.workDate) {
+              week.navigateToWeekOf(new Date(ds.workDate));
             }
           }
         })
@@ -61,7 +53,9 @@ export const DesiredShiftsTab: React.FC<DesiredShiftsTabProps> = ({
   }, [desiredId, week]);
 
   if (isDesiredLoading) {
-    return <div className="text-center py-5 text-muted">Đang tải danh sách đăng ký ca...</div>;
+    return (
+      <div className="text-center py-5 text-muted">{t('manager.schedule.desiredTab.loading')}</div>
+    );
   }
 
   return (
@@ -70,11 +64,8 @@ export const DesiredShiftsTab: React.FC<DesiredShiftsTabProps> = ({
       <div
         className="desired-controls-bar mb-3 d-flex justify-content-between align-items-center"
         style={{
-          background: 'rgba(255, 255, 255, 0.65)',
           padding: '10px 16px',
           borderRadius: '12px',
-          border: '1px solid rgba(226, 232, 240, 0.8)',
-          backdropFilter: 'blur(8px)',
           marginBottom: '1.5rem',
         }}
       >
@@ -88,13 +79,13 @@ export const DesiredShiftsTab: React.FC<DesiredShiftsTabProps> = ({
               textTransform: 'uppercase',
             }}
           >
-            Chế độ xem:
+            {t('manager.schedule.desiredTab.viewMode')}
           </span>
           <SegmentedControl
             name="desiredViewMode"
             options={[
-              { value: 'grid', label: 'Dạng lưới' },
-              { value: 'table', label: 'Dạng bảng' },
+              { value: 'grid', label: t('manager.schedule.desiredTab.viewGrid') },
+              { value: 'table', label: t('manager.schedule.desiredTab.viewTable') },
             ]}
             value={viewMode}
             onChange={setViewMode}
@@ -104,144 +95,161 @@ export const DesiredShiftsTab: React.FC<DesiredShiftsTabProps> = ({
 
       {viewMode === 'table' ? (
         /* TABLE VIEW */
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th>Nhân viên</th>
-              <th>Ca trực đăng ký</th>
-              <th>Ngày trực</th>
-              <th>Lý do đăng ký</th>
-              <th>Trạng thái</th>
-              <th>Thao tác</th>
-            </tr>
-          </thead>
-          <tbody>
-            {desiredShifts.length === 0 ? (
+        <div className="table-container" style={{ overflowX: 'auto' }}>
+          <table className="data-table">
+            <thead>
               <tr>
-                <td colSpan={6} className="empty-state text-center py-4">
-                  Không có yêu cầu đăng ký ca nào trong tuần này.
-                </td>
+                <th>{t('manager.schedule.desiredTab.staff')}</th>
+                <th>{t('manager.schedule.desiredTab.shift')}</th>
+                <th>{t('manager.schedule.desiredTab.date')}</th>
+                <th>{t('manager.schedule.desiredTab.reason')}</th>
+                <th>{t('manager.schedule.desiredTab.status')}</th>
+                <th>{t('manager.schedule.desiredTab.actions')}</th>
               </tr>
-            ) : (
-              desiredShifts.map((item: any) => {
-                const staff = schedule.staffsCache.find(
-                  (s: any) => String(s.id) === String(item.staffId)
-                );
-                const shift = schedule.getShiftDetails(item.shiftId);
-                const isPending = item.approveStatus === 'N' || item.approveStatus === 'PENDING';
-
-                let statusBadge = 'badge-outline';
-                let statusText = 'Chờ duyệt';
-                if (item.approveStatus === 'A' || item.approveStatus === 'APPROVED') {
-                  statusBadge = 'badge-success';
-                  statusText = 'Đã duyệt';
-                } else if (item.approveStatus === 'R' || item.approveStatus === 'REJECTED') {
-                  statusBadge = 'badge-error';
-                  statusText = 'Từ chối';
-                }
-
-                const handleApprove = async () => {
-                  const conf = await showConfirm(
-                    `Phê duyệt đăng ký ca làm của ${staff?.fullName || `NV #${item.staffId}`}?`,
-                    {
-                      title: 'Phê duyệt ca đăng ký',
-                      confirmText: 'Phê duyệt',
-                      type: 'info',
-                    }
+            </thead>
+            <tbody>
+              {desiredShifts.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="empty-state text-center py-4">
+                    {t('manager.schedule.desiredTab.empty')}
+                  </td>
+                </tr>
+              ) : (
+                desiredShifts.map((item: any) => {
+                  const staff = schedule.staffsCache.find(
+                    (s: any) => String(s.id) === String(item.staffId)
                   );
-                  if (conf) approveDesired(item.id);
-                };
+                  const shift = schedule.getShiftDetails(item.shiftId);
+                  const isPending = item.approveStatus === 'N' || item.approveStatus === 'PENDING';
 
-                const handleReject = async () => {
-                  const conf = await showConfirm(
-                    `Từ chối đăng ký ca làm của ${staff?.fullName || `NV #${item.staffId}`}?`,
-                    {
-                      title: 'Từ chối đăng ký ca làm',
-                      confirmText: 'Từ chối',
-                      type: 'danger',
-                    }
-                  );
-                  if (conf) rejectDesired(item.id);
-                };
+                  const statusInfo = getApproveStatusLabelAndClass(item.approveStatus);
 
-                return (
-                  <tr key={item.id}>
-                    <td>
-                      <strong>{staff?.fullName || `ID: ${item.staffId}`}</strong>
-                      <div className="text-muted text-xs">{staff?.code || ''}</div>
-                    </td>
-                    <td>
-                      {shift ? (
-                        <div>
-                          <strong>{shift.name}</strong>
-                          <div className="text-muted text-xs">
-                            {shift.startTime?.slice(0, 5)} - {shift.endTime?.slice(0, 5)}
+                  const handleApprove = async () => {
+                    const conf = await showConfirm(
+                      t('manager.schedule.desiredTab.approveConfirm', {
+                        name: staff?.fullName || `NV #${item.staffId}`,
+                      }),
+                      {
+                        title: t('manager.schedule.desiredTab.approveTitle'),
+                        confirmText: t('manager.schedule.desiredTab.approve'),
+                        type: 'info',
+                      }
+                    );
+                    if (conf) approveDesired(item.id);
+                  };
+
+                  const handleReject = async () => {
+                    const conf = await showConfirm(
+                      t('manager.schedule.desiredTab.rejectConfirm', {
+                        name: staff?.fullName || `NV #${item.staffId}`,
+                      }),
+                      {
+                        title: t('manager.schedule.desiredTab.rejectTitle'),
+                        confirmText: t('manager.schedule.desiredTab.reject'),
+                        type: 'danger',
+                      }
+                    );
+                    if (conf) rejectDesired(item.id);
+                  };
+
+                  return (
+                    <tr key={item.id}>
+                      <td>
+                        <strong>{staff?.fullName || `ID: ${item.staffId}`}</strong>
+                        <div className="text-muted text-xs">{staff?.code || ''}</div>
+                      </td>
+                      <td>
+                        {shift ? (
+                          <div>
+                            <strong>{shift.name}</strong>
+                            <div className="text-muted text-xs">
+                              {shift.startTime?.slice(0, 5)} - {shift.endTime?.slice(0, 5)}
+                            </div>
                           </div>
-                        </div>
-                      ) : (
-                        `Ca ID: ${item.shiftId}`
-                      )}
-                    </td>
-                    <td>
-                      {item.workDate ? new Date(item.workDate).toLocaleDateString('vi-VN') : ''}
-                    </td>
-                    <td>{item.reason || '-'}</td>
-                    <td>
-                      <span className={`badge ${statusBadge}`}>{statusText}</span>
-                    </td>
-                    <td>
-                      {isPending && (
-                        <div className="d-flex gap-1">
+                        ) : (
+                          `Ca ID: ${item.shiftId}`
+                        )}
+                      </td>
+                      <td>{item.workDate ? formatDate(item.workDate) : ''}</td>
+                      <td>{item.reason || '-'}</td>
+                      <td>
+                        <span className={`badge ${statusInfo.badgeClass}`}>{statusInfo.text}</span>
+                      </td>
+                      <td>
+                        {isPending ? (
+                          <div className="d-flex gap-1">
+                            <button
+                              onClick={handleApprove}
+                              className="btn btn-success btn-sm py-1 px-2"
+                            >
+                              {t('manager.schedule.desiredTab.approve')}
+                            </button>
+                            <button
+                              onClick={handleReject}
+                              className="btn btn-danger btn-sm py-1 px-2"
+                            >
+                              {t('manager.schedule.desiredTab.reject')}
+                            </button>
+                          </div>
+                        ) : (
                           <button
-                            onClick={handleApprove}
-                            className="btn btn-success btn-sm py-1 px-2"
+                            className="btn btn-sm btn-outline"
+                            title={t('common.action.view')}
+                            onClick={() => setSelectedDesired(item)}
                           >
-                            Duyệt
+                            {t('common.action.view')}
                           </button>
-                          <button
-                            onClick={handleReject}
-                            className="btn btn-danger btn-sm py-1 px-2"
-                          >
-                            Từ chối
-                          </button>
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
       ) : (
         /* GRID VIEW */
         <div className="schedule-grid-container">
           <table id="scheduleGridDesired" className="schedule-table">
             <thead>
               <tr>
-                <th className="staff-header">Nhân viên</th>
-                {week.daysOfWeek.map((day, idx) => (
-                  <th
-                    key={idx}
-                    className="grid-header-day"
-                    style={{ minWidth: '140px', textAlign: 'center' }}
-                  >
-                    <div className="fw-bold">{formatDateVi(formatYMD(day)).slice(0, 5)}</div>
-                    <div
-                      className="text-muted text-xs"
-                      style={{ fontSize: '0.75rem', fontWeight: 500 }}
+                <th className="staff-header">{t('manager.schedule.desiredTab.staff')}</th>
+                {week.daysOfWeek.map((day, idx) => {
+                  const dateStr = formatYMD(day);
+                  const isToday = dateStr === todayStr;
+                  return (
+                    <th
+                      key={idx}
+                      className={`grid-header-day ${isToday ? 'is-today' : ''}`}
+                      style={{ minWidth: '140px', textAlign: 'center' }}
                     >
-                      {['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'][idx]}
-                    </div>
-                  </th>
-                ))}
+                      <div className="grid-header-day-inner">
+                        <div
+                          className="grid-header-day-title"
+                          style={{ fontSize: '0.75rem', fontWeight: 500 }}
+                        >
+                          {isToday && <span className="today-dot" title={t('common.today')} />}
+                          <span className="fw-bold">
+                            {t(
+                              `common.days.${['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'][idx]}`
+                            )}
+                          </span>
+                        </div>
+                        <div className="grid-header-day-date">
+                          {formatDate(formatYMD(day)).slice(0, 5)}
+                        </div>
+                      </div>
+                    </th>
+                  );
+                })}
               </tr>
             </thead>
             <tbody>
               {schedule.staffsCache.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="text-center py-4 text-muted">
-                    Chưa có nhân viên tại chi nhánh.
+                    {t('manager.schedule.desiredTab.emptyStaff')}
                   </td>
                 </tr>
               ) : (
@@ -267,7 +275,8 @@ export const DesiredShiftsTab: React.FC<DesiredShiftsTabProps> = ({
                               className="staff-meta text-muted text-xs"
                               style={{ fontSize: '0.7rem' }}
                             >
-                              {staff.code || `ID_${staff.id}`} | {staff.position?.name || 'Chung'}
+                              {staff.code || `ID_${staff.id}`} |{' '}
+                              {staff.position?.name || t('manager.schedule.staffGrid.general')}
                             </div>
                           </div>
                         </div>
@@ -320,7 +329,7 @@ export const DesiredShiftsTab: React.FC<DesiredShiftsTabProps> = ({
                                       className="shift-time"
                                       style={{ color, fontWeight: 'bold', fontSize: '0.7rem' }}
                                     >
-                                      Mong muốn
+                                      {t('manager.schedule.zoneGrid.desired')}
                                     </span>
                                     {shiftDetail && (
                                       <span
@@ -352,10 +361,10 @@ export const DesiredShiftsTab: React.FC<DesiredShiftsTabProps> = ({
         desiredShift={selectedDesired}
         schedule={schedule}
         onClose={() => {
-          setSelectedDesired(null);
           const newParams = new URLSearchParams(searchParams);
-          newParams.delete('desired');
+          newParams.delete('id');
           setSearchParams(newParams);
+          setSelectedDesired(null);
         }}
         onApprove={approveDesired}
         onReject={rejectDesired}

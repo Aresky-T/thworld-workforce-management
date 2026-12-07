@@ -2,12 +2,15 @@ import React from 'react';
 import { Activity, Square, Trash2, Info } from 'lucide-react';
 import type { SolverJobState } from '../../types/schedule.types';
 import AnalysisResultTable from './AnalysisResultTable';
+import { useTranslation } from 'react-i18next';
 
 interface ScheduleProcessBarProps {
   solver: SolverJobState;
 }
 
 export const ScheduleProcessBar: React.FC<ScheduleProcessBarProps> = ({ solver }) => {
+  const { t } = useTranslation();
+
   if (!solver.currentJobId) return null;
 
   return (
@@ -19,11 +22,19 @@ export const ScheduleProcessBar: React.FC<ScheduleProcessBarProps> = ({ solver }
             className={`status-badge ${solver.isSolving ? 'status-solving' : 'status-stopped'}`}
           >
             <span className="status-dot"></span>
-            <span className="status-text">{solver.isSolving ? 'Đang chạy' : 'Đã dừng'}</span>
+            <span className="status-text">
+              {solver.isSolving
+                ? t('manager.schedule.processBar.runningStatus')
+                : t('manager.schedule.processBar.stoppedStatus')}
+            </span>
           </div>
           <div className="score-display-inline">
             <Info size={14} className="icon-xs" />
-            <span id="scoreText">Điểm số tối ưu: {solver.activeJobData?.score || 'N/A'}</span>
+            <span id="scoreText">
+              {t('manager.schedule.processBar.score', {
+                score: solver.activeJobData?.score || 'N/A',
+              })}
+            </span>
           </div>
         </div>
         <div className="process-actions">
@@ -35,7 +46,7 @@ export const ScheduleProcessBar: React.FC<ScheduleProcessBarProps> = ({ solver }
             className="btn btn-secondary btn-sm d-flex align-items-center gap-1"
           >
             <Activity size={14} className="icon-xs" />
-            <span>Phân tích Điểm</span>
+            <span>{t('manager.schedule.processBar.analyze')}</span>
           </button>
           <button
             type="button"
@@ -45,17 +56,17 @@ export const ScheduleProcessBar: React.FC<ScheduleProcessBarProps> = ({ solver }
             className="btn btn-danger btn-sm d-flex align-items-center gap-1"
           >
             <Square size={14} className="icon-xs" fill="currentColor" />
-            <span>Dừng tối ưu</span>
+            <span>{t('manager.schedule.processBar.stop')}</span>
           </button>
           <button
             type="button"
             id="clearJobsBtn"
-            onClick={solver.handleClearJob}
+            onClick={solver.handleDeleteSolver}
             disabled={solver.isSolving}
             className="btn btn-outline btn-sm d-flex align-items-center gap-1"
           >
             <Trash2 size={14} className="icon-xs" />
-            <span>Xóa tác vụ</span>
+            <span>{t('manager.schedule.processBar.clear')}</span>
           </button>
         </div>
       </div>

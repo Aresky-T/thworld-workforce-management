@@ -1,17 +1,20 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import useWeekNavigation from '../hooks/schedule/useWeekNavigation';
 import useScheduleData from '../hooks/schedule/useScheduleData';
-import useSolverJob from '../hooks/schedule/useSolverJob';
+// import useSolverJob from '../hooks/schedule/useSolverJob';
+import useSolverJobSse from '../hooks/schedule/useSolverJobSse';
 import useScheduleRequirements from '../hooks/schedule/useScheduleRequirements';
 import useLeaveRequests from '../hooks/schedule/useLeaveRequests';
 import useDesiredShifts from '../hooks/schedule/useDesiredShifts';
 import useScheduleActionBarState from '../hooks/schedule/useScheduleActionBarState';
 import useEditSchedule from '../hooks/schedule/useEditSchedule';
+import { useNavigationGuard } from '@/store/useNavigationGuardStore';
+import apis from '@/apis';
 
 import ScheduleActionBar from '../components/schedule/ScheduleActionBar';
 import ScheduleProcessBar from '../components/schedule/ScheduleProcessBar';
-import ScheduleSubTabs from '../components/schedule/ScheduleSubTabs';
+// import ScheduleSubTabs from '../components/schedule/ScheduleSubTabs';
 import StaffScheduleGrid from '../components/schedule/StaffScheduleGrid';
 import ZoneScheduleGrid from '../components/schedule/ZoneScheduleGrid';
 import LeaveRequestsTab from '../components/schedule/LeaveRequestsTab';
@@ -30,18 +33,15 @@ import type {
   LocalAssignment,
 } from '../types/schedule.types';
 
-export const ScheduleManagementPage = () => {
-  const [searchParams] = useSearchParams();
-  const leaveId = searchParams.get('leave');
-  const desiredId = searchParams.get('desired');
+type TabType = 'staff' | 'zone' | 'leave' | 'desired' | 'swap';
 
-  const [viewMode, setViewMode] = useState<'staff' | 'zone' | 'leave' | 'desired' | 'swap'>(
-    leaveId ? 'leave' : desiredId ? 'desired' : 'staff'
-  );
+export const ScheduleManagementPage = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const [viewMode, setViewMode] = useState<TabType>('staff');
   const [isConfigOpen, setIsConfigOpen] = useState(false);
   const [isWarningOpen, setIsWarningOpen] = useState(false);
   const [isStatisticsOpen, setIsStatisticsOpen] = useState(false);
-  const [modalTab, setModalTab] = useState<'general' | 'requirements'>('general');
 
   // Edit Assignment Modal Local State
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -66,11 +66,56 @@ export const ScheduleManagementPage = () => {
     (schedule.scheduleData?.shifts || []).map((shift) => [shift.id, shift])
   );
 
-  const solver = useSolverJob(week, schedule.currentScheduleId);
-  const editSchedule = useEditSchedule(
-    schedule.dbAssignments as LocalAssignment[],
-    schedule.currentScheduleId
-  );
+  const solver = useSolverJobSse(week, schedule.scheduleId);
+  const editSchedule = useEditSchedule(schedule);
+
+  useEffect(() => {
+    const isSolving = solver.isSolving;
+    const hasJob = !!solver.currentJobId;
+    const isSolverDirty = isSolving || hasJob;
+    const jobId = solver.currentJobId;
+
+    if (isSolverDirty) {
+      useNavigationGuard.getState().registerGuard({
+        id: 'schedule-auto-solver',
+        isDirty: true,
+        message: isSolving
+          ? 'Quá trình lập lịch tự động đang thực thi. Nếu rời khỏi, tác vụ sẽ bị hủy bỏ và bạn sẽ cần chạy lại từ đầu.'
+          : 'Kết quả lập lịch tự động chưa được lưu. Nếu rời khỏi, dữ liệu sẽ bị mất.',
+        onLeave: async () => {
+          if (jobId) {
+            try {
+              await apis.schedule.deleteScheduleJob(jobId);
+            } catch (error) {
+              console.error('Failed to cancel schedule job on leave:', error);
+            }
+          }
+        },
+      });
+    } else {
+      useNavigationGuard.getState().unregisterGuard('schedule-auto-solver');
+    }
+
+    return () => {
+      useNavigationGuard.getState().unregisterGuard('schedule-auto-solver');
+    };
+  }, [solver.isSolving, solver.currentJobId]);
+
+  useEffect(() => {
+    if (editSchedule.isEditMode) {
+      useNavigationGuard.getState().registerGuard({
+        id: 'schedule-manual-edit',
+        isDirty: true,
+        message: 'Bạn đang chỉnh sửa lịch làm việc. Nếu rời khỏi, các thay đổi chưa lưu sẽ bị mất.',
+      });
+    } else {
+      useNavigationGuard.getState().unregisterGuard('schedule-manual-edit');
+    }
+
+    return () => {
+      useNavigationGuard.getState().unregisterGuard('schedule-manual-edit');
+    };
+  }, [editSchedule.isEditMode]);
 
   // Queries for approvals (Leave and Desired shifts are queried at parent for warning checks)
   const leave = useLeaveRequests(week.startStr, week.endStr, true);
@@ -81,6 +126,10 @@ export const ScheduleManagementPage = () => {
       const staffLeaves = leave.leaveRequests.filter(
         (lr: any) => String(lr.staffId) === String(staff.id)
       );
+      const staffDesiredShifts = desired.desiredShifts.filter(
+        (ds) => String(ds.staffId) === String(staff.id)
+      );
+
       const unavailableShifts = staffLeaves.map((lr: any) => {
         const shift =
           schedule.shiftsCache.find((s: any) => String(s.id) === String(lr.shiftId)) || null;
@@ -98,12 +147,28 @@ export const ScheduleManagementPage = () => {
           leaveType: lr.leaveType,
         };
       });
+
+      const desiredShifts = staffDesiredShifts.map((ds) => {
+        const shift =
+          schedule.shiftsCache.find((s: any) => String(s.id) === String(ds.shiftId)) || null;
+
+        return {
+          id: ds.id,
+          staffId: ds.staffId,
+          shiftId: ds.shiftId,
+          shift: shift,
+          workDate: ds.workDate,
+          status: ds.approveStatus,
+          reason: ds.reason,
+        };
+      });
       return {
         ...staff,
         unavailableShifts,
+        desiredShifts,
       };
     });
-  }, [schedule.staffsCache, leave.leaveRequests, schedule.shiftsCache]);
+  }, [schedule.staffsCache, leave.leaveRequests, desired.desiredShifts, schedule.shiftsCache]);
 
   // Active list of assignments:
   // 1. Edit mode drafts if editing
@@ -151,13 +216,14 @@ export const ScheduleManagementPage = () => {
 
   // Action bar button visibility state machine
   const actionBarState = useScheduleActionBarState(
-    schedule.currentScheduleId,
+    schedule.scheduleId,
     solver.activeJobData?.solverStatus,
     editSchedule.isEditMode,
     week.isWeekEditable(),
     solver.currentJobId,
     solver.isSolving,
     schedule.isPublished,
+    schedule.isCompleted,
     activeAssignments.length > 0
   );
 
@@ -209,29 +275,52 @@ export const ScheduleManagementPage = () => {
   };
 
   // Requirement CRUD hook state
-  const req = useScheduleRequirements(isConfigOpen, modalTab);
+  const req = useScheduleRequirements(isConfigOpen, schedule.zonesCache, schedule.shiftsCache);
+
+  useEffect(() => {
+    (function () {
+      setViewMode(
+        searchParams.has('tab') ? (searchParams.get('tab') as TabType) || 'staff' : 'staff'
+      );
+    })();
+  }, [searchParams]);
+
+  useEffect(() => {
+    setSearchParams((prev) => {
+      if (viewMode !== prev.get('tab')) {
+        prev.set('tab', viewMode);
+      }
+      return prev;
+    });
+  }, [viewMode, setSearchParams]);
 
   return (
     <div className="tab-pane active">
       <ScheduleActionBar
-        week={week}
+        week={{
+          ...week,
+          disabled: actionBarState.showSaveBtn || !!solver.currentJobId || isStatisticsOpen,
+        }}
+        viewMode={viewMode}
+        setViewMode={(mode) => setViewMode(mode as TabType)}
         actionBarState={actionBarState}
-        currentScheduleId={schedule.currentScheduleId}
-        isPublished={schedule.isPublished}
         onOpenConfig={handleOpenConfigClick}
         onOpenStatistics={() => setIsStatisticsOpen(true)}
         onSave={editSchedule.isEditMode ? editSchedule.handleSaveEdit : solver.handleSaveSchedule}
-        onCancel={editSchedule.isEditMode ? editSchedule.handleCancelEdit : solver.handleClearJob}
+        onCancel={
+          editSchedule.isEditMode ? editSchedule.handleCancelEdit : solver.handleDeleteSolver
+        }
         onPublish={solver.handlePublishSchedule}
         onEdit={editSchedule.handleStartEdit}
         onAnalyze={solver.handleAnalyze}
+        onDelete={solver.handleDeleteSchedule}
       />
 
       <ScheduleProcessBar solver={solver} />
 
       {/* Consolidated Schedule Data Box */}
       <div className="schedule-data-box glass-panel">
-        <ScheduleSubTabs viewMode={viewMode} onChangeViewMode={setViewMode} />
+        {/* <ScheduleSubTabs viewMode={viewMode} onChangeViewMode={setViewMode} /> */}
 
         {viewMode === 'staff' && (
           <StaffScheduleGrid
@@ -295,8 +384,6 @@ export const ScheduleManagementPage = () => {
         schedule={schedule}
         solver={solver}
         req={req}
-        modalTab={modalTab}
-        setModalTab={setModalTab}
       />
 
       <ScheduleWarningModal

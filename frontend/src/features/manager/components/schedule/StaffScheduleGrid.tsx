@@ -1,11 +1,15 @@
 import React, { useState, useMemo } from 'react';
-import { Search, Plus, MapPin } from 'lucide-react';
-import { formatDateVi, formatYMD } from '@/utils/dateHelper';
+import { Search, Plus, MapPin, CheckCircle, SquarePen, Clock, Users } from 'lucide-react';
+import { formatDate, formatYMD } from '@/utils/dateHelper';
+import { useTranslation } from 'react-i18next';
 import type {
   WeekNavigation,
   ScheduleDataState,
   SolverStaff,
   SolverShift,
+  SolverUnavailableShift,
+  SolverDesiredShift,
+  SolverShiftAssignment,
 } from '../../types/schedule.types';
 import SegmentedControl from '@/components/common/SegmentedControl';
 import LeaveRequestDetailModal from './LeaveRequestDetailModal';
@@ -47,7 +51,7 @@ const checkShiftOverlap = (shift1: any, shift2: any): boolean => {
 export const StaffScheduleGrid: React.FC<StaffScheduleGridProps> = ({
   week,
   schedule,
-  desiredShifts = [],
+  // desiredShifts = [],
   isEditMode = false,
   onEditAssignment,
   onAddAssignment,
@@ -56,6 +60,7 @@ export const StaffScheduleGrid: React.FC<StaffScheduleGridProps> = ({
   approveDesired,
   rejectDesired,
 }) => {
+  const { t } = useTranslation();
   const [filterValue, setFilterValue] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
@@ -125,24 +130,148 @@ export const StaffScheduleGrid: React.FC<StaffScheduleGridProps> = ({
   };
 
   if (schedule.isScheduleLoading) {
-    return <div className="text-center py-5 text-muted">Đang tải lịch trực chi nhánh...</div>;
+    return <div className="text-center py-5 text-muted">{t('manager.schedule.loading')}</div>;
   }
+
+  const todayStr = formatYMD(new Date());
+
+  const renderShiftAssignmentCards = (assignments: SolverShiftAssignment[]) => {
+    return assignments.map((assign: any, aIdx: number) => {
+      const zone = schedule.getZoneDetails(assign.zone?.id || assign.zoneId);
+      const isDraft = (assign.isNew || !assign.id) && isEditMode;
+      return (
+        <div
+          key={assign.id || aIdx}
+          className={`shift-card ${isDraft ? 'draft-card' : ''}`}
+          style={{ cursor: isEditMode ? 'pointer' : 'default' }}
+          onClick={() => {
+            if (isEditMode && onEditAssignment) {
+              onEditAssignment(assign);
+            }
+          }}
+        >
+          {isEditMode && (
+            <div className="card-edit-icon">
+              <SquarePen size={12} />
+            </div>
+          )}
+          <span className="shift-zone">
+            <MapPin size={12} className="flex-shrink-0" />
+            <span>{zone ? zone.name : t('manager.schedule.zoneGrid.entireCenter')}</span>
+          </span>
+          {assign.notes && (
+            <span className="shift-notes" title={assign.notes}>
+              {assign.notes}
+            </span>
+          )}
+        </div>
+      );
+    });
+  };
+
+  const renderLeaveCards = (leaves: SolverUnavailableShift[], onlyApproved: boolean = true) => {
+    return leaves
+      .filter((l) => (onlyApproved ? l.status === 'A' : true))
+      .map((lr: any, lIdx: number) => {
+        const status = (lr.status || 'N').toUpperCase();
+        let stateClass = 'leave-pending';
+        let statusText = t('common.approveStatus.PENDING');
+        let badgeClass = 'badge badge-warning';
+
+        if (status === 'A' || status === 'APPROVED') {
+          stateClass = 'leave-approved';
+          statusText = t('common.approveStatus.APPROVED');
+          badgeClass = 'badge badge-success';
+        } else if (status === 'R' || status === 'REJECTED') {
+          stateClass = 'leave-rejected';
+          statusText = t('common.approveStatus.REJECTED');
+          badgeClass = 'badge badge-danger';
+        }
+
+        const shiftDetail = lr.shiftId ? schedule.getShiftDetails(lr.shiftId) : null;
+
+        return (
+          <div
+            key={lr.id || lIdx}
+            className={`shift-card leave-card ${stateClass} align-items-start gap-1`}
+            style={{ cursor: 'pointer' }}
+            onClick={() => setSelectedLeave(lr)}
+          >
+            <span className="shift-card-title" style={{ fontSize: '0.7rem' }}>
+              {t('manager.schedule.staffGrid.leavePrefix')}
+              {lr.leaveKind === 'DAILY'
+                ? t('manager.schedule.staffGrid.daily')
+                : t('manager.schedule.staffGrid.shift')}
+            </span>
+            {shiftDetail && (
+              <span className="shift-card-subtitle">
+                (
+                {shiftDetail.name ||
+                  `${shiftDetail.startTime?.slice(0, 5)}-${shiftDetail.endTime?.slice(0, 5)}`}
+                )
+              </span>
+            )}
+            <span className={`${badgeClass} d-inline-flex align-items-center gap-1`}>
+              <CheckCircle size={11} /> {statusText}
+            </span>
+          </div>
+        );
+      });
+  };
+
+  const renderDesiredShiftCards = (
+    desiredShifts: SolverDesiredShift[],
+    onlyApproved: boolean = true
+  ) => {
+    return desiredShifts
+      .filter((s) => (onlyApproved ? s.status === 'A' : true))
+      .map((desired) => {
+        const dsStatus = (desired.status || 'N').toUpperCase();
+        let stateClass = 'desired-pending';
+        let badgeClass = 'badge badge-warning';
+        let statusText = t('common.approveStatus.PENDING');
+
+        if (dsStatus === 'A' || dsStatus === 'APPROVED') {
+          stateClass = 'desired-approved';
+          badgeClass = 'badge badge-success';
+          statusText = t('common.approveStatus.APPROVED');
+        } else if (dsStatus === 'R' || dsStatus === 'REJECTED') {
+          stateClass = 'desired-rejected';
+          badgeClass = 'badge badge-danger';
+          statusText = t('common.approveStatus.REJECTED');
+        }
+
+        return (
+          <div
+            className={`shift-card desired-shift-card ${stateClass} align-items-start gap-1`}
+            style={{ cursor: 'pointer' }}
+            onClick={() => setSelectedDesired(desired)}
+          >
+            <span className="shift-zone" style={{ fontSize: '0.7rem' }}>
+              {t('manager.schedule.staffGrid.warningDesired')}
+            </span>
+            <span className={`${badgeClass} d-inline-flex align-items-center gap-1`}>
+              <CheckCircle size={11} /> {statusText}
+            </span>
+          </div>
+        );
+      });
+  };
+
+  const dayKeys = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 
   return (
     <div id="gridByStaff" className="sub-tab-pane active">
       {/* Filter and search bar */}
       <div
-        className="staff-filter-bar mb-3 d-flex justify-content-between align-items-center"
+        className="staff-filter-bar mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2"
         style={{
-          background: 'rgba(255, 255, 255, 0.65)',
           padding: '10px 16px',
           borderRadius: '12px',
-          border: '1px solid rgba(226, 232, 240, 0.8)',
-          backdropFilter: 'blur(8px)',
           marginBottom: '1rem',
         }}
       >
-        <div className="view-selector-wrapper d-flex align-items-center gap-3">
+        <div className="view-selector-wrapper d-flex align-items-center gap-3 flex-wrap">
           <span
             className="fw-bold"
             style={{
@@ -152,14 +281,14 @@ export const StaffScheduleGrid: React.FC<StaffScheduleGridProps> = ({
               textTransform: 'uppercase',
             }}
           >
-            Lọc nhân viên:
+            {t('manager.schedule.staffGrid.filterLabel')}
           </span>
           <SegmentedControl
             name="staffGridFilter"
             options={[
-              { value: 'all', label: 'Tất cả' },
-              { value: 'scheduled', label: 'Đã có ca' },
-              { value: 'unscheduled', label: 'Chưa có ca' },
+              { value: 'all', label: t('common.status.all') },
+              { value: 'scheduled', label: t('manager.schedule.staffGrid.hasAssignments') },
+              { value: 'unscheduled', label: t('manager.schedule.staffGrid.noAssignments') },
             ]}
             value={filterValue}
             onChange={setFilterValue}
@@ -169,7 +298,7 @@ export const StaffScheduleGrid: React.FC<StaffScheduleGridProps> = ({
           <Search className="search-icon" size={16} />
           <input
             type="text"
-            placeholder="Tìm kiếm nhân viên..."
+            placeholder={t('manager.schedule.staffGrid.searchPlaceholder')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
@@ -181,46 +310,59 @@ export const StaffScheduleGrid: React.FC<StaffScheduleGridProps> = ({
           <thead>
             <tr>
               <th rowSpan={2} className="staff-header">
-                Nhân viên
+                {t('manager.schedule.tabs.staff')}
+                {/* <span className="badge badge-primary"></span> */}
+                <span className={`grid-metric-badge ml-2`}>
+                  <Users size={10} />
+                  {filteredStaffs.length}
+                </span>
               </th>
-              {week.daysOfWeek.map((day, idx) => (
-                <th
-                  key={idx}
-                  className="grid-header-day"
-                  colSpan={sortedShifts.length || 1}
-                  style={{ textAlign: 'center' }}
-                >
-                  <div className="fw-bold">
-                    {['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'][idx]}
-                  </div>
-                  <div
-                    style={{ fontSize: '0.75rem', fontWeight: 500 }}
-                    className="text-muted text-xs"
+              {week.daysOfWeek.map((day, idx) => {
+                const dateStr = formatYMD(day);
+                const isToday = dateStr === todayStr;
+                return (
+                  <th
+                    key={idx}
+                    className={`grid-header-day ${isToday ? 'is-today' : ''}`}
+                    colSpan={sortedShifts.length || 1}
                   >
-                    {formatDateVi(formatYMD(day)).slice(0, 5)}
-                  </div>
-                </th>
-              ))}
+                    <div className="grid-header-day-inner">
+                      <div className="grid-header-day-title">
+                        {isToday && <span className="today-dot" title={t('common.today')} />}
+                        <span>{t(`common.days.${dayKeys[idx]}`)}</span>
+                      </div>
+                      <div className="grid-header-day-date">{formatDate(dateStr).slice(0, 5)}</div>
+                    </div>
+                  </th>
+                );
+              })}
             </tr>
             <tr>
-              {week.daysOfWeek.map((_, dayIdx) =>
-                sortedShifts.length === 0 ? (
-                  <th key={`empty-${dayIdx}`} className="grid-header-shift">
+              {week.daysOfWeek.map((day, dayIdx) => {
+                const dateStr = formatYMD(day);
+                const isToday = dateStr === todayStr;
+                return sortedShifts.length === 0 ? (
+                  <th
+                    key={`empty-${dayIdx}`}
+                    className={`grid-header-shift is-day-end ${isToday ? 'is-today' : ''}`}
+                  >
                     —
                   </th>
                 ) : (
-                  sortedShifts.map((shift) => (
-                    <th
-                      key={`shift-${dayIdx}-${shift.id}`}
-                      className="grid-header-shift"
-                      style={{ fontSize: '0.7rem', fontWeight: 600 }}
-                    >
-                      {shift.name ||
-                        `${shift.startTime?.slice(0, 5)}-${shift.endTime?.slice(0, 5)}`}
-                    </th>
-                  ))
-                )
-              )}
+                  sortedShifts.map((shift, shiftIdx) => {
+                    const isDayEnd = shiftIdx === sortedShifts.length - 1;
+                    return (
+                      <th
+                        key={`shift-${dayIdx}-${shift.id}`}
+                        className={`grid-header-shift ${isDayEnd ? 'is-day-end' : ''} ${isToday ? 'is-today' : ''}`}
+                      >
+                        {shift.name ||
+                          `${shift.startTime?.slice(0, 5)}-${shift.endTime?.slice(0, 5)}`}
+                      </th>
+                    );
+                  })
+                );
+              })}
             </tr>
           </thead>
           <tbody>
@@ -230,7 +372,7 @@ export const StaffScheduleGrid: React.FC<StaffScheduleGridProps> = ({
                   colSpan={1 + week.daysOfWeek.length * (sortedShifts.length || 1)}
                   className="text-center py-4 text-muted"
                 >
-                  Không tìm thấy nhân viên phù hợp hoặc chưa có nhân viên tại chi nhánh.
+                  {t('manager.schedule.staffGrid.emptySearch')}
                 </td>
               </tr>
             ) : (
@@ -243,41 +385,75 @@ export const StaffScheduleGrid: React.FC<StaffScheduleGridProps> = ({
                   .toUpperCase()
                   .substring(0, 2);
 
+                const weeklyHours = week.daysOfWeek.reduce((acc, day) => {
+                  const dateStr = formatYMD(day);
+                  const dayAssigns = schedule.getStaffDayShifts(staff.id || '', dateStr);
+                  const dayMins = dayAssigns.reduce((mAcc: number, a: any) => {
+                    const sh = schedule.getShiftDetails(a.shift?.id || a.shiftId);
+                    if (!sh || !sh.startTime || !sh.endTime) return mAcc;
+                    const s = timeToMinutes(sh.startTime);
+                    let e = timeToMinutes(sh.endTime);
+                    if (e <= s) e += 24 * 60;
+                    return mAcc + (e - s);
+                  }, 0);
+                  return acc + dayMins / 60;
+                }, 0);
+                const formattedHours = Number.isInteger(weeklyHours)
+                  ? weeklyHours
+                  : weeklyHours.toFixed(1);
+
                 return (
                   <tr key={staff.id}>
                     <td className="staff-cell">
                       <div className="staff-info-wrapper">
                         <div className="staff-avatar">{initials}</div>
                         <div className="staff-details">
-                          <div className="staff-name fw-bold" style={{ fontSize: '0.85rem' }}>
+                          <div className="staff-name" title={fullName}>
                             {fullName}
                           </div>
-                          <div
-                            className="staff-meta text-muted text-xs"
-                            style={{ fontSize: '0.7rem' }}
-                          >
-                            {staff.code || `ID_${staff.id}`} |{' '}
-                            {staff.position?.name || staff.positionName || 'Chung'}
+                          <div className="staff-code">({staff.code || `ID_${staff.id}`})</div>
+                          <div className="staff-position">
+                            •{' '}
+                            {staff.position?.name ||
+                              staff.positionName ||
+                              t('manager.schedule.staffGrid.general')}
+                          </div>
+                          <div>
+                            <span
+                              className={`grid-metric-badge ${weeklyHours === 0 ? 'metric-muted' : ''}`}
+                            >
+                              <Clock size={10} />
+                              {t('manager.schedule.staffGrid.hours', { hours: formattedHours })}
+                            </span>
                           </div>
                         </div>
                       </div>
                     </td>
                     {week.daysOfWeek.map((day, dayIdx) => {
                       const dateStr = formatYMD(day);
+                      const isToday = dateStr === todayStr;
                       const dayAssignments = schedule.getStaffDayShifts(staff.id || '', dateStr);
 
                       if (sortedShifts.length === 0) {
-                        return <td key={`empty-cell-${dayIdx}`}>-</td>;
+                        return (
+                          <td
+                            key={`empty-cell-${dayIdx}`}
+                            className={`schedule-grid-cell is-day-end ${isToday ? 'is-today' : ''}`}
+                          >
+                            -
+                          </td>
+                        );
                       }
 
-                      return sortedShifts.map((shift) => {
+                      return sortedShifts.map((shift, shiftIdx) => {
+                        const isDayEnd = shiftIdx === sortedShifts.length - 1;
                         const shiftAssignments = dayAssignments.filter(
                           (a: any) => String(a.shift?.id || a.shiftId) === String(shift.id)
                         );
 
                         // Leaves
                         const leaves = (staff.unavailableShifts || [])
-                          // .filter(req => req.status === 'A')
+                          // .filter((req) => req.status === 'A')
                           .filter((unavailable) => {
                             if (unavailable.leaveKind === 'DAILY') {
                               return (
@@ -296,7 +472,7 @@ export const StaffScheduleGrid: React.FC<StaffScheduleGridProps> = ({
                           });
 
                         // Desired shift matching
-                        const desired = desiredShifts.find(
+                        const desiredShifts = (staff.desiredShifts || []).filter(
                           (ds) =>
                             String(ds.staffId) === String(staff.id) &&
                             ds.workDate === dateStr &&
@@ -307,158 +483,21 @@ export const StaffScheduleGrid: React.FC<StaffScheduleGridProps> = ({
                         const isBusyNow = isStaffBusy(Number(staff.id), dateStr, shift);
                         const isLeaveNow = isStaffOnLeave(staff, dateStr, shift);
                         const showAddButton =
-                          isEditMode &&
-                          !hasAssignments &&
-                          !isBusyNow &&
-                          !isLeaveNow &&
-                          !(
-                            desired &&
-                            (desired.approveStatus === 'A' || desired.approveStatus === 'APPROVED')
-                          );
+                          isEditMode && !hasAssignments && !isBusyNow && !isLeaveNow;
 
                         return (
                           <td
                             key={`cell-${dayIdx}-${shift.id}`}
-                            style={{
-                              border: '1px solid rgba(226, 232, 240, 0.8)',
-                              padding: '1.5rem',
-                              verticalAlign: 'top',
-                              minWidth: '95px',
-                              background: 'rgba(255,255,255,0.01)',
-                            }}
+                            className={`schedule-grid-cell ${isDayEnd ? 'is-day-end' : ''} ${isToday ? 'is-today' : ''}`}
                           >
-                            <div className="cell-shifts d-flex flex-column gap-1 h-100 justify-content-between">
+                            <div className="cell-shifts justify-content-between">
                               <div className="d-flex flex-column gap-1">
                                 {/* Render Assignments */}
-                                {shiftAssignments.map((assign: any, aIdx: number) => {
-                                  const zone = schedule.getZoneDetails(
-                                    assign.zone?.id || assign.zoneId
-                                  );
-                                  const isDraft = (assign.isNew || !assign.id) && isEditMode;
-                                  return (
-                                    <div
-                                      key={assign.id || aIdx}
-                                      className={`shift-card ${isDraft ? 'draft-card' : ''}`}
-                                      style={{ cursor: 'pointer' }}
-                                      onClick={() => {
-                                        if (isEditMode && onEditAssignment) {
-                                          onEditAssignment(assign);
-                                        }
-                                      }}
-                                    >
-                                      {isEditMode && (
-                                        <div className="card-edit-icon">
-                                          <svg
-                                            xmlns="http://www.w3.org/2000/svg"
-                                            width="10"
-                                            height="10"
-                                            viewBox="0 0 24 24"
-                                            fill="none"
-                                            stroke="currentColor"
-                                            strokeWidth="2.5"
-                                          >
-                                            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
-                                            <path d="M18.5 2.5a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
-                                          </svg>
-                                        </div>
-                                      )}
-                                      <span
-                                        className="shift-zone"
-                                        style={{
-                                          display: 'inline-block',
-                                          fontSize: '0.75rem',
-                                          fontWeight: 600,
-                                          verticalAlign: 'middle',
-                                        }}
-                                      >
-                                        <MapPin size={12} /> {zone ? zone.name : 'Toàn trung tâm'}
-                                      </span>
-                                      {assign.notes && (
-                                        <span
-                                          className="shift-notes"
-                                          style={{
-                                            fontSize: '0.62rem',
-                                            display: 'block',
-                                            opacity: 0.7,
-                                            fontStyle: 'italic',
-                                            whiteSpace: 'nowrap',
-                                            overflow: 'hidden',
-                                            textOverflow: 'ellipsis',
-                                            maxWidth: '75px',
-                                          }}
-                                          title={assign.notes}
-                                        >
-                                          {assign.notes}
-                                        </span>
-                                      )}
-                                    </div>
-                                  );
-                                })}
-
+                                {renderShiftAssignmentCards(shiftAssignments)}
                                 {/* Render Desired Shifts */}
-                                {!hasAssignments &&
-                                  desired &&
-                                  (() => {
-                                    const dsStatus = (desired.approveStatus || 'N').toUpperCase();
-                                    let color = '#f59e0b';
-                                    let statusText = 'Chờ duyệt';
-                                    if (dsStatus === 'A' || dsStatus === 'APPROVED') {
-                                      color = '#10b981';
-                                      statusText = 'Đã duyệt';
-                                    } else if (dsStatus === 'R' || dsStatus === 'REJECTED') {
-                                      color = '#94a3b8';
-                                      statusText = 'Bị từ chối';
-                                    }
-                                    return (
-                                      <div
-                                        className="shift-card desired-shift-card"
-                                        style={{
-                                          borderLeft: `3px solid ${color}`,
-                                          cursor: 'pointer',
-                                        }}
-                                        onClick={() => setSelectedDesired(desired)}
-                                      >
-                                        <span
-                                          className="shift-time"
-                                          style={{ color, fontWeight: 'bold', fontSize: '0.7rem' }}
-                                        >
-                                          Mong muốn
-                                        </span>
-                                        <span
-                                          className="shift-zone"
-                                          style={{ color, fontSize: '0.6rem', display: 'block' }}
-                                        >
-                                          {statusText}
-                                        </span>
-                                      </div>
-                                    );
-                                  })()}
-
+                                {renderDesiredShiftCards(desiredShifts)}
                                 {/* Render Leaves */}
-                                {leaves.map((unavailable: any, lIdx: number) => {
-                                  const status = (unavailable.status || 'N').toUpperCase();
-                                  let color = '#f59e0b';
-                                  if (status === 'R' || status === 'REJECTED') color = '#94a3b8';
-                                  else if (status === 'A' || status === 'APPROVED')
-                                    color = '#ef4444';
-
-                                  return (
-                                    <div
-                                      key={unavailable.id || lIdx}
-                                      className="shift-card leave-card"
-                                      style={{
-                                        borderLeft: `3px solid ${color}`,
-                                        cursor: 'pointer',
-                                        opacity: status === 'R' ? 0.65 : 1,
-                                      }}
-                                      onClick={() => setSelectedLeave(unavailable)}
-                                    >
-                                      <span className="shift-time" style={{ fontSize: '0.7rem' }}>
-                                        Nghỉ: {unavailable.leaveKind === 'DAILY' ? 'Ngày' : 'Ca'}
-                                      </span>
-                                    </div>
-                                  );
-                                })}
+                                {renderLeaveCards(leaves)}
                               </div>
 
                               {/* Render Add Button */}
@@ -469,23 +508,9 @@ export const StaffScheduleGrid: React.FC<StaffScheduleGridProps> = ({
                                   onClick={() =>
                                     onAddAssignment && onAddAssignment(staff, dateStr, shift)
                                   }
-                                  style={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    width: '100%',
-                                    padding: '2px 4px',
-                                    background: 'rgba(79, 70, 229, 0.06)',
-                                    color: '#4f46e5',
-                                    border: '1px dashed rgba(79, 70, 229, 0.3)',
-                                    borderRadius: '8px',
-                                    fontSize: '0.65rem',
-                                    fontWeight: 600,
-                                    cursor: 'pointer',
-                                  }}
                                 >
-                                  <Plus size={8} style={{ marginRight: '2px' }} />
-                                  Thêm
+                                  <Plus size={11} />
+                                  <span>{t('common.action.add')}</span>
                                 </button>
                               )}
                             </div>
