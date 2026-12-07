@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Thông tin tài khoản làm việc - TH World</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f4f6f9;
+            color: #333333;
+            margin: 0;
+            padding: 0;
+            line-height: 1.6;
+        }
+        .container {
+            max-width: 600px;
+            margin: 40px auto;
+            background-color: #ffffff;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+            border: 1px solid #eef2f6;
+        }
+        .header {
+            background: linear-gradient(135deg, #4f46e5, #6366f1);
+            padding: 40px 30px;
+            text-align: center;
+            color: #ffffff;
+        }
+        .header h1 {
+            margin: 0;
+            font-size: 24px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+        }
+        .header p {
+            margin: 10px 0 0 0;
+            font-size: 14px;
+            opacity: 0.9;
+        }
+        .content {
+            padding: 40px 30px;
+        }
+        .greeting {
+            font-size: 18px;
+            font-weight: 600;
+            color: #1e293b;
+            margin-bottom: 20px;
+        }
+        .welcome-text {
+            color: #4b5563;
+            margin-bottom: 30px;
+            font-size: 15px;
+        }
+        .info-box {
+            background-color: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 24px;
+            margin-bottom: 30px;
+        }
+        .info-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #0f172a;
+            margin-top: 0;
+            margin-bottom: 16px;
+            border-bottom: 1px solid #e2e8f0;
+            padding-bottom: 8px;
+        }
+        .btn-container {
+            text-align: center;
+            margin: 35px 0;
+        }
+        .btn {
+            background-color: #4f46e5;
+            color: #ffffff !important;
+            padding: 12px 30px;
+            font-size: 15px;
+            font-weight: 600;
+            text-decoration: none;
+            border-radius: 6px;
+            display: inline-block;
+            box-shadow: 0 4px 6px rgba(79, 70, 229, 0.15);
+            transition: background-color 0.2s;
+        }
+        .btn:hover {
+            background-color: #4338ca;
+        }
+        .note-box {
+            background-color: #fffaf0;
+            border-left: 4px solid #dd6b20;
+            padding: 16px;
+            border-radius: 0 8px 8px 0;
+            margin-bottom: 30px;
+            font-size: 14px;
+            color: #744210;
+        }
+        .note-title {
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+        .footer {
+            background-color: #f8fafc;
+            padding: 24px 30px;
+            text-align: center;
+            font-size: 12px;
+            color: #94a3b8;
+            border-top: 1px solid #f1f5f9;
+        }
+        .footer p {
+            margin: 4px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>TH WORLD</h1>
+            <p>Hệ thống lập lịch và quản trị nhân sự WFM</p>
+        </div>
+        <div class="content">
+            <div class="greeting">Thân gửi <span th:text="${fullName}">Nhân viên</span>,</div>
+            <div class="welcome-text">
+                Chào mừng bạn gia nhập <strong>TH World</strong>! Tài khoản của bạn trên hệ thống Quản lý và Lập lịch Nhân sự (WFM) đã được khởi tạo thành công. Vui lòng sử dụng thông tin dưới đây để đăng nhập lần đầu:
+            </div>
+            
+            <div class="info-box">
+                <div class="info-title">Thông tin đăng nhập</div>
+                
+                <table style="width: 100%; border-collapse: collapse;">
+                    <tr>
+                        <td style="padding: 6px 0; font-size: 14px; color: #64748b; font-weight: 500; width: 140px;">Tên đăng nhập:</td>
+                        <td style="padding: 6px 0; font-size: 14px; color: #334155; font-weight: 600;"><span style="font-family: monospace; background-color: #f1f5f9; padding: 2px 6px; border-radius: 4px;" th:text="${usname}"></span></td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 6px 0; font-size: 14px; color: #64748b; font-weight: 500;">Mật khẩu khởi tạo:</td>
+                        <td style="padding: 6px 0; font-size: 14px; color: #334155; font-weight: 600;"><span style="font-family: monospace; background-color: #f1f5f9; padding: 2px 6px; border-radius: 4px;" th:text="${uspass}"></span></td>
+                    </tr>
+                </table>
+            </div>
+
+            <div class="note-box">
+                <div class="note-title">Lưu ý quan trọng:</div>
+                Vì lý do an toàn bảo mật, hệ thống yêu cầu bạn <strong>bắt buộc phải thay đổi mật khẩu</strong> ngay trong lần đăng nhập đầu tiên trước khi có thể sử dụng các tính năng khác.
+            </div>
+
+            <div class="btn-container">
+                <a th:href="${loginUrl}" target="_blank" class="btn">Đăng Nhập Hệ Thống</a>
+            </div>
+
+            <div class="welcome-text">
+                Nếu bạn cần hỗ trợ thêm thông tin hoặc gặp khó khăn khi đăng nhập, vui lòng liên hệ với Bộ phận Quản trị hệ thống hoặc cán bộ nhân sự hỗ trợ trực tiếp.
+            </div>
+        </div>
+        <div class="footer">
+            <p><strong>CÔNG TY TH WORLD</strong></p>
+            <p>Đây là email tự động từ hệ thống, vui lòng không trả lời email này.</p>
+        </div>
+    </div>
+</body>
+</html>
