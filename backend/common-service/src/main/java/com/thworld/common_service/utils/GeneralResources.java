@@ -1,22 +1,35 @@
 package com.thworld.common_service.utils;
 
+import com.thworld.common_service.security.SecurityUser;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.Collections;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 
 public class GeneralResources {
     public static final String BEARER_PREFIX = "Bearer ";
     private static final Logger log = LoggerFactory.getLogger(GeneralResources.class);
+
+    public static boolean isNullOrEmpty(String str) {
+        return str == null || str.isEmpty();
+    }
+
+    public static boolean isNullOrEmpty(Collection<?> obj) {
+        return obj == null || obj.isEmpty();
+    }
+
+    public static boolean isNullOrEmpty(Map<?, ?> obj) {
+        return obj == null || obj.isEmpty();
+    }
 
     public static String generateRefreshToken() {
         String rawToken = RandomUtils.randomSecure32BytesString();
@@ -24,7 +37,7 @@ public class GeneralResources {
     }
 
     public static List<java.util.UUID> convertToUuidList(List<String> ids) {
-        if (ids == null || ids.isEmpty()) return Collections.emptyList();
+        if (isNullOrEmpty(ids)) return Collections.emptyList();
         return ids.stream()
                 .map(GeneralResources::convertStringToUUID)
                 .filter(Objects::nonNull)
@@ -82,5 +95,41 @@ public class GeneralResources {
         }
         if (value == null) return;
         map.put(key, value);
+    }
+
+    public static SecurityUser getSecurityUserFromSecurityContext() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.getPrincipal() instanceof SecurityUser securityUser) {
+            return (SecurityUser) auth.getPrincipal();
+        }
+        return null;
+    }
+
+    public static String getUserRoleFromSecurityContext() {
+        // SecurityUser user = getSecurityUserFromSecurityContext();
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return getUserRoleFromAuthentication(auth);
+    }
+
+    public static String getUserRoleFromAuthentication(Authentication auth) {
+        if (auth == null) return null;
+        return auth.getAuthorities()
+                .stream()
+                .map(GrantedAuthority::getAuthority)
+                .filter(a -> org.springframework.util.StringUtils.hasText(a) && a.startsWith("ROLE_"))
+                .map(a -> a.substring(5))  // Bỏ prefix "ROLE_"
+                .findFirst()
+                .orElse(null);
+    }
+
+    public static String getUserRoleFromSecurityUser(SecurityUser user) {
+        if (user == null) return null;
+        return user.getAuthorities()
+                .stream()
+                .map(com.thworld.common_service.security.CustomGrantedAuthority::getAuthority)
+                .filter(a -> org.springframework.util.StringUtils.hasText(a) && a.startsWith("ROLE_"))
+                .map(a -> a.substring(5))  // Bỏ prefix "ROLE_"
+                .findFirst()
+                .orElse(null);
     }
 }

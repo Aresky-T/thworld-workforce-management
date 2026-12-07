@@ -40,8 +40,8 @@ public class DateUtils {
         return date == null ? null : formatter.format(date);
     }
 
-    public static String formatDDMMYYYY(LocalDate data) {
-        return formatDate(data, DDMMYYYY_FORMATTER);
+    public static String formatDDMMYYYY(LocalDate date) {
+        return date == null ? null : formatDate(date, DDMMYYYY_FORMATTER);
     }
 
     public static LocalDate toLocalDate(Date date){
