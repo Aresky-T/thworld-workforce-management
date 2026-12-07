@@ -5,7 +5,6 @@ package entity.v1;
 import "google/protobuf/timestamp.proto";
 import "entity/v1/position.proto";
 import "entity/v1/staff-contract.proto";
-//import "entity/v1/staff-skill.proto";
 import "entity/v1/position-skill.proto";
 import "enumerate/gender.proto";
 import "enumerate/active-status.proto";
