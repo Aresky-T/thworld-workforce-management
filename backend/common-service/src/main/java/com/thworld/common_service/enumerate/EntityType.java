@@ -2,7 +2,7 @@ package com.thworld.common_service.enumerate;
 
 public enum EntityType implements EnumClass<String> {
     SCHEDULE("SCHEDULE"),
-    SHIFT("SHIFT"),
+    DESIRED_SHIFT_REQUEST("DESIRED_SHIFT_REQUEST"),
     LEAVE_REQUEST("LEAVE_REQUEST"),
     SHIFT_SWAP_REQUEST("SHIFT_SWAP_REQUEST");
 
