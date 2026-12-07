@@ -25,7 +25,6 @@ public class UserCreateForm {
 
     private String fullName;
     private String phone;
-    private String avatarUrl;
 
     public static User toEntity(UserCreateForm userCreateForm) {
         return User.builder()
@@ -33,7 +32,6 @@ public class UserCreateForm {
                 .email(userCreateForm.getEmail())
                 .fullName(userCreateForm.getFullName())
                 .phone(userCreateForm.getPhone())
-                .avatarUrl(userCreateForm.getAvatarUrl())
                 .build();
     }
 }

@@ -6,6 +6,9 @@ import com.thworld.auth_service.entity.auditor.EntityAuditListener;
 import com.thworld.auth_service.enumerate.ActiveStatus;
 import jakarta.persistence.*;
 import lombok.*;
+import lombok.experimental.SuperBuilder;
+import org.hibernate.annotations.SQLDelete;
+import org.hibernate.annotations.SQLRestriction;
 
 import java.io.Serial;
 import java.io.Serializable;
@@ -17,14 +20,17 @@ import java.util.stream.Collectors;
 /**
  * Entity for users table - Users Table (Quản lý NSD)
  */
-@Data
-@Builder
+@Getter
+@Setter
+@SuperBuilder
 @NoArgsConstructor
 @AllArgsConstructor
 @Entity
 @Table(name = "users")
 @EntityListeners(EntityAuditListener.class)
-public class User implements Serializable, Auditable {
+@SQLDelete(sql = "UPDATE users SET deleted_at = NOW(), deleted_by = 'system' WHERE id = ?")
+@SQLRestriction("deleted_at IS NULL")
+public class User extends SoftDeletable implements Serializable, Auditable {
     @Serial
     private static final long serialVersionUID = 1L;
 
@@ -33,11 +39,33 @@ public class User implements Serializable, Auditable {
     @Column(name = "id")
     private UUID id;
 
-    @Column(name = "username", unique = true, nullable = false)
+    @Column(name = "username", nullable = false)
     private String username;
 
     @Column(name = "password", nullable = false)
     private String password;
+
+    @Column(name = "password_expires_at")
+    private LocalDateTime passwordExpiresAt;
+
+    @Column(name = "password_changed_at")
+    private LocalDateTime passwordChangedAt;
+
+    @Column(name = "password_changed_by")
+    private String passwordChangedBy;
+
+    @Column(name = "must_change_password", nullable = false)
+    private Boolean mustChangePassword;
+
+    @Column(name = "failed_login_attempts", nullable = false)
+    @Builder.Default
+    private Integer failedLoginAttempts = 0;
+
+    @Column(name = "last_failed_login_at")
+    private LocalDateTime lastFailedLoginAt;
+
+    @Column(name = "locked_until")
+    private LocalDateTime lockedUntil;
 
     @Column(name = "full_name")
     private String fullName;
@@ -52,7 +80,7 @@ public class User implements Serializable, Auditable {
     private String avatarUrl;
 
     @Convert(converter = ActiveStatusConverter.class)
-    @Column(name = "status", length = 20)
+    @Column(name = "status", length = 20, nullable = false)
     @Builder.Default
     private ActiveStatus status = ActiveStatus.ACTIVE;
 

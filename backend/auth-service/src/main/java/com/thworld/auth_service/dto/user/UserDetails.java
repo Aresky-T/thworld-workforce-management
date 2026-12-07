@@ -17,6 +17,7 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 public class UserDetails {
+    private UUID id;
     private String username;
     private String fullName;
     private String email;
@@ -31,7 +32,8 @@ public class UserDetails {
     private List<GroupInfo> groups;
 
     public static UserDetails toDTO(User user) {
-        return UserDetails.builder()
+        return user == null ? null : UserDetails.builder()
+                .id(user.getId())
                 .username(user.getUsername())
                 .fullName(user.getFullName())
                 .email(user.getEmail())
@@ -79,6 +81,7 @@ public class UserDetails {
         private String code;
         private String name;
         private ActiveStatus status;
+        private boolean enableStaffQueries;
 
         public static GroupInfo fromEntity(Group group) {
             if (group == null) {
@@ -90,6 +93,7 @@ public class UserDetails {
                     .code(group.getCode())
                     .name(group.getName())
                     .status(group.getStatus())
+                    .enableStaffQueries(group.getEnableStaffQueries())
                     .build();
         }
     }

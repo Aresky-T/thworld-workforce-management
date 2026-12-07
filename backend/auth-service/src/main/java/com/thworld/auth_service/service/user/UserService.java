@@ -9,13 +9,19 @@ import com.thworld.auth_service.entity.User;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 public interface UserService {
     Page<UserResponse> getAll(Pageable pageable, UserFilter userFilter);
 
     List<UserResponse> getAll();
+
+    List<User> getUsersByGroupCodes(List<String> groupCodes);
+
+    Map<String, List<User>> getUsersGroupedByGroupCodes(List<String> groupCodes);
 
     User getUserById(UUID id);
 
@@ -43,5 +49,11 @@ public interface UserService {
 
     boolean existsByEmail(String email);
 
+    User save(User user);
+
     void delete(UUID id);
+
+    String regeneratePassword(UUID userId);
+
+    void recordFailedLoginAttempt(UUID userId, LocalDateTime now, LocalDateTime resetThreshold, int maxAttempts, LocalDateTime lockUntil);
 }

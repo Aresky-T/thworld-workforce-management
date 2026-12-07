@@ -6,5 +6,5 @@ import lombok.Data;
 public class UserFilter {
     String username;
     String email;
-    String branchCode;
+    String status;
 }
