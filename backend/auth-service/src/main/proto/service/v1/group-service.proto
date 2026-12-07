@@ -16,10 +16,21 @@ message GetGroupByCodeRequest {
   string code = 1;
 }
 
+message GetAllGroupsByCodesRequest {
+  repeated string group_codes = 1;
+}
+
 message GroupResponse {
   entity.v1.Group group = 1;
   bool success = 2;
   string message = 3;
+}
+
+message GroupListResponse {
+  repeated entity.v1.Group groups = 1;
+  bool with_users = 2;
+  bool success = 3;
+  string message = 4;
 }
 
 // Service for managing group-related operations
@@ -29,4 +40,7 @@ service GroupService {
 
   // RPC to find a group by their code
   rpc GetGroupByCode(GetGroupByCodeRequest) returns (GroupResponse);
+
+  // RPC to find a list of groups by codes
+  rpc GetAllGroupsByCodes(GetAllGroupsByCodesRequest) returns (GroupListResponse);
 }

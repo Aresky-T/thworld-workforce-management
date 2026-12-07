@@ -38,6 +38,27 @@ message UserResponse {
   string message = 3;
 }
 
+message GroupCodesRequest {
+  repeated string group_codes = 1;
+}
+
+message UserListResponse {
+  repeated entity.v1.User users = 1;
+  bool success = 2;
+  string message = 3;
+}
+
+message GroupUsersEntry {
+  string group_code = 1;
+  repeated entity.v1.User users = 2;
+}
+
+message GroupedUserListResponse {
+  repeated GroupUsersEntry entries = 1;
+  bool success = 2;
+  string message = 3;
+}
+
 // Service for managing user-related operations
 service UserService {
   // RPC to create a new user (registration)
@@ -51,4 +72,10 @@ service UserService {
 
   // RPC to find a user by their email (login/lookup)
   rpc GetUserByEmail(GetUserByEmailRequest) returns (UserResponse);
+
+  // RPC to find list of users by list of group codes
+  rpc GetUsersByGroupCodes(GroupCodesRequest) returns (UserListResponse);
+
+  // RPC to find list of users grouped by group codes
+  rpc GetUsersGroupedByGroupCodes(GroupCodesRequest) returns (GroupedUserListResponse);
 }

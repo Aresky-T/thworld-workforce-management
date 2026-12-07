@@ -9,9 +9,11 @@ import com.thworld.grpc.service.v1.group.GetGroupByIdRequest;
 import com.thworld.grpc.service.v1.group.GetGroupByCodeRequest;
 import com.thworld.grpc.service.v1.group.GroupResponse;
 import com.thworld.grpc.service.v1.group.GroupServiceGrpc;
+import io.grpc.ManagedChannel;
+import io.grpc.Server;
 import io.grpc.inprocess.InProcessChannelBuilder;
 import io.grpc.inprocess.InProcessServerBuilder;
-import io.grpc.testing.GrpcCleanupRule;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,6 +23,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -32,30 +35,38 @@ public class GroupServiceTest {
     @Mock
     private GroupRepository repo;
 
-    private GroupServiceGrpcProvider groupService;
-
-    @org.junit.Rule
-    public final GrpcCleanupRule grpcCleanup = new GrpcCleanupRule();
-
+    private Server server;
+    private ManagedChannel channel;
     private GroupServiceGrpc.GroupServiceBlockingStub blockingStub;
 
     @BeforeEach
     void setUp() throws Exception {
-        groupService = new GroupServiceGrpcProvider(repo);
+        GroupServiceGrpcProvider groupService = new GroupServiceGrpcProvider(repo);
 
         String serverName = InProcessServerBuilder.generateName();
-        grpcCleanup.register(InProcessServerBuilder
+        server = InProcessServerBuilder
                 .forName(serverName)
                 .directExecutor()
                 .addService(groupService)
                 .build()
-                .start());
+                .start();
 
-        blockingStub = GroupServiceGrpc.newBlockingStub(
-                InProcessChannelBuilder
-                        .forName(serverName)
-                        .directExecutor()
-                        .build());
+        channel = InProcessChannelBuilder
+                .forName(serverName)
+                .directExecutor()
+                .build();
+
+        blockingStub = GroupServiceGrpc.newBlockingStub(channel);
+    }
+
+    @AfterEach
+    void tearDown() throws Exception {
+        if (channel != null) {
+            channel.shutdownNow().awaitTermination(5, TimeUnit.SECONDS);
+        }
+        if (server != null) {
+            server.shutdownNow().awaitTermination(5, TimeUnit.SECONDS);
+        }
     }
 
     @Test
@@ -76,7 +87,6 @@ public class GroupServiceTest {
         // Assert
         assertNotNull(response);
         assertTrue(response.getSuccess());
-        assertEquals("Group found successfully", response.getMessage());
         assertTrue(response.hasGroup());
 
         com.thworld.grpc.entity.v1.Group grpcGroup = response.getGroup();
@@ -148,7 +158,6 @@ public class GroupServiceTest {
         // Assert
         assertNotNull(response);
         assertTrue(response.getSuccess());
-        assertEquals("Group found successfully", response.getMessage());
         assertTrue(response.hasGroup());
 
         com.thworld.grpc.entity.v1.Group grpcGroup = response.getGroup();

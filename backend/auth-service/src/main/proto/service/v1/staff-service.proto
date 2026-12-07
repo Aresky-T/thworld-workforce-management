@@ -1,0 +1,32 @@
+syntax = "proto3";
+
+package service.v1.staff;
+
+import "uuid.proto";
+
+option java_multiple_files = true;
+option java_package = "com.thworld.grpc.service.v1.staff";
+
+message ExistsStaffByIdRequest {
+  UUID id = 1;
+}
+
+message ExistsStaffByCodeRequest {
+  string code = 1;
+}
+
+message ExistsStaffByAccountIdRequest {
+  UUID accountId = 1;
+}
+
+message ExistsStaffResponse {
+  bool is_exists = 1;
+  bool success = 2;
+  string message = 3;
+}
+
+service StaffService {
+  rpc ExistsStaffById(ExistsStaffByIdRequest) returns (ExistsStaffResponse);
+  rpc ExistsStaffByCode(ExistsStaffByCodeRequest) returns (ExistsStaffResponse);
+  rpc ExistsStaffByAccountId(ExistsStaffByAccountIdRequest) returns (ExistsStaffResponse);
+}
