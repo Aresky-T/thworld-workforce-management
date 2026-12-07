@@ -1,10 +1,14 @@
 import { sseManager } from "./manager";
+import apis from "@/apis";
+import { useAuthStore } from "@/store/useAuthStore";
+import events, { AUTH_EVENTS } from "@/events";
 
 export const SSE_EVENT_TYPE = {
     CONNECTION: "CONNECTION",
     NOTIFICATION: "NOTIFICATION",
     HEARTBEAT: "HEARTBEAT",
     ERROR: "ERROR",
+    SCHEDULE: "SCHEDULE",
 }
 
 /**
@@ -29,6 +33,24 @@ export const connectToSseStream: ConnectToSseStreamFunc =
             onError: (error: any) => {
                 if (onError) onError(error);
             },
+            onAuthError: async () => {
+                try {
+                    const response = await apis.auth.refreshToken();
+                    const newToken = response.data?.data;
+                    if (newToken) {
+                        useAuthStore.getState().login(
+                            newToken,
+                            useAuthStore.getState().userInfo!,
+                            useAuthStore.getState().activeRole
+                        );
+                        return newToken;
+                    }
+                    return null;
+                } catch {
+                    events.emit(AUTH_EVENTS.REFRESH_TOKEN_FAILED);
+                    return null;
+                }
+            },
         });
     };
 
@@ -38,3 +60,46 @@ export const connectToSseStream: ConnectToSseStreamFunc =
 export const closeSSEConnection = (username: string) => {
     return sseManager.disconnect(`sse-stream-${username}`);
 }
+
+// Kết nối SSE đến scheduling-service
+export const connectToSchedulingSseStream = (
+    username: string,
+    accessToken: string,
+    onScheduleEvent: (topic: string, payload: any) => void,
+    onError?: (err: any) => void
+) => {
+    sseManager.connect(`/api/v1/schedules/sse/stream`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        connectionId: `sse-scheduling-${username}`,
+        onMessage: (eventData: any) => {
+            // eventData = { type, topic, data } từ CustomSseEvent
+            const { topic, data } = eventData;
+            if (onScheduleEvent) onScheduleEvent(topic, data);
+        },
+        onError: (error: any) => {
+            if (onError) onError(error);
+        },
+        onAuthError: async () => {
+            try {
+                const response = await apis.auth.refreshToken();
+                const newToken = response.data?.data;
+                if (newToken) {
+                    useAuthStore.getState().login(
+                        newToken,
+                        useAuthStore.getState().userInfo!,
+                        useAuthStore.getState().activeRole
+                    );
+                    return newToken;
+                }
+                return null;
+            } catch {
+                events.emit(AUTH_EVENTS.REFRESH_TOKEN_FAILED);
+                return null;
+            }
+        },
+    });
+};
+
+export const closeSchedulingSSEConnection = (username: string) => {
+    return sseManager.disconnect(`sse-scheduling-${username}`);
+};
