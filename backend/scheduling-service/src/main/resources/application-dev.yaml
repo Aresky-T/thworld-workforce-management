@@ -3,6 +3,11 @@ spring:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:thworld-scheduling-db}
     username: ${DB_USER:postgres}
     password: ${DB_PASS:11052000}
+  liquibase:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:thworld-scheduling-db}
+    user: ${DB_USER:postgres}
+    password: ${DB_PASS:11052000}
+    change-log: classpath:db/changelog/changelog-master.xml
   data:
     redis:
       host: ${REDIS_SERVER_HOST:localhost}
@@ -29,7 +34,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: "*"
+        include: health,info,metrics,prometheus
         exclude:
           - env
           - beans

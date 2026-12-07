@@ -1,27 +1,48 @@
 server:
   port: ${SERVER_PORT:8081}
+  max-http-request-header-size: 16KB
+  tomcat:
+    connection-timeout: 10000 # 10s: Timeout ngắt kết nối TCP bị treo
+    keep-alive-timeout: 15000 # 15s: đóng kết nối HTTP keep-alive nhàn rỗi
+    max-keep-alive-requests: 100
+    max-connections: 2000 # Giới hạn tổng socket đồng thời
+    accept-count: 100 # Hàng đợi backlog cho max-connections
+    max-http-form-post-size: 2MB
+    max-swallow-size: 2MB
+    threads:
+      max: 200
+      min-spare: 20
 spring:
   application:
     name: scheduling-service
   profiles:
-    active: ${PROFILE_ACTIVE:dev}
+    active: dev
   jpa:
     hibernate:
       naming:
         implicit-strategy: org.hibernate.boot.model.naming.ImplicitNamingStrategyLegacyJpaImpl
         physical-strategy: org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl
     properties:
-      "[hibernate.dialect]": org.hibernate.dialect.PostgreSQLDialect
       "[hibernate.format_sql]": true
+      "[hibernate.default_batch_fetch_size]": 50
   jackson:
     deserialization:
       fail-on-unknown-properties: true
+  servlet:
+    multipart:
+      max-request-size: 5MB
+      max-file-size: 5MB
 # ---------------
 # gRPC config
 # ---------------
 grpc:
   server:
     port: 50081
+    max-inbound-message-size: 4194304 # 4MB
+    enable-keep-alive: true
+    permit-keep-alive-time: 30s
+    keep-alive-time: 60s
+    keep-alive-timeout: 10s
 # ---------------
 # Actuator config
 # ---------------
@@ -44,8 +65,8 @@ auth:
   jwt:
     header: Authorization
     prefix: Bearer
-    secret: ${JWT_SECRET:thworld-jwt-secret-test-123456789-abcdefghijklmnopqrstuvw-abc123xyz456-aresky}
-    expiration: ${JWT_EXPIRATION:3600000}
+    secret: ${JWT_SECRET:Hn931U2xq+Kal2zVhGqNYLumWR1OHM93LQdA2wvNqCDzTselESUzK/kJWNVsQqq0ihDHDXjS2oFgF9zyADtetw==}
+    expiration: ${JWT_EXPIRATION:900000}
 # ---------------
 # Custom config
 # ---------------
@@ -55,16 +76,39 @@ thworld:
       auth-service:
         host: ${GRPC_AUTH_SERVICE_HOST:172.20.0.5}
         port: ${GRPC_AUTH_SERVICE_PORT:50083}
+        deadline-ms: 3000
       common-service:
-        host: ${GRPC_COMMON_SERVICE_HOST:127.0.0.1}
+        host: ${GRPC_COMMON_SERVICE_HOST:localhost}
         port: ${GRPC_COMMON_SERVICE_PORT:50082}
+        deadline-ms: ${GRPC_COMMON_SERVICE_DEADLINE_MS:3000}
+    pageable:
+      max-page-size: ${MAX_PAGE_SIZE:100}
 # ---------------
-# Timefold config
+# Timefold & Scheduling Solver config
 # ---------------
 timefold:
   solver-manager:
-    parallel-solver-count: 2
+    parallel-solver-count: ${TIMEFOLD_PARALLEL_SOLVER_COUNT:2}
   solver:
     termination:
-      spent-limit: 60s
-#      best-score-limit: "0hard/*soft"
+      spent-limit: ${TIMEFOLD_SPENT_LIMIT:60s}
+      best-score-limit: ${TIMEFOLD_BEST_SCORE_LIMIT:0hard/0medium/*soft}
+scheduling:
+  solver:
+    max-pending-jobs: ${SCHEDULING_MAX_PENDING_JOBS:4}
+    daily-quota-per-user: ${SCHEDULING_DAILY_QUOTA_PER_USER:5}
+# ---------------
+# Resilience config (Bulkhead & Circuit Breaker)
+# ---------------
+resilience4j:
+  bulkhead:
+    instances:
+      scoreAnalysis: # Quá tải đồng thời từ các request analyze nặng CPU, Từ chối ngay lập tức (0s chờ) → trả HTTP 429 + Retry-After: 5
+        max-concurrent-calls: 2
+        max-wait-duration: 0s
+  circuitbreaker: # Ngăn Sụp đổ dây chuyền
+    instances:
+      commonGrpc: # Ngắt mạch 10s khi tỷ lệ lỗi ≥50% trong 20 lần gọi gần nhất
+        sliding-window-size: 20
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
