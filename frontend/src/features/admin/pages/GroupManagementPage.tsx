@@ -2,19 +2,31 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/apis';
 import toast from 'react-hot-toast';
-import { Plus, Edit2, Trash2 } from 'lucide-react';
+import { Edit2, Trash2 } from 'lucide-react';
 import { showConfirm } from '@/components/common/ConfirmModal';
-import Pagination from '@/components/common/Pagination';
+import { useTranslation } from 'react-i18next';
 import type { GroupCreateForm, GroupResponse } from '@/types/auth.types';
-import GroupFilter from '@/features/admin/components/GroupFilter.tsx';
-import GroupDetailsModal from '@/features/admin/components/GroupDetailsModal.tsx';
+import GroupFilter from '@/features/admin/components/group/GroupFilter';
+import GroupDetailsModal from '@/features/admin/components/group/GroupDetailsModal';
+import DataGrid from '@/components/common/DataGrid';
+import { formatDateTimeVi } from '@/utils/dateHelper';
+import type { SortItem } from '@/types/api.types';
+import { buildSortParam } from '@/apis/config';
+import AdminLayout from '@/layouts/AdminLayout';
+import { useAuthStore } from '@/store/useAuthStore';
 
 export const GroupManagementPage = () => {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const activeRole = useAuthStore().activeRole;
 
   // Filters & Pagination
   const [page, setPage] = useState(0);
   const [size, setSize] = useState(10);
+  const [sorts, setSorts] = useState<SortItem[]>([
+    { colId: 'modifiedAt', direction: 'desc' },
+    { colId: 'createdAt', direction: 'desc' }
+  ]);
 
   // Actual search query states
   const [filterCode, setFilterCode] = useState('');
@@ -27,7 +39,7 @@ export const GroupManagementPage = () => {
 
   // Fetch groups list
   const { data: groupsRes, isLoading } = useQuery({
-    queryKey: ['groupsList', page, size, filterCode, filterName, filterStatus],
+    queryKey: ['groupsList', page, size, sorts, filterCode, filterName, filterStatus],
     queryFn: () =>
       api.auth.getAllGroups(
         {
@@ -35,7 +47,7 @@ export const GroupManagementPage = () => {
           name: filterName || undefined,
           status: filterStatus || undefined,
         },
-        { page, size, sort: ['createdAt,desc'] }
+        { page, size, sort: buildSortParam(sorts) }
       ),
   });
   const groupsResData = groupsRes?.data?.data;
@@ -49,7 +61,7 @@ export const GroupManagementPage = () => {
   const createMutation = useMutation({
     mutationFn: (payload: GroupCreateForm) => api.auth.createGroup(payload),
     onSuccess: () => {
-      toast.success('Tạo nhóm quyền thành công!');
+      toast.success(t('admin.group.createSuccess'));
       queryClient.invalidateQueries({ queryKey: ['groupsList'] });
       handleCloseModal();
     },
@@ -58,8 +70,8 @@ export const GroupManagementPage = () => {
         err.response?.data?.error?.message ||
         err.error?.message ||
         err.message ||
-        'Không thể tạo nhóm';
-      toast.error(`Thao tác thất bại: ${errorMsg}`);
+        t('admin.group.createError');
+      toast.error(`${t('common.operationFailed')}: ${errorMsg}`);
     },
   });
 
@@ -67,25 +79,28 @@ export const GroupManagementPage = () => {
     mutationFn: ({ id, payload }: { id: string; payload: any }) =>
       api.auth.updateGroup(id, payload),
     onSuccess: () => {
-      toast.success('Cập nhật nhóm quyền thành công!');
+      toast.success(t('admin.group.updateSuccess'));
       queryClient.invalidateQueries({ queryKey: ['groupsList'] });
+      queryClient.invalidateQueries({ queryKey: ['groupDetails'] });
       handleCloseModal();
     },
     onError: (err: any) => {
-      const errorMsg = err.response?.data?.error?.message || err.message || 'Không thể cập nhật';
-      toast.error(`Thao tác thất bại: ${errorMsg}`);
+      const errorMsg =
+        err.response?.data?.error?.message || err.message || t('admin.group.updateError');
+      toast.error(`${t('common.operationFailed')}: ${errorMsg}`);
     },
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => api.auth.deleteGroup(id),
     onSuccess: () => {
-      toast.success('Xóa nhóm quyền thành công!');
+      toast.success(t('admin.group.deleteSuccess'));
       queryClient.invalidateQueries({ queryKey: ['groupsList'] });
     },
     onError: (err: any) => {
-      const errorMsg = err.response?.data?.error?.message || err.message || 'Không thể xóa';
-      toast.error(`Thao tác thất bại: ${errorMsg}`);
+      const errorMsg =
+        err.response?.data?.error?.message || err.message || t('admin.group.deleteError');
+      toast.error(`${t('common.operationFailed')}: ${errorMsg}`);
     },
   });
 
@@ -96,6 +111,11 @@ export const GroupManagementPage = () => {
   };
 
   const handleOpenEdit = (group: any) => {
+    const isProtected = group.code === 'SUPER_ADMIN' && activeRole !== 'SUPER_ADMIN';
+    if (isProtected) {
+      toast.error('Bạn đã bị giới hạn quyền chỉnh sửa!');
+      return;
+    }
     setEditingGroup(group);
     setIsModalOpen(true);
   };
@@ -106,10 +126,10 @@ export const GroupManagementPage = () => {
   };
 
   const handleDelete = async (id: string, gcode: string) => {
-    const confirm = await showConfirm(`Bạn có chắc chắn muốn xóa nhóm quyền "${gcode}"?`, {
-      title: 'Xóa nhóm quyền',
-      confirmText: 'Xác nhận xóa',
-      cancelText: 'Quay lại',
+    const confirm = await showConfirm(t('admin.group.deleteConfirm', { code: gcode }), {
+      title: t('admin.group.deleteTitle'),
+      confirmText: t('admin.user.deleteConfirmBtn'),
+      cancelText: t('common.action.cancel'),
       type: 'danger',
     });
     if (confirm) {
@@ -117,135 +137,27 @@ export const GroupManagementPage = () => {
     }
   };
 
-  return (
-    <div className="tab-pane active">
-      {/* Top action bar */}
-      <div
-        className="glass-panel mb-3 d-flex justify-content-between align-items-center"
-        style={{ padding: '1rem 1.5rem' }}
-      >
-        <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0 }}>
-          Quản lý Nhóm quyền (Roles)
-        </h3>
-        <button
-          onClick={handleOpenCreate}
-          className="btn btn-primary btn-sm d-flex align-items-center gap-2"
-        >
-          <Plus size={16} /> <span>Tạo nhóm quyền mới</span>
-        </button>
-      </div>
-
-      {/* Filter panel */}
-      <GroupFilter
-        onSubmit={(formData) => {
-          setFilterCode(formData.code);
-          setFilterName(formData.name);
-          setFilterStatus(formData.status);
-          setPage(0);
-        }}
-      />
-
-      {/* Groups table */}
-      <div className="glass-panel">
-        <div className="table-container">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>STT</th>
-                <th>Mã nhóm (Code)</th>
-                <th>Tên nhóm quyền</th>
-                <th>Trạng thái</th>
-                <th>Thao tác</th>
-              </tr>
-            </thead>
-            <tbody>
-              {isLoading ? (
-                <tr>
-                  <td
-                    colSpan={5}
-                    style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}
-                  >
-                    Đang tải danh sách nhóm quyền...
-                  </td>
-                </tr>
-              ) : groups.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={5}
-                    className="empty-state"
-                    style={{ textAlign: 'center', padding: '2rem' }}
-                  >
-                    Không tìm thấy nhóm quyền nào.
-                  </td>
-                </tr>
-              ) : (
-                groups.map((group, index: number) => {
-                  const isActive = group.status === 'A';
-                  const isProtected = group.code === 'SUPER_ADMIN' || group.code === 'GR_ADMIN';
-                  return (
-                    <tr key={group.id}>
-                      <td>{page * size + index + 1}</td>
-                      <td>
-                        <code>{group.code}</code>
-                      </td>
-                      <td>
-                        <strong>{group.name}</strong>
-                      </td>
-                      <td>
-                        <span className={`badge ${isActive ? 'badge-success' : 'badge-secondary'}`}>
-                          {isActive ? 'Hoạt động' : 'Ngừng hoạt động'}
-                        </span>
-                      </td>
-                      <td>
-                        {!isProtected && (
-                          <div className="cell-actions" style={{ display: 'flex', gap: '0.5rem' }}>
-                            <button
-                              onClick={() => handleOpenEdit(group)}
-                              className="btn btn-outline btn-sm"
-                              title="Sửa & cấu hình phân quyền"
-                            >
-                              <Edit2 size={12} /> Sửa
-                            </button>
-                            <button
-                              onClick={() => group.id && handleDelete(group.id, group.code || '')}
-                              className="btn btn-danger btn-sm"
-                              title="Xóa nhóm quyền"
-                            >
-                              <Trash2 size={12} /> Xóa
-                            </button>
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Pagination */}
-        {pageData.totalElements > 0 && (
-          <Pagination
-            page={page}
-            size={size}
-            setPage={setPage}
-            setSize={setSize}
-            totalPages={pageData.totalPages}
-            totalElements={pageData.totalElements}
-          />
-        )}
-      </div>
-
-      {/* Main configuration Modal */}
+  const renderGroupDetailsModal = () => {
+    return (
       <GroupDetailsModal
         open={isModalOpen}
         group={editingGroup}
         saveButtonDisabled={createMutation.isPending || updateMutation.isPending}
         onClose={handleCloseModal}
-        onSubmit={({ code, name, description, status, permissionTrees }) => {
+        onSubmit={({
+          code,
+          name,
+          description,
+          status,
+          userIds,
+          apiPermissionTrees,
+          viewFuncPermissionTrees,
+          fullAccessApi,
+          fullAccessView,
+          enableStaffQueries,
+        }) => {
           if (!code || !name) {
-            toast.error('Vui lòng nhập mã và tên nhóm');
+            toast.error(t('admin.group.validationError'));
             return;
           }
 
@@ -254,21 +166,158 @@ export const GroupManagementPage = () => {
             name,
             description,
             status,
+            fullAccessApi,
+            fullAccessView,
+            enableStaffQueries,
           };
 
           if (editingGroup) {
-            payload.permissionTrees = permissionTrees.map((api) => ({
+            payload.userIds = userIds;
+
+            payload.permissionTrees = apiPermissionTrees.map((api) => ({
               id: api.id,
               isMapped: api.mapped,
-              mapped: api.mapped,
             }));
+
+            payload.viewFuncPermissionTrees = viewFuncPermissionTrees.map((view) => ({
+              id: view.id,
+              isMapped: view.mapped,
+            }));
+
             updateMutation.mutate({ id: editingGroup.id, payload });
           } else {
             createMutation.mutate(payload);
           }
         }}
       />
-    </div>
+    );
+  };
+
+  return (
+    <AdminLayout
+      title={t('admin.group.title')}
+      onAdd={handleOpenCreate}
+      addLabel={t('admin.group.addNew')}
+      filter={
+        <GroupFilter
+          onSubmit={(formData) => {
+            setFilterCode(formData.code);
+            setFilterName(formData.name);
+            setFilterStatus(formData.status);
+            setPage(0);
+          }}
+        />
+      }
+      modal={renderGroupDetailsModal()}
+    >
+      <DataGrid
+        showTitle
+        title={t('admin.group.listTitle', 'Danh sách nhóm NSD')}
+        rows={groups}
+        showIndexColumn
+        showActionColumn
+        loading={isLoading}
+        emptyDataText={t('admin.group.noGroupsFound')}
+        loadingText={t('admin.group.loadingGroups')}
+        multiSort
+        sorts={sorts}
+        onSort={setSorts}
+        onRowClick={handleOpenEdit}
+        columns={[
+          {
+            id: 'code',
+            header: t('admin.group.codeTable'),
+            sortable: true,
+            render: (group) => (
+              <code>
+                <strong>{group.code}</strong>
+              </code>
+            ),
+          },
+          {
+            id: 'name',
+            header: t('admin.group.nameTable'),
+            sortable: true,
+            render: (group) => <strong className="text-nowrap">{group.name}</strong>,
+          },
+          {
+            id: 'status',
+            header: t('common.table.status'),
+            render: (group) => {
+              const isActive = group.status === 'A';
+              return (
+                <span className={`badge ${isActive ? 'badge-success' : 'badge-danger'}`}>
+                  {isActive ? t('common.status.active') : t('common.status.inactive')}
+                </span>
+              );
+            },
+          },
+          {
+            id: 'createdAt',
+            header: t('common.table.createdAt'),
+            sortable: true,
+            render: (group) => (
+              <span className="badge badge-outline">{formatDateTimeVi(group.createdAt || '')}</span>
+            ),
+          },
+          {
+            id: 'createdBy',
+            sortable: true,
+            header: t('common.table.createdBy'),
+            render: (group) => group.createdBy || '-',
+          },
+          {
+            id: 'modifiedAt',
+            header: t('common.table.modifiedAt'),
+            sortable: true,
+            render: (group) =>
+              group.modifiedAt ? (
+                <span className="badge badge-outline">{formatDateTimeVi(group.modifiedAt)}</span>
+              ) : (
+                '-'
+              ),
+          },
+          {
+            id: 'modifiedBy',
+            header: t('common.table.modifiedBy'),
+            sortable: true,
+            render: (group) => group.modifiedBy || '-',
+          },
+        ]}
+        actionColumnRender={(group) => {
+          const isProtected = group.code === 'SUPER_ADMIN' && activeRole !== 'SUPER_ADMIN';
+          return (
+            !isProtected && (
+              <div className="cell-actions" style={{ display: 'flex', gap: '0.5rem' }}>
+                <button
+                  onClick={() => handleOpenEdit(group)}
+                  className="btn btn-outline btn-sm"
+                  title={t('admin.group.editTooltip')}
+                >
+                  <Edit2 size={12} /> {t('common.action.edit')}
+                </button>
+                <button
+                  onClick={() => group.id && handleDelete(group.id, group.code || '')}
+                  className="btn btn-danger btn-sm"
+                  title={t('admin.group.deleteTooltip')}
+                >
+                  <Trash2 size={12} /> {t('common.action.delete')}
+                </button>
+              </div>
+            )
+          );
+        }}
+        pagination={{
+          page,
+          setPage,
+          size,
+          setSize,
+          totalPages: pageData.totalPages,
+          totalElements: pageData.totalElements,
+          show: pageData.totalElements > 0,
+        }}
+      />
+    </AdminLayout>
   );
 };
 
