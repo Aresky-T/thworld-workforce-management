@@ -11,21 +11,24 @@ import com.thworld.scheduling_service.event.publisher.RedisEventPublisher;
 import com.thworld.scheduling_service.exception.SchedulingException;
 import com.thworld.scheduling_service.repository.DesiredShiftRepository;
 import com.thworld.scheduling_service.service.common.CommonGrpcService;
-import jakarta.persistence.criteria.Predicate;
+import com.thworld.scheduling_service.utils.JpaSpecUtils;
+import com.thworld.scheduling_service.utils.Messages;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
+import java.time.ZoneId;
+import java.util.*;
+
+import static com.thworld.scheduling_service.utils.JpaSpecUtils.*;
 
 @Slf4j
 @Service
@@ -35,11 +38,20 @@ public class DesiredShiftServiceImp implements DesiredShiftService {
     private final CommonGrpcService commonGrpcService;
     private final DesiredShiftRepository desiredShiftRepository;
     private final RedisEventPublisher redisEventPublisher;
+    private final Messages messages;
+
+    private static final Set<String> ALLOWED_DESIRED_SHIFT_SORT_FIELDS = Set.of(
+            "id", "workDate", "scheduleWeek", "approveStatus",
+            "approvedAt", "createdAt", "createdBy", "modifiedAt", "modifiedBy"
+    );
+
+    @Value("${thworld.config.pageable.max-page-size:100}")
+    private Integer MAX_PAGE_SIZE;
 
     @Override
     public DesiredShift findById(UUID requestId) {
         return desiredShiftRepository.findById(requestId)
-                .orElseThrow(() -> new SchedulingException("Invalid request id!"));
+                .orElseThrow(() -> new SchedulingException(messages.get("com.thworld.scheduling_service/error.invalid_request_id")));
     }
 
     @Override
@@ -51,7 +63,7 @@ public class DesiredShiftServiceImp implements DesiredShiftService {
     public DesiredShift create(DesiredShiftCreateForm request, UUID userId) {
         var staff = commonGrpcService.getStaffByAccountId(userId, false, false, false);
         if (staff == null) {
-            throw new SchedulingException("Staff info not found for user!");
+            throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.staff_info_not_found_for_user"));
         }
         UUID staffId = UUID.fromString(staff.getId().getValue());
         UUID staffBranchId = (staff.hasBranchId() && staff.getBranchId().hasValue())
@@ -60,7 +72,7 @@ public class DesiredShiftServiceImp implements DesiredShiftService {
 
         var shift = commonGrpcService.getShiftByCode(request.getShiftCode());
         if (shift == null) {
-            throw new SchedulingException("Shift not found with code: " + request.getShiftCode());
+            throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.shift_not_found_with_code", request.getShiftCode()));
         }
         UUID shiftId = UUID.fromString(shift.getId().getValue());
         UUID shiftBranchId = (shift.hasBranchId() && shift.getBranchId().hasValue())
@@ -73,71 +85,111 @@ public class DesiredShiftServiceImp implements DesiredShiftService {
                 .shiftId(shiftId)
                 .workDate(request.getWorkDate())
                 .reason(request.getReason())
-                .approveStatus(ApproveStatus.WAITFORAPPROVE)
+                .approveStatus(ApproveStatus.WAIT_FOR_APPROVE)
                 .build();
 
+        validateDesiredShiftRequestBeforeSave(desiredShift);
         DesiredShift createdReq = desiredShiftRepository.save(desiredShift);
         redisEventPublisher.publish(
                 DesiredShiftRequestSentEvent.builder()
-                        .desiredShiftId(createdReq.getId())
+                        .requestId(createdReq.getId())
                         .staffId(createdReq.getStaffId())
                         .branchId(createdReq.getBranchId())
-                        .preferenceDate(createdReq.getWorkDate())
+                        .workDate(createdReq.getWorkDate())
                         .shiftId(createdReq.getShiftId())
-                        .shiftName(shift.getName())
+                        .reason(createdReq.getReason())
                         .build()
         );
         return createdReq;
     }
 
+    private void validateDesiredShiftRequestBeforeSave(DesiredShift desiredShift) {
+        if (desiredShift == null) {
+            throw new SchedulingException("INVALID_ARGUMENT", "Desired Shift cannot be null!");
+        }
+        if (desiredShift.getStaffId() == null) {
+            throw new SchedulingException("INVALID_ARGUMENT", "Desired Shift staff id cannot be null");
+        }
+        if (desiredShift.getShiftId() == null) {
+            throw new SchedulingException("INVALID_ARGUMENT", "Desired Shift shift id cannot be null");
+        }
+        if (desiredShift.getWorkDate() == null) {
+            throw new SchedulingException("INVALID_ARGUMENT", "Desired Shift work date cannot be null");
+        }
+        if (desiredShiftRepository.existsRequest(
+                desiredShift.getStaffId(),
+                desiredShift.getShiftId(),
+                desiredShift.getWorkDate(),
+                Set.of(ApproveStatus.WAIT_FOR_APPROVE, ApproveStatus.APPROVED)
+        )) {
+            throw new SchedulingException("DUPLICATE_RESOURCE",
+                    messages.get("com.thworld.scheduling_service/error.desired_shift_exist"));
+        }
+    }
+
     @Override
     public void delete(UUID requestId) {
         DesiredShift desiredShift = findById(requestId);
-        if (desiredShift.getApproveStatus() == ApproveStatus.WAITFORAPPROVE) {
-            throw new SchedulingException("Unable to delete pending approve request!");
+        if (desiredShift.getApproveStatus() == ApproveStatus.WAIT_FOR_APPROVE) {
+            throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.unable_to_delete_pending_approve_request"));
         }
         desiredShiftRepository.delete(desiredShift);
     }
 
     @Transactional
     @Override
-    public void approve(DesiredShift desiredShift, UUID managerId, String approvedBy) {
-        if (!ApproveStatus.WAITFORAPPROVE.equals(desiredShift.getApproveStatus())) {
-            throw new SchedulingException("Request can't be approved, status must be wait for approve!");
+    public void approve(UUID requestId, UUID managerId, String approvedBy) {
+        int updated = desiredShiftRepository.updateApproveStatus(
+                requestId,
+                ApproveStatus.WAIT_FOR_APPROVE, ApproveStatus.APPROVED,
+                approvedBy, LocalDateTime.now(ZoneId.systemDefault())
+        );
+
+        DesiredShift desiredShift = findById(requestId);
+
+        if (updated == 0) {
+            if (!ApproveStatus.WAIT_FOR_APPROVE.equals(desiredShift.getApproveStatus())) {
+                throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.request_cannot_be_approved_status_must_be_wait_for_approve"));
+            }
+            throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.approve_request_failed"));
         }
-        desiredShift.setApproveStatus(ApproveStatus.APPROVED);
-        desiredShift.setApprovedBy(approvedBy);
-        desiredShift.setApprovedAt(LocalDateTime.now());
-        DesiredShift approvedReq = desiredShiftRepository.save(desiredShift);
+
         redisEventPublisher.publish(
                 DesiredShiftRequestApprovedEvent.builder()
-                        .desiredShiftId(approvedReq.getId())
-                        .staffId(approvedReq.getStaffId())
+                        .requestId(desiredShift.getId())
+                        .staffId(desiredShift.getStaffId())
                         .managerId(managerId)
-                        .preferenceDate(approvedReq.getWorkDate())
-                        .shiftId(approvedReq.getShiftId())
-                        //.shiftName(shift.getName())
+                        .workDate(desiredShift.getWorkDate())
+                        .shiftId(desiredShift.getShiftId())
                         .build()
         );
     }
 
     @Transactional
     @Override
-    public void reject(DesiredShift desiredShift, UUID managerId, String rejectedBy) {
-        if (!ApproveStatus.WAITFORAPPROVE.equals(desiredShift.getApproveStatus())) {
-            throw new SchedulingException("Request can't be approved, status must be wait for approve!");
+    public void reject(UUID requestId, UUID managerId, String rejectedBy) {
+        int updated = desiredShiftRepository.updateApproveStatus(
+                requestId,
+                ApproveStatus.WAIT_FOR_APPROVE, ApproveStatus.REJECTED,
+                rejectedBy, LocalDateTime.now(ZoneId.systemDefault())
+        );
+
+        DesiredShift desiredShift = findById(requestId);
+
+        if (updated == 0) {
+            if (!ApproveStatus.WAIT_FOR_APPROVE.equals(desiredShift.getApproveStatus())) {
+                throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.request_cannot_be_approved_status_must_be_wait_for_approve"));
+            }
+            throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.reject_request_failed"));
         }
-        desiredShift.setApproveStatus(ApproveStatus.REJECTED);
-        desiredShift.setApprovedBy(rejectedBy);
-        desiredShift.setApprovedAt(LocalDateTime.now());
-        DesiredShift rejectedReq = desiredShiftRepository.save(desiredShift);
+
         redisEventPublisher.publish(
                 DesiredShiftRequestRejectedEvent.builder()
-                        .desiredShiftId(rejectedReq.getId())
-                        .staffId(rejectedReq.getStaffId())
+                        .requestId(desiredShift.getId())
+                        .staffId(desiredShift.getStaffId())
                         .managerId(managerId)
-                        .preferenceDate(rejectedReq.getWorkDate())
-                        .shiftId(rejectedReq.getShiftId())
+                        .workDate(desiredShift.getWorkDate())
+                        .shiftId(desiredShift.getShiftId())
                         .build()
         );
     }
@@ -163,47 +215,39 @@ public class DesiredShiftServiceImp implements DesiredShiftService {
 
     @Override
     public Page<DesiredShift> findAllByStaffId(UUID staffId, DesiredShiftFilter filter, Pageable pageable) {
+        Pageable safePageable = sanitizePageable(
+                pageable,
+                ALLOWED_DESIRED_SHIFT_SORT_FIELDS,
+                Sort.by(Sort.Direction.DESC, "createdAt"),
+                MAX_PAGE_SIZE
+        );
         Specification<DesiredShift> desiredShiftSpec = buildDesiredShiftSpecification(staffId, filter);
-        return desiredShiftRepository.findAll(desiredShiftSpec, pageable);
+        return desiredShiftRepository.findAll(desiredShiftSpec, safePageable);
     }
 
     private Specification<DesiredShift> buildDesiredShiftSpecification(UUID staffId, DesiredShiftFilter filter) {
-        return (root, query, criteriaBuilder) -> {
-            if (staffId == null && filter == null) {
-                return criteriaBuilder.conjunction();
-            }
-
-            List<Predicate> predicates = new ArrayList<>();
-
-            if (staffId != null) {
-                predicates.add(criteriaBuilder.equal(root.get("staffId"), staffId));
-            }
+        return JpaSpecUtils.buildSpecification((root, query, cb, where) -> {
+            addIfNonNull(where, staffId, id -> cb.equal(root.get("staffId"), id));
 
             if (filter != null) {
-                if (filter.getShiftId() != null) {
-                    predicates.add(criteriaBuilder.equal(root.get("shiftId"), filter.getShiftId()));
-                }
+                addIfNonNull(where, filter.getShiftId(), id -> cb.equal(root.get("shiftId"), id));
 
                 if (filter.getWorkDateFrom() != null && filter.getWorkDateTo() != null) {
-                    predicates.add(criteriaBuilder.between(
-                            root.get("workDate"), filter.getWorkDateFrom(), filter.getWorkDateTo()
-                    ));
+                    where.add(cb.between(root.get("workDate"), filter.getWorkDateFrom(), filter.getWorkDateTo()));
                 } else if (filter.getWorkDateFrom() != null) {
-                    predicates.add(criteriaBuilder.greaterThanOrEqualTo(root.get("workDate"), filter.getWorkDateFrom()));
+                    where.add(cb.greaterThanOrEqualTo(root.get("workDate"), filter.getWorkDateFrom()));
                 } else if (filter.getWorkDateTo() != null) {
-                    predicates.add(criteriaBuilder.lessThanOrEqualTo(root.get("workDate"), filter.getWorkDateTo()));
+                    where.add(cb.lessThanOrEqualTo(root.get("workDate"), filter.getWorkDateTo()));
                 }
 
-                if (filter.getApproveStatus() != null) {
-                    ApproveStatus approveStatus = ApproveStatus.fromId(filter.getApproveStatus());
+                addIfHasText(where, filter.getApproveStatus(), val -> {
+                    ApproveStatus approveStatus = ApproveStatus.fromId(val);
                     if (approveStatus == null) {
-                        throw new SchedulingException("Approve status not found with id: " + filter.getApproveStatus());
+                        throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.approve_status_not_found_with_id", val));
                     }
-                    predicates.add(criteriaBuilder.equal(root.get("approveStatus"), approveStatus));
-                }
+                    return cb.equal(root.get("approveStatus"), approveStatus);
+                });
             }
-
-            return criteriaBuilder.and(predicates.toArray(new Predicate[0]));
-        };
+        });
     }
 }

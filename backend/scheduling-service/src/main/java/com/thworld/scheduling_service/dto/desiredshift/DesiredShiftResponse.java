@@ -28,8 +28,8 @@ public class DesiredShiftResponse {
     private String modifiedBy;
     private String modifiedAt;
 
-    public static DesiredShiftResponse fromEntity(DesiredShift desiredShift){
-        return DesiredShiftResponse.builder()
+    public static DesiredShiftResponse fromEntity(DesiredShift desiredShift) {
+        return desiredShift == null ? null : DesiredShiftResponse.builder()
                 .id(desiredShift.getId().toString())
                 .branchId(desiredShift.getBranchId().toString())
                 .staffId(desiredShift.getStaffId().toString())

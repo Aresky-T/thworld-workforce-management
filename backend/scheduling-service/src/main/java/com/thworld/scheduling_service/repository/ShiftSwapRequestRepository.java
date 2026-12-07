@@ -11,7 +11,9 @@ import org.springframework.stereotype.Repository;
 
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.EntityGraph;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.Optional;
@@ -25,6 +27,10 @@ public interface ShiftSwapRequestRepository extends JpaRepository<ShiftSwapReque
     @Query("SELECT r FROM ShiftSwapRequest r WHERE r.id = :id")
     Optional<ShiftSwapRequest> findByIdForUpdate(@Param("id") UUID id);
 
+    @Override
+    @EntityGraph(attributePaths = {"requesterAssignment", "targetAssignment"})
+    Optional<ShiftSwapRequest> findById(UUID id);
+
     List<ShiftSwapRequest> findByRequesterId(UUID requesterId);
 
     List<ShiftSwapRequest> findByTargetId(UUID targetId);
@@ -32,6 +38,7 @@ public interface ShiftSwapRequestRepository extends JpaRepository<ShiftSwapReque
     // Find all OPEN requests in a branch (excluding requester's own)
     List<ShiftSwapRequest> findByBranchIdAndStatusAndRequesterIdNot(UUID branchId, ShiftSwapStatus status, UUID requesterId);
 
+    @EntityGraph(attributePaths = {"requesterAssignment", "targetAssignment"})
     @Query("""
     SELECT r FROM ShiftSwapRequest r
         WHERE r.branchId = :branchId
@@ -43,20 +50,23 @@ public interface ShiftSwapRequestRepository extends JpaRepository<ShiftSwapReque
             Pageable pageable
     );
 
+    @EntityGraph(attributePaths = {"requesterAssignment", "targetAssignment"})
     @Query("""
     SELECT r FROM ShiftSwapRequest r
+        INNER JOIN r.requesterAssignment ra
         WHERE r.branchId = :branchId
-        AND r.createdAt between :startDate and :endDate
+        AND ra.workDate between :startDate and :endDate
         AND (:status IS NULL OR r.status = :status)
     """)
     Page<ShiftSwapRequest> findByBranchIdWithFilter(
             @Param("branchId") UUID branchId,
-            @Param("startDate") LocalDateTime startDate,
-            @Param("endDate") LocalDateTime endDate,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate,
             @Param("status") ShiftSwapStatus status,
             Pageable pageable
     );
 
+    @EntityGraph(attributePaths = {"requesterAssignment", "targetAssignment"})
     @Query("""
          SELECT r FROM ShiftSwapRequest r
             WHERE r.requesterId <> :requesterId
@@ -70,22 +80,25 @@ public interface ShiftSwapRequestRepository extends JpaRepository<ShiftSwapReque
             Pageable pageable
     );
 
+    @EntityGraph(attributePaths = {"requesterAssignment", "targetAssignment"})
     @Query("""
          SELECT r FROM ShiftSwapRequest r
+            INNER JOIN r.requesterAssignment ra
             WHERE r.requesterId <> :requesterId
             AND r.branchId = :branchId
-            AND r.createdAt between :startDate and :endDate
+            AND ra.workDate between :startDate and :endDate
             AND (:status IS NULL OR r.status = :status)
     """)
     Page<ShiftSwapRequest> findByBranchIdWithoutRequesterId(
             @Param("branchId") UUID branchId,
             @Param("requesterId") UUID requesterId,
-            @Param("startDate") LocalDateTime startDate,
-            @Param("endDate") LocalDateTime endDate,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate,
             @Param("status") ShiftSwapStatus status,
             Pageable pageable
     );
 
+    @EntityGraph(attributePaths = {"requesterAssignment", "targetAssignment"})
     @Query("""
         SELECT r FROM ShiftSwapRequest r
             WHERE r.targetId = :staffId
@@ -99,17 +112,18 @@ public interface ShiftSwapRequestRepository extends JpaRepository<ShiftSwapReque
             Pageable pageable
     );
 
+    @EntityGraph(attributePaths = {"requesterAssignment", "targetAssignment"})
     @Query("""
-        SELECT r FROM ShiftSwapRequest r
+        SELECT r FROM ShiftSwapRequest r INNER JOIN r.requesterAssignment ra
             WHERE r.targetId = :staffId
-            AND r.createdAt between :startDate and :endDate
+            AND ra.workDate between :startDate and :endDate
             AND (:swapType IS NULL OR r.swapType = :swapType)
             AND (:status IS NULL OR r.status = :status)
     """)
     Page<ShiftSwapRequest> findByTargetIdWithFilter(
             @Param("staffId") UUID staffId,
-            @Param("startDate") LocalDateTime startDate,
-            @Param("endDate") LocalDateTime endDate,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate,
             @Param("swapType") com.thworld.scheduling_service.enumerate.ShiftSwapType swapType,
             @Param("status") ShiftSwapStatus status,
             Pageable pageable
@@ -119,6 +133,7 @@ public interface ShiftSwapRequestRepository extends JpaRepository<ShiftSwapReque
     List<ShiftSwapRequest> findByBranchIdAndStatus(UUID branchId, ShiftSwapStatus status);
 
     // Find requests by staff (as requester) with pagination
+    @EntityGraph(attributePaths = {"requesterAssignment", "targetAssignment"})
     @Query("""
         SELECT r FROM ShiftSwapRequest r
             WHERE r.requesterId = :staffId
@@ -132,17 +147,19 @@ public interface ShiftSwapRequestRepository extends JpaRepository<ShiftSwapReque
             Pageable pageable
     );
 
+    @EntityGraph(attributePaths = {"requesterAssignment", "targetAssignment"})
     @Query("""
         SELECT r FROM ShiftSwapRequest r
+            INNER JOIN r.requesterAssignment ra
             WHERE r.requesterId = :staffId
-            AND r.createdAt between :startDate and :endDate
+            AND ra.workDate between :startDate and :endDate
             AND (:swapType IS NULL OR r.swapType = :swapType)
             AND (:status IS NULL OR r.status = :status)
     """)
     Page<ShiftSwapRequest> findByRequesterIdWithFilter(
             @Param("staffId") UUID staffId,
-            @Param("startDate") LocalDateTime startDate,
-            @Param("endDate") LocalDateTime endDate,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate,
             @Param("swapType") com.thworld.scheduling_service.enumerate.ShiftSwapType swapType,
             @Param("status") ShiftSwapStatus status,
             Pageable pageable

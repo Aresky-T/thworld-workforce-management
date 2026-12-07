@@ -17,9 +17,9 @@ public interface ShiftSwapRequestService {
     Page<ShiftSwapRequest> findAcceptedByStaffId(UUID staffId, LocalDate startDate, LocalDate endDate, ShiftSwapFilter filter, Pageable pageable);
     ShiftSwapRequest findById(UUID id);
     ShiftSwapRequest create(UUID branchId, UUID staffId, ShiftSwapCreateForm form);
-    void accept(UUID requestId, UUID staffId);
-    void cancel(UUID requestId, UUID staffId);
-    void approve(UUID requestId, UUID managerId, String approvedBy);
-    void reject(UUID requestId, UUID managerId, String rejectedBy);
-    void delete(UUID requestId);
+    void accept(UUID requestId, Integer version, UUID staffId);
+    void cancel(UUID requestId, Integer version, UUID staffId);
+    void approve(UUID requestId, Integer version, UUID managerId, String approvedBy);
+    void reject(UUID requestId, Integer version, UUID managerId, String rejectedBy);
+    void delete(UUID requestId, Integer version);
 }

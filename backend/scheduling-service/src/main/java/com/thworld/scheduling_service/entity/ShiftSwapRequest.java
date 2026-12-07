@@ -1,7 +1,6 @@
 package com.thworld.scheduling_service.entity;
 
 import com.thworld.scheduling_service.entity.auditor.AuditableEntity;
-import com.thworld.scheduling_service.enumerate.ApproveStatus;
 import com.thworld.scheduling_service.enumerate.ShiftSwapStatus;
 import com.thworld.scheduling_service.enumerate.ShiftSwapType;
 import jakarta.persistence.*;
@@ -61,11 +60,11 @@ public class ShiftSwapRequest extends AuditableEntity {
     @Column(name = "reason", columnDefinition = "TEXT")
     private String reason;
 
-    @Column(name = "target_approved_status", nullable = false, length = 20)
-    private ApproveStatus targetApprovedStatus;
+    /*@Column(name = "target_approved_status", nullable = false, length = 20)
+    private ApproveStatus targetApprovedStatus;*/
 
-    @Column(name = "manager_approved_status", nullable = false, length = 20)
-    private ApproveStatus managerApprovedStatus;
+    /*@Column(name = "manager_approved_status", nullable = false, length = 20)
+    private ApproveStatus managerApprovedStatus;*/
 
     @Column(name = "approved_by")
     private String approvedBy;
@@ -73,9 +72,13 @@ public class ShiftSwapRequest extends AuditableEntity {
     @Column(name = "approved_at")
     private LocalDateTime approvedAt;
 
-    @Column(name = "responded_at")
-    private LocalDateTime respondedAt;
+    @Column(name = "accepted_at")
+    private LocalDateTime acceptedAt;
 
     @Column(name = "expires_at")
     private LocalDateTime expiresAt;
+
+    @Version
+    @Column(name = "version")
+    private Integer version;
 }

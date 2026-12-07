@@ -13,11 +13,15 @@ import com.thworld.scheduling_service.event.publisher.RedisEventPublisher;
 import com.thworld.scheduling_service.exception.SchedulingException;
 import com.thworld.scheduling_service.repository.LeaveRequestRepository;
 import com.thworld.scheduling_service.service.common.CommonGrpcService;
+import com.thworld.scheduling_service.utils.JpaSpecUtils;
+import com.thworld.scheduling_service.utils.Messages;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,9 +29,13 @@ import org.springframework.util.StringUtils;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+
+import static com.thworld.scheduling_service.utils.JpaSpecUtils.*;
 
 @Slf4j
 @Service
@@ -37,11 +45,21 @@ public class LeaveRequestServiceImp implements LeaveRequestService {
     private final CommonGrpcService commonGrpcService;
     private final LeaveRequestRepository leaveRequestRepository;
     private final RedisEventPublisher redisEventPublisher;
+    private final Messages messages;
+
+    private static final Set<String> ALLOWED_LEAVE_REQUEST_SORT_FIELDS = Set.of(
+            "id", "leaveType", "leaveKind", "startDate", "endDate",
+            "shiftDate", "approveStatus", "approvedAt",
+            "createdAt", "createdBy", "modifiedAt", "modifiedBy"
+    );
+
+    @Value("${thworld.config.pageable.max-page-size:100}")
+    private Integer MAX_PAGE_SIZE;
 
     @Override
     public LeaveRequest findById(UUID requestId) {
         return leaveRequestRepository.findById(requestId)
-                .orElseThrow(() -> new SchedulingException("Leave request not found by id: " + requestId.toString()));
+                .orElseThrow(() -> new SchedulingException(messages.get("com.thworld.scheduling_service/error.leave_request_not_found_by_id", requestId.toString())));
     }
 
     @Override
@@ -51,8 +69,14 @@ public class LeaveRequestServiceImp implements LeaveRequestService {
 
     @Override
     public Page<LeaveRequest> findAllByStaffId(UUID staffId, LeaveRequestFilter filter, Pageable pageable) {
+        Pageable safePageable = sanitizePageable(
+                pageable,
+                ALLOWED_LEAVE_REQUEST_SORT_FIELDS,
+                Sort.by(Sort.Direction.DESC, "createdAt"),
+                MAX_PAGE_SIZE
+        );
         Specification<LeaveRequest> leaveRequestSpec = buildLeaveRequestSpec(staffId, filter);
-        return leaveRequestRepository.findAll(leaveRequestSpec, pageable);
+        return leaveRequestRepository.findAll(leaveRequestSpec, safePageable);
     }
 
     @Override
@@ -66,21 +90,21 @@ public class LeaveRequestServiceImp implements LeaveRequestService {
         LeaveRequest leaveRequest = request.toEntity();
 
         if (leaveRequest.getLeaveKind() == null) {
-            throw new SchedulingException("Leave kind not found by id: " + request.getLeaveKind());
+            throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.leave_kind_not_found_by_id", request.getLeaveKind()));
         }
 
         if (leaveRequest.getLeaveType() == null) {
-            throw new SchedulingException("Leave type not found by id: " + request.getLeaveType());
+            throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.leave_type_not_found_by_id", request.getLeaveType()));
         }
 
         if (leaveRequest.getLeaveKind().equals(LeaveKind.SHIFT)) {
             if (!StringUtils.hasText(request.getShiftCode())) {
-                throw new SchedulingException("Invalid shift code: " + request.getShiftCode());
+                throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.invalid_shift_code", request.getShiftCode()));
             }
 
             var shift = commonGrpcService.getShiftByCode(request.getShiftCode());
             if (shift == null) {
-                throw new SchedulingException("Shift info not found by code: " + request.getShiftCode());
+                throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.shift_info_not_found_by_code", request.getShiftCode()));
             }
 
             UUID shiftId = UUID.fromString(shift.getId().getValue());
@@ -89,7 +113,7 @@ public class LeaveRequestServiceImp implements LeaveRequestService {
                     : null;
 
             if (!branchId.equals(shiftBranchId)) {
-                throw new SchedulingException("Branch mismatch between staff and shift");
+                throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.branch_mismatch_between_staff_and_shift"));
             }
 
             leaveRequest.setShiftId(shiftId);
@@ -98,7 +122,7 @@ public class LeaveRequestServiceImp implements LeaveRequestService {
         leaveRequest.setBranchId(branchId);
         leaveRequest.setStaffId(staffId);
         validateLeaveRequestBeforeSave(leaveRequest);
-        leaveRequest.setApproveStatus(ApproveStatus.WAITFORAPPROVE);
+        leaveRequest.setApproveStatus(ApproveStatus.WAIT_FOR_APPROVE);
         LeaveRequest savedLeaveReq = leaveRequestRepository.save(leaveRequest);
         redisEventPublisher.publish(
                 LeaveRequestSentEvent.builder()
@@ -122,8 +146,8 @@ public class LeaveRequestServiceImp implements LeaveRequestService {
     @Override
     public void delete(UUID requestId) {
         LeaveRequest leaveRequest = findById(requestId);
-        if (leaveRequest.getApproveStatus() == ApproveStatus.WAITFORAPPROVE) {
-            throw new SchedulingException("Unable to delete pending request!");
+        if (leaveRequest.getApproveStatus() == ApproveStatus.WAIT_FOR_APPROVE) {
+            throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.unable_to_delete_pending_request"));
         }
         leaveRequestRepository.delete(leaveRequest);
     }
@@ -131,28 +155,35 @@ public class LeaveRequestServiceImp implements LeaveRequestService {
     @Transactional
     @Override
     public void approveRequest(String requestId, UUID managerId, String approvedBy) {
-        LeaveRequest leaveRequest = leaveRequestRepository.findById(UUID.fromString(requestId))
-                .orElseThrow(() -> new SchedulingException("LeaveRequest not found with id: " + requestId));
-        if (!leaveRequest.getApproveStatus().equals(ApproveStatus.WAITFORAPPROVE)) {
-            throw new SchedulingException("Request can't be approved, status must be wait for approve!");
+        int updated = leaveRequestRepository.updateApproveStatus(
+                UUID.fromString(requestId),
+                ApproveStatus.WAIT_FOR_APPROVE, ApproveStatus.APPROVED,
+                approvedBy, LocalDateTime.now(ZoneId.systemDefault())
+        );
+
+        LeaveRequest request = leaveRequestRepository.findById(UUID.fromString(requestId))
+                .orElseThrow(() -> new SchedulingException(messages.get("com.thworld.scheduling_service/error.leave_request_not_found_with_id", requestId)));
+
+        if (updated == 0) {
+            if (!request.getApproveStatus().equals(ApproveStatus.WAIT_FOR_APPROVE)) {
+                throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.request_cannot_be_approved_status_must_be_wait_for_approve"));
+            }
+            throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.approve_request_failed"));
         }
-        leaveRequest.setApproveStatus(ApproveStatus.APPROVED);
-        leaveRequest.setApprovedBy(approvedBy);
-        leaveRequest.setApprovedAt(LocalDateTime.now());
-        LeaveRequest approvedREq = leaveRequestRepository.save(leaveRequest);
+
         redisEventPublisher.publish(
                 LeaveRequestApprovedEvent.builder()
-                        .leaveRequestId(approvedREq.getId())
-                        .staffId(approvedREq.getStaffId())
+                        .leaveRequestId(request.getId())
+                        .staffId(request.getStaffId())
                         .managerId(managerId)
-                        .leaveKind(approvedREq.getLeaveKind().getId())
-                        .leaveType(approvedREq.getLeaveType().getId())
-                        .leaveKindNameVi(approvedREq.getLeaveKind().getNameVi())
-                        .leaveTypeNameVi(approvedREq.getLeaveType().getNameVi())
-                        .startDate(approvedREq.getStartDate())
-                        .endDate(approvedREq.getEndDate())
-                        .shiftId(approvedREq.getShiftId())
-                        .shiftDate(approvedREq.getShiftDate())
+                        .leaveKind(request.getLeaveKind().getId())
+                        .leaveType(request.getLeaveType().getId())
+                        .leaveKindNameVi(request.getLeaveKind().getNameVi())
+                        .leaveTypeNameVi(request.getLeaveType().getNameVi())
+                        .startDate(request.getStartDate())
+                        .endDate(request.getEndDate())
+                        .shiftId(request.getShiftId())
+                        .shiftDate(request.getShiftDate())
                         .build()
         );
     }
@@ -160,28 +191,35 @@ public class LeaveRequestServiceImp implements LeaveRequestService {
     @Transactional
     @Override
     public void rejectRequest(String requestId, UUID managerId, String approvedBy) {
-        LeaveRequest leaveRequest = leaveRequestRepository.findById(UUID.fromString(requestId))
-                .orElseThrow(() -> new SchedulingException("LeaveRequest not found with id: " + requestId));
-        if (!leaveRequest.getApproveStatus().equals(ApproveStatus.WAITFORAPPROVE)) {
-            throw new SchedulingException("Request can't be approved, status must be wait for approve!");
+        int updated = leaveRequestRepository.updateApproveStatus(
+                UUID.fromString(requestId),
+                ApproveStatus.WAIT_FOR_APPROVE, ApproveStatus.REJECTED,
+                approvedBy, LocalDateTime.now(ZoneId.systemDefault())
+        );
+
+        LeaveRequest request = leaveRequestRepository.findById(UUID.fromString(requestId))
+                .orElseThrow(() -> new SchedulingException(messages.get("com.thworld.scheduling_service/error.leave_request_not_found_with_id", requestId)));
+        
+        if (updated == 0) {
+            if (!request.getApproveStatus().equals(ApproveStatus.WAIT_FOR_APPROVE)) {
+                throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.request_cannot_be_approved_status_must_be_wait_for_approve"));
+            }
+            throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.reject_request_failed"));
         }
-        leaveRequest.setApproveStatus(ApproveStatus.REJECTED);
-        leaveRequest.setApprovedBy(approvedBy);
-        leaveRequest.setApprovedAt(LocalDateTime.now());
-        LeaveRequest rejectedReq = leaveRequestRepository.save(leaveRequest);
+        
         redisEventPublisher.publish(
                 LeaveRequestRejectedEvent.builder()
-                        .leaveRequestId(rejectedReq.getId())
-                        .staffId(rejectedReq.getStaffId())
+                        .leaveRequestId(request.getId())
+                        .staffId(request.getStaffId())
                         .managerId(managerId)
-                        .leaveKind(rejectedReq.getLeaveKind().getId())
-                        .leaveType(rejectedReq.getLeaveType().getId())
-                        .leaveKindNameVi(rejectedReq.getLeaveKind().getNameVi())
-                        .leaveTypeNameVi(rejectedReq.getLeaveType().getNameVi())
-                        .startDate(rejectedReq.getStartDate())
-                        .endDate(rejectedReq.getEndDate())
-                        .shiftId(rejectedReq.getShiftId())
-                        .shiftDate(rejectedReq.getShiftDate())
+                        .leaveKind(request.getLeaveKind().getId())
+                        .leaveType(request.getLeaveType().getId())
+                        .leaveKindNameVi(request.getLeaveKind().getNameVi())
+                        .leaveTypeNameVi(request.getLeaveType().getNameVi())
+                        .startDate(request.getStartDate())
+                        .endDate(request.getEndDate())
+                        .shiftId(request.getShiftId())
+                        .shiftDate(request.getShiftDate())
                         .build()
         );
     }
@@ -218,7 +256,7 @@ public class LeaveRequestServiceImp implements LeaveRequestService {
                 if (StringUtils.hasText(filter.getLeaveType())) {
                     LeaveType leaveType = LeaveType.fromId(filter.getLeaveType());
                     if (leaveType == null) {
-                        throw new SchedulingException("Leave type not found with id: " + filter.getLeaveType());
+                        throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.leave_type_not_found_with_id", filter.getLeaveType()));
                     }
                     predicates.add(criteriaBuilder.equal(root.get("leaveType"), leaveType));
                 }
@@ -254,9 +292,9 @@ public class LeaveRequestServiceImp implements LeaveRequestService {
                                     predicates.add(criteriaBuilder.lessThanOrEqualTo(root.get("shiftDate"), leaveEnd));
                                 }
                             }
-                            default -> {
-                                throw new SchedulingException("Unsupported leave kind: " + leaveKind.getId());
-                            }
+                             default -> {
+                                 throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.unsupported_leave_kind", leaveKind.getId()));
+                             }
                         }
                     }
                 } else {
@@ -300,41 +338,53 @@ public class LeaveRequestServiceImp implements LeaveRequestService {
 
     private void validateLeaveRequestBeforeSave(LeaveRequest leaveRequest) {
         if (leaveRequest == null) {
-            throw new IllegalArgumentException("Leave request cannot be null");
+            throw new SchedulingException("INVALID_ARGUMENT", messages.get("com.thworld.scheduling_service/error.leave_request_cannot_be_null"));
         }
 
         if (leaveRequest.getStaffId() == null) {
-            throw new IllegalArgumentException("Staff id cannot be null");
+            throw new SchedulingException("INVALID_ARGUMENT", messages.get("com.thworld.scheduling_service/error.staff_id_cannot_be_null"));
         }
 
         switch (leaveRequest.getLeaveKind()) {
             case DAILY -> {
                 if (leaveRequest.getStartDate() == null) {
-                    throw new IllegalArgumentException("Start date cannot be null");
+                    throw new SchedulingException("INVALID_ARGUMENT", messages.get("com.thworld.scheduling_service/error.start_date_cannot_be_null"));
                 }
                 if (leaveRequest.getEndDate() == null) {
-                    throw new IllegalArgumentException("End date cannot be null");
+                    throw new SchedulingException("INVALID_ARGUMENT", messages.get("com.thworld.scheduling_service/error.end_date_cannot_be_null"));
                 }
                 if (leaveRequest.getEndDate().isBefore(leaveRequest.getStartDate())) {
-                    throw new IllegalArgumentException("End date cannot be before start date");
+                    throw new SchedulingException("INVALID_ARGUMENT", messages.get("com.thworld.scheduling_service/error.end_date_cannot_be_before_start_date"));
+                }
+                if (leaveRequestRepository.existsDailyRequest(
+                        leaveRequest.getStaffId(), leaveRequest.getStartDate(), leaveRequest.getEndDate(),
+                        Set.of(ApproveStatus.WAIT_FOR_APPROVE, ApproveStatus.APPROVED)
+                )) {
+                    throw new SchedulingException("INVALID_ARGUMENT", messages.get("com.thworld.scheduling_service/error.daily_leave_request_exist"));
                 }
             }
             case SHIFT -> {
                 if (leaveRequest.getShiftId() == null) {
-                    throw new IllegalArgumentException("Shift id cannot be null");
+                    throw new SchedulingException("INVALID_ARGUMENT", messages.get("com.thworld.scheduling_service/error.shift_id_cannot_be_null"));
                 }
                 if (leaveRequest.getShiftDate() == null) {
-                    throw new IllegalArgumentException("Shift date cannot be null");
+                    throw new SchedulingException("INVALID_ARGUMENT", messages.get("com.thworld.scheduling_service/error.shift_date_cannot_be_null"));
                 }
                 if (!commonGrpcService.existsShiftById(leaveRequest.getShiftId())) {
-                    throw new IllegalArgumentException("Shift not found with id: " + leaveRequest.getShiftId());
+                    throw new SchedulingException("INVALID_ARGUMENT", messages.get("com.thworld.scheduling_service/error.shift_not_found_with_id", leaveRequest.getShiftId()));
+                }
+                if (leaveRequestRepository.existsShiftRequest(
+                        leaveRequest.getStaffId(), leaveRequest.getShiftId(), leaveRequest.getShiftDate(),
+                        Set.of(ApproveStatus.WAIT_FOR_APPROVE, ApproveStatus.APPROVED)
+                )) {
+                    throw new SchedulingException("INVALID_ARGUMENT", messages.get("com.thworld.scheduling_service/error.shift_leave_request_exist"));
                 }
             }
             case null -> {
-                throw new IllegalArgumentException("Leave kind cannot be null");
+                throw new SchedulingException("INVALID_ARGUMENT", messages.get("com.thworld.scheduling_service/error.leave_kind_cannot_be_null"));
             }
             default -> {
-                throw new IllegalArgumentException("Invalid leave kind");
+                throw new SchedulingException("INVALID_ARGUMENT", messages.get("com.thworld.scheduling_service/error.invalid_leave_kind"));
             }
         }
     }

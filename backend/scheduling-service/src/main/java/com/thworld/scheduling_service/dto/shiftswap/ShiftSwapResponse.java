@@ -43,12 +43,13 @@ public class ShiftSwapResponse {
     private LocalDate desiredWorkDate;
 
     private String reason;
-    private String targetApprovedStatus;
-    private String managerApprovedStatus;
+    //private String targetApprovedStatus;
+    //private String managerApprovedStatus;
     private String approvedBy;
     private LocalDateTime approvedAt;
-    private LocalDateTime respondedAt;
+    private LocalDateTime acceptedAt;
     private LocalDateTime expiresAt;
+    private Integer version;
     private String createdBy;
     private LocalDateTime createdAt;
     private String modifiedBy;
@@ -67,16 +68,18 @@ public class ShiftSwapResponse {
                 .desiredShiftId(entity.getDesiredShiftId())
                 .desiredWorkDate(entity.getDesiredWorkDate())
                 .reason(entity.getReason())
-                .targetApprovedStatus(entity.getTargetApprovedStatus() != null ? entity.getTargetApprovedStatus().getId() : null)
-                .managerApprovedStatus(entity.getManagerApprovedStatus() != null ? entity.getManagerApprovedStatus().getId() : null)
+                //.targetApprovedStatus(entity.getTargetApprovedStatus() != null ? entity.getTargetApprovedStatus().getId() : null)
+                //.managerApprovedStatus(entity.getManagerApprovedStatus() != null ? entity.getManagerApprovedStatus().getId() : null)
                 .approvedBy(entity.getApprovedBy())
                 .approvedAt(entity.getApprovedAt())
-                .respondedAt(entity.getRespondedAt())
+                .acceptedAt(entity.getAcceptedAt())
                 .expiresAt(entity.getExpiresAt())
+                .version(entity.getVersion())
                 .createdBy(entity.getCreatedBy())
                 .createdAt(entity.getCreatedAt())
                 .modifiedBy(entity.getModifiedBy())
                 .modifiedAt(entity.getModifiedAt());
+
 
         // Populate requester assignment details
         if (entity.getRequesterAssignment() != null) {

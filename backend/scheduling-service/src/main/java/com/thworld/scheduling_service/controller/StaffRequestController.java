@@ -2,6 +2,7 @@ package com.thworld.scheduling_service.controller;
 
 import com.thworld.grpc.entity.v1.Staff;
 import com.thworld.scheduling_service.dto.ApiResponse;
+import com.thworld.scheduling_service.dto.Version;
 import com.thworld.scheduling_service.dto.desiredshift.DesiredShiftCreateForm;
 import com.thworld.scheduling_service.dto.desiredshift.DesiredShiftFilter;
 import com.thworld.scheduling_service.dto.desiredshift.DesiredShiftResponse;
@@ -15,7 +16,8 @@ import com.thworld.scheduling_service.entity.DesiredShift;
 import com.thworld.scheduling_service.entity.LeaveRequest;
 import com.thworld.scheduling_service.entity.ShiftSwapRequest;
 import com.thworld.scheduling_service.enumerate.ShiftSwapStatus;
-import com.thworld.scheduling_service.exception.SchedulingException;
+import com.thworld.scheduling_service.idempotency.annotation.Idempotent;
+import com.thworld.scheduling_service.security.SecurityResources;
 import com.thworld.scheduling_service.security.SecurityUser;
 import com.thworld.scheduling_service.service.common.CommonGrpcService;
 import com.thworld.scheduling_service.service.desiredshift.DesiredShiftService;
@@ -29,7 +31,6 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -49,6 +50,8 @@ public class StaffRequestController {
     private final DesiredShiftService desiredShiftService;
     private final ShiftSwapRequestService shiftSwapRequestService;
     private final CommonGrpcService commonGrpcService;
+    private final GeneralResources generalResources;
+    private final SecurityResources securityResources;
 
     //region --- LEAVE REQUESTS ---
     @GetMapping("/leave/branch/{branchId}")
@@ -75,38 +78,37 @@ public class StaffRequestController {
         return ResponseEntity.ok(ApiResponse.data(new PageImpl<>(dtos, pageable, leaveRequests.getTotalElements())));
     }
 
+    @Idempotent
     @PostMapping("/leave")
     public ResponseEntity<ApiResponse<?>> createLeaveRequest(
             Authentication authentication, @RequestBody LeaveRequestCreateForm form
     ) {
-        var staff = getStaffFromAuthentication(authentication);
+        var staff = generalResources.getStaffFromAuthentication(authentication);
         UUID staffId = UUID.fromString(staff.getId().getValue());
         UUID branchId = UUID.fromString(staff.getBranchId().getValue().getValue());
         LeaveRequest leaveRequest = leaveRequestService.create(branchId, staffId, form);
         return ResponseEntity.ok(ApiResponse.data(LeaveRequestResponse.fromEntity(leaveRequest)));
     }
 
+    @Idempotent
     @PatchMapping("/leave/{requestId}/approve")
     public ResponseEntity<ApiResponse<?>> approveLeaveRequest(
             Authentication authentication, @PathVariable String requestId
     ) {
-        SecurityUser authUser = (SecurityUser) authentication.getPrincipal();
-        if (authUser == null || authUser.getId() == null) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        }
-        leaveRequestService.approveRequest(requestId, authUser.getId() , authUser.getUsername());
+        SecurityUser authUser = securityResources.getCurrentUser();
+        UUID managerId = generalResources.getStaffIdFromAuthentication(authentication);
+        leaveRequestService.approveRequest(requestId, managerId, authUser.getUsername());
         return ResponseEntity.ok(ApiResponse.success("Approved successfully."));
     }
 
+    @Idempotent
     @PatchMapping("/leave/{requestId}/reject")
     public ResponseEntity<ApiResponse<?>> rejectLeaveRequest(
             Authentication authentication, @PathVariable String requestId
     ) {
-        SecurityUser authUser = (SecurityUser) authentication.getPrincipal();
-        if (authUser == null || authUser.getId() == null) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        }
-        leaveRequestService.rejectRequest(requestId, authUser.getId() , authUser.getUsername());
+        SecurityUser authUser = securityResources.getCurrentUser();
+        UUID managerId = generalResources.getStaffIdFromAuthentication(authentication);
+        leaveRequestService.rejectRequest(requestId, managerId , authUser.getUsername());
         return ResponseEntity.ok(ApiResponse.success("Rejected successfully."));
     }
 
@@ -148,6 +150,7 @@ public class StaffRequestController {
         return ResponseEntity.ok(ApiResponse.data(new PageImpl<>(dtos, pageable, leaveRequests.getTotalElements())));
     }
 
+    @Idempotent
     @PostMapping("/desired-shift")
     public ResponseEntity<ApiResponse<?>> createDesiredShiftRequest(
             Authentication authentication, @RequestBody DesiredShiftCreateForm form
@@ -160,29 +163,26 @@ public class StaffRequestController {
         return ResponseEntity.ok(ApiResponse.data(DesiredShiftResponse.fromEntity(desiredShift)));
     }
 
+    @Idempotent
     @PatchMapping("/desired-shift/{requestId}/approve")
     public ResponseEntity<ApiResponse<?>> approveDesiredShiftRequest(
             Authentication authentication, @PathVariable String requestId
     ) {
-        SecurityUser authUser = (SecurityUser) authentication.getPrincipal();
-        if (authUser == null || authUser.getId() == null) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        }
-        DesiredShift desiredShift = desiredShiftService.findById(UUID.fromString(requestId));
-        desiredShiftService.approve(desiredShift, authUser.getId(), authUser.getUsername());
+        SecurityUser authUser = securityResources.getCurrentUser();
+        UUID managerId = generalResources.getStaffIdFromAuthentication(authentication);
+        desiredShiftService.approve(UUID.fromString(requestId), managerId, authUser.getUsername());
         return ResponseEntity.ok(ApiResponse.success("Approved successfully."));
     }
 
+    @Idempotent
     @PatchMapping("/desired-shift/{requestId}/reject")
     public ResponseEntity<ApiResponse<?>> rejectDesiredShiftRequest(
             Authentication authentication, @PathVariable String requestId
     ) {
-        SecurityUser authUser = (SecurityUser) authentication.getPrincipal();
-        if (authUser == null || authUser.getId() == null) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        }
+        SecurityUser authUser = securityResources.getCurrentUser();
+        UUID managerId = generalResources.getStaffIdFromAuthentication(authentication);
         DesiredShift desiredShift = desiredShiftService.findById(UUID.fromString(requestId));
-        desiredShiftService.reject(desiredShift, authUser.getId(), authUser.getUsername());
+        desiredShiftService.reject(UUID.fromString(requestId), managerId, authUser.getUsername());
         return ResponseEntity.ok(ApiResponse.success("Rejected successfully."));
     }
 
@@ -202,18 +202,23 @@ public class StaffRequestController {
     //region --- SHIFT SWAP REQUESTS ---
     //region GET
 
+    @GetMapping("/shift-swap/{requestId}")
+    public ResponseEntity<ApiResponse<ShiftSwapResponse>> getShiftSwapRequestById(@PathVariable String requestId) {
+        return convertToResponse(shiftSwapRequestService.findById(UUID.fromString(requestId)));
+    }
+
     @GetMapping("/shift-swap/branch/{branchId}")
     public ResponseEntity<ApiResponse<Page<ShiftSwapResponse>>> getOtherStaffsInBranchOpenShiftSwapRequests(
             Authentication authentication, @PathVariable String branchId,
             @RequestParam LocalDate startDate, @RequestParam LocalDate endDate,
             Pageable pageable
     ) {
-        var staff = getStaffFromAuthentication(authentication);
+        var staff = generalResources.getStaffFromAuthentication(authentication);
         UUID staffId = UUID.fromString(staff.getId().getValue());
 
         Page<ShiftSwapRequest> requests = shiftSwapRequestService
                 .findOpenByBranch(UUID.fromString(branchId), startDate, endDate, staffId, pageable);
-        return mapStaffInfoToRequest(pageable, requests);
+        return convertToResponses(pageable, requests);
     }
 
     @GetMapping("/shift-swap/branch/{branchId}/manager")
@@ -226,7 +231,7 @@ public class StaffRequestController {
         ShiftSwapStatus statusEnum = GeneralResources.isNullOrEmpty(status) ? null : ShiftSwapStatus.fromId(status);
         Page<ShiftSwapRequest> requests = shiftSwapRequestService
                 .findByBranchId(UUID.fromString(branchId), startDate, endDate, statusEnum, pageable);
-        return mapStaffInfoToRequest(pageable, requests);
+        return convertToResponses(pageable, requests);
     }
 
     @GetMapping("/shift-swap/staff/{staffId}")
@@ -238,7 +243,7 @@ public class StaffRequestController {
         UUID staffUuid = UUID.fromString(staffId);
         Page<ShiftSwapRequest> requests = shiftSwapRequestService
                 .findByStaffId(staffUuid, startDate, endDate, filter, pageable);
-        return mapStaffInfoToRequest(pageable, requests);
+        return convertToResponses(pageable, requests);
     }
 
     @GetMapping("/shift-swap/accepted/{staffId}")
@@ -250,16 +255,17 @@ public class StaffRequestController {
         UUID staffUuid = UUID.fromString(staffId);
         Page<ShiftSwapRequest> requests = shiftSwapRequestService
                 .findAcceptedByStaffId(staffUuid, startDate, endDate, filter, pageable);
-        return mapStaffInfoToRequest(pageable, requests);
+        return convertToResponses(pageable, requests);
     }
     //endregion
     //region POST
 
+    @Idempotent
     @PostMapping("/shift-swap")
     public ResponseEntity<ApiResponse<?>> createShiftSwapRequest(
             Authentication authentication, @RequestBody ShiftSwapCreateForm form
     ) {
-        var staff = getStaffFromAuthentication(authentication);
+        var staff = generalResources.getStaffFromAuthentication(authentication);
         UUID staffId = UUID.fromString(staff.getId().getValue());
         UUID branchId = UUID.fromString(staff.getBranchId().getValue().getValue());
         ShiftSwapRequest request = shiftSwapRequestService.create(branchId, staffId, form);
@@ -268,64 +274,58 @@ public class StaffRequestController {
     //endregion
     //region PATCH
 
+    @Idempotent
     @PatchMapping("/shift-swap/{requestId}/accept")
     public ResponseEntity<ApiResponse<?>> acceptShiftSwapRequest(
-            Authentication authentication, @PathVariable String requestId
+            Authentication authentication, @PathVariable String requestId, @RequestBody Version<Integer> version
     ) {
-        var staff = getStaffFromAuthentication(authentication);
-        UUID staffId = UUID.fromString(staff.getId().getValue());
-        shiftSwapRequestService.accept(UUID.fromString(requestId), staffId);
+        UUID staffId = generalResources.getStaffIdFromAuthentication(authentication);
+        shiftSwapRequestService.accept(UUID.fromString(requestId), version.getVersion(), staffId);
         return ResponseEntity.ok(ApiResponse.success("Accepted successfully."));
     }
 
+    @Idempotent
     @PatchMapping("/shift-swap/{requestId}/cancel")
     public ResponseEntity<ApiResponse<?>> cancelShiftSwapRequest(
-            Authentication authentication, @PathVariable String requestId
+            Authentication authentication, @PathVariable String requestId, @RequestBody Version<Integer> version
     ) {
-        var staff = getStaffFromAuthentication(authentication);
-        UUID staffId = UUID.fromString(staff.getId().getValue());
-        shiftSwapRequestService.cancel(UUID.fromString(requestId), staffId);
+        UUID staffId = generalResources.getStaffIdFromAuthentication(authentication);
+        shiftSwapRequestService.cancel(UUID.fromString(requestId), version.getVersion(), staffId);
         return ResponseEntity.ok(ApiResponse.success("Cancelled successfully."));
     }
 
+    @Idempotent
     @PatchMapping("/shift-swap/{requestId}/approve")
     public ResponseEntity<ApiResponse<?>> approveShiftSwapRequest(
-            Authentication authentication, @PathVariable String requestId
+            Authentication authentication, @PathVariable String requestId, @RequestBody Version<Integer> version
     ) {
-        SecurityUser authUser = (SecurityUser) authentication.getPrincipal();
-        if (authUser == null || authUser.getId() == null) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        }
-        var staff = getStaffFromAuthentication(authentication);
-        UUID managerId = UUID.fromString(staff.getId().getValue());
-        shiftSwapRequestService.approve(UUID.fromString(requestId), managerId, authUser.getUsername());
+        SecurityUser authUser = securityResources.getCurrentUser();
+        UUID managerId = generalResources.getStaffIdFromAuthentication(authentication);
+        shiftSwapRequestService.approve(UUID.fromString(requestId), version.getVersion(), managerId, authUser.getUsername());
         return ResponseEntity.ok(ApiResponse.success("Approved successfully."));
     }
 
+    @Idempotent
     @PatchMapping("/shift-swap/{requestId}/reject")
     public ResponseEntity<ApiResponse<?>> rejectShiftSwapRequest(
-            Authentication authentication, @PathVariable String requestId
+            Authentication authentication, @PathVariable String requestId, @RequestBody Version<Integer> version
     ) {
-        SecurityUser authUser = (SecurityUser) authentication.getPrincipal();
-        if (authUser == null || authUser.getId() == null) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        }
-        var staff = getStaffFromAuthentication(authentication);
-        UUID managerId = UUID.fromString(staff.getId().getValue());
-        shiftSwapRequestService.reject(UUID.fromString(requestId), managerId, authUser.getUsername());
+        SecurityUser authUser = securityResources.getCurrentUser();
+        UUID managerId = generalResources.getStaffIdFromAuthentication(authentication);
+        shiftSwapRequestService.reject(UUID.fromString(requestId), version.getVersion(), managerId, authUser.getUsername());
         return ResponseEntity.ok(ApiResponse.success("Rejected successfully."));
     }
     //endregion
     //region DELETE
 
     @DeleteMapping("/shift-swap/{requestId}")
-    public ResponseEntity<ApiResponse<?>> deleteShiftSwapRequest(@PathVariable String requestId) {
-        shiftSwapRequestService.delete(UUID.fromString(requestId));
+    public ResponseEntity<ApiResponse<?>> deleteShiftSwapRequest(@PathVariable String requestId, @RequestBody Version<Integer> version) {
+        shiftSwapRequestService.delete(UUID.fromString(requestId), version.getVersion());
         return ResponseEntity.ok(ApiResponse.success("Deleted successfully."));
     }
     //endregion
 
-    private ResponseEntity<ApiResponse<Page<ShiftSwapResponse>>> mapStaffInfoToRequest(Pageable pageable, Page<ShiftSwapRequest> requests) {
+    private ResponseEntity<ApiResponse<Page<ShiftSwapResponse>>> convertToResponses(Pageable pageable, Page<ShiftSwapRequest> requests) {
         Set<UUID> staffIds = Stream.concat(
                 requests.stream().map(ShiftSwapRequest::getRequesterId).filter(Objects::nonNull),
                 requests.stream().map(ShiftSwapRequest::getTargetId).filter(Objects::nonNull)
@@ -352,19 +352,30 @@ public class StaffRequestController {
                     }
                 })
                 .toList();
-        return ResponseEntity.ok(ApiResponse.data(new PageImpl<>(dtos, pageable, requests.getTotalElements())));
+        return ResponseEntity.ok(ApiResponse.data(new PageImpl<>(dtos, requests.getPageable(), requests.getTotalElements())));
+    }
+
+    private ResponseEntity<ApiResponse<ShiftSwapResponse>> convertToResponse(ShiftSwapRequest request) {
+        Set<UUID> staffIds = Set.of(request.getRequesterId(), request.getTargetId());
+
+        Map<UUID, Staff> staffMap = commonGrpcService.getStaffsByIds(staffIds, false, false, false)
+                .stream().collect(Collectors.toMap(s -> UUID.fromString(s.getId().getValue()), Function.identity()));
+
+        ShiftSwapResponse dto = ShiftSwapResponse.fromEntity(request);
+        Staff requester = staffMap.get(dto.getRequesterId());
+        if (requester != null) {
+            dto.setRequesterCode(requester.getCode());
+            dto.setRequesterName(requester.getFullName());
+        }
+
+        UUID targetId = dto.getTargetId();
+        Staff targetStaff = staffMap.get(targetId);
+        if (targetStaff != null) {
+            dto.setTargetStaffCode(targetStaff.getCode());
+            dto.setTargetStaffName(targetStaff.getFullName());
+        }
+
+        return ResponseEntity.ok(ApiResponse.data(dto));
     }
     //endregion
-
-    public Staff getStaffFromAuthentication(Authentication auth) {
-        SecurityUser authUser = (SecurityUser) auth.getPrincipal();
-        if (authUser == null || authUser.getId() == null) {
-            throw new BadCredentialsException("Invalid credentials!");
-        }
-        var staff = commonGrpcService.getStaffByAccountId(authUser.getId(), false, false, false);
-        if (staff == null) {
-            throw new SchedulingException("NOT_FOUND", "Staff info not found for user!");
-        }
-        return staff;
-    }
 }

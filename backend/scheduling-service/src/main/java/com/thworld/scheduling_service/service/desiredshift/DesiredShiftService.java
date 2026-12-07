@@ -20,9 +20,9 @@ public interface DesiredShiftService {
 
     void delete(UUID uuid);
 
-    void approve(DesiredShift desiredShift, UUID managerId, String approvedBy);
+    void approve(UUID requestID, UUID managerId, String approvedBy);
 
-    void reject(DesiredShift desiredShift, UUID managerId, String rejectedBy);
+    void reject(UUID requestID, UUID managerId, String rejectedBy);
 
     List<DesiredShift> findAllByBranchIdAndWorkDateBetweenAndApproveStatus(
             UUID branchId, LocalDate weekStart, LocalDate weekEnd, ApproveStatus approveStatus);
