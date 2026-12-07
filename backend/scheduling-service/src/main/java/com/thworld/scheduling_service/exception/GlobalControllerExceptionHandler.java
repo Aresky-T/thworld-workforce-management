@@ -2,36 +2,48 @@ package com.thworld.scheduling_service.exception;
 
 import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
 import com.thworld.scheduling_service.dto.ApiResponse;
+import com.thworld.scheduling_service.idempotency.exception.IdempotencyException;
 import com.thworld.scheduling_service.utils.GeneralResources;
 import jakarta.persistence.EntityNotFoundException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.ValidationException;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.hc.core5.http.ContentType;
 import org.springframework.core.convert.ConverterNotFoundException;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotWritableException;
 import org.springframework.jdbc.BadSqlGrammarException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.format.DateTimeParseException;
 import java.util.HashMap;
 import java.util.Map;
 
+@Slf4j
 @RestControllerAdvice
 public class GlobalControllerExceptionHandler {
-    private static final Logger log = LoggerFactory.getLogger(GlobalControllerExceptionHandler.class);
 
     @ExceptionHandler(SchedulingException.class)
     public ResponseEntity<ApiResponse<Void>> handlingSchedulingException(SchedulingException ex) {
-        log.error("SchedulingException: {}", ex.getMessage());
+        log.error("SchedulingException [code={}, status={}]: {}", ex.getCode(), ex.getStatus(), ex.getMessage());
         String errorCode = GeneralResources.isNullOrEmpty(ex.getCode()) ? "BAD_REQUEST" : ex.getCode();
-        return ResponseEntity.badRequest().body(ApiResponse.failure(errorCode, ex.getMessage()));
+        ResponseEntity.BodyBuilder builder = ResponseEntity.status(ex.getStatus());
+        if (HttpStatus.TOO_MANY_REQUESTS.equals(ex.getStatus())) {
+            long retryAfter = ex.getRetryAfterSeconds() != null ? ex.getRetryAfterSeconds() : 30L;
+            builder.header(HttpHeaders.RETRY_AFTER, String.valueOf(retryAfter));
+        }
+        return builder.body(ApiResponse.failure(errorCode, ex.getMessage()));
     }
 
     @ExceptionHandler(BadSqlGrammarException.class)
@@ -138,4 +150,35 @@ public class GlobalControllerExceptionHandler {
         log.error("EntityNotFoundException: {}", ex.getMessage());
         return ResponseEntity.internalServerError().body(ApiResponse.failure("ENTITY_NOT_FOUND", ex.getMessage()));
     }
+
+    @ExceptionHandler(HttpMessageNotWritableException.class)
+    public ResponseEntity<ApiResponse<Void>> handlingHttpMessageNotWritableException(HttpMessageNotWritableException ex) {
+        log.error("HttpMessageNotWritableException: {}", ex.getMessage());
+        return ResponseEntity
+                .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(ApiResponse.failure("HTTP_MESSAGE_NOT_WRITABLE", ex.getMessage()));
+    }
+
+    @ExceptionHandler(AsyncRequestNotUsableException.class)
+    public void handlingAsyncRequestNotUsableException(
+            AsyncRequestNotUsableException ex, HttpServletRequest request, HttpServletResponse response
+    ) {
+        log.error("AsyncRequestNotUsableException: {}", ex.getMessage());
+        String accept = request.getHeader("Accept");
+        boolean isSse = accept != null && accept.contains(ContentType.TEXT_EVENT_STREAM.getMimeType());
+        if (isSse) {
+            log.debug("SSE client disconnected (normal): {}", ex.getMessage());
+            return;
+        }
+
+        log.warn("Async request not usable (non-SSE)", ex);
+    }
+
+    @ExceptionHandler(IdempotencyException.class)
+    public ResponseEntity<ApiResponse<Object>> handleIdempotencyException(IdempotencyException ex) {
+        HttpStatus status = ex.getStatus() != null ? ex.getStatus() : HttpStatus.BAD_REQUEST;
+        return ResponseEntity.status(status).body(ApiResponse.failure(status.toString(), ex.getMessage()));
+    }
+
 }
