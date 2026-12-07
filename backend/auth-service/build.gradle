@@ -41,6 +41,8 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-security'
 	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
 	implementation 'org.springframework.boot:spring-boot-starter-validation'
+	implementation 'org.springframework.boot:spring-boot-starter-mail'
+	implementation 'org.springframework.boot:spring-boot-starter-liquibase'
 	implementation 'org.springframework.cloud:spring-cloud-starter-netflix-eureka-client'
 
 	// For JWT
@@ -52,6 +54,7 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-data-redis'
 	implementation 'org.springframework.boot:spring-boot-starter-cache'
 	implementation 'org.apache.commons:commons-pool2'
+	implementation 'com.github.ben-manes.caffeine:caffeine:3.2.4'
 
 	// Jackson hỗ trợ Java 8 Date/Time API
 	implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.16.1'
@@ -80,6 +83,7 @@ dependencies {
 
 	// Source: https://mvnrepository.com/artifact/com.github.ua-parser/uap-java
 	implementation 'com.github.ua-parser:uap-java:1.6.1'
+	implementation 'commons-codec:commons-codec:1.17.1'
 
 	implementation 'org.modelmapper:modelmapper:3.2.0'
 	compileOnly 'org.projectlombok:lombok'
