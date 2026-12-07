@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="1" author="Thworld" runAlways="true">
+        <preConditions onFail="CONTINUE" onFailMessage="Table api_connections already exists!">
+            <not>
+                <tableExists tableName="api_connections"/>
+            </not>
+        </preConditions>
+        <createTable tableName="api_connections">
+            <column name="id" type="uuid" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="service" type="varchar(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="controller" type="varchar(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="endpoint" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="access_level" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="method" type="varchar(50)"/>
+            <column name="description" type="varchar(500)"/>
+            <column name="active_status" type="varchar(50)" defaultValue="A">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="api_connections"
+                             columnNames="service, controller, endpoint, method"
+                             constraintName="uk_api_connections_service_controller_endpoint_method"/>
+    </changeSet>
+    <changeSet id="2" author="Thworld">
+        <preConditions onFail="CONTINUE" onFailMessage="Data in api_connections table already exists!">
+            <sqlCheck expectedResult="0">SELECT COUNT(*) FROM api_connections</sqlCheck>
+        </preConditions>
+        <sqlFile path="db/changelog/data/api_connections.sql" relativeToChangelogFile="false"/>
+    </changeSet>
+</databaseChangeLog>

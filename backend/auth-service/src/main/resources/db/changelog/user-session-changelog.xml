@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="1" author="Thworld" runAlways="true">
+        <preConditions onFail="CONTINUE" onFailMessage="Table user_session already exists!">
+            <not>
+                <tableExists tableName="user_session"/>
+            </not>
+        </preConditions>
+        <createTable tableName="user_session">
+            <column name="id" type="uuid" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="user_id" type="uuid">
+                <constraints nullable="false"
+                             foreignKeyName="fk_user_session_on_user_id"
+                             referencedTableName="users"
+                             referencedColumnNames="id"
+                             deleteCascade="true"/>
+            </column>
+            <column name="role" type="varchar(100)"/>
+            <column name="login_at" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+            <column name="session_token" type="varchar(255)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uk_user_session_on_session_token"/>
+            </column>
+            <column name="expires_at" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+            <column name="active_status" type="varchar(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_used_at" type="timestamp"/>
+            <column name="ip_address" type="varchar(100)"/>
+            <column name="user_agent" type="varchar(255)"/>
+            <column name="created_at" type="timestamp" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_modified_at" type="timestamp"/>
+        </createTable>
+
+        <createIndex indexName="idx_user_session_user_id" tableName="user_session">
+            <column name="user_id"/>
+        </createIndex>
+    </changeSet>
+    <changeSet id="2" author="Thworld">
+        <preConditions onFail="CONTINUE" onFailMessage="Data in user_session table already exists!">
+            <sqlCheck expectedResult="0">SELECT COUNT(*) FROM user_session</sqlCheck>
+        </preConditions>
+        <sqlFile path="db/changelog/data/user_session.sql" relativeToChangelogFile="false"/>
+    </changeSet>
+</databaseChangeLog>

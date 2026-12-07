@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="1" author="Thworld" runAlways="true">
+        <preConditions onFail="CONTINUE" onFailMessage="Table portals already exists!">
+            <not>
+                <tableExists tableName="portals"/>
+            </not>
+        </preConditions>
+        <createTable tableName="portals">
+            <column name="id" type="uuid" defaultValueComputed="gen_random_uuid()">
+                <constraints nullable="false" primaryKey="true"/>
+            </column>
+            <column name="code" type="varchar(100)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uk_portals_on_code"/>
+            </column>
+            <column name="name_vi" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="name_en" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="title_vi" type="varchar(255)"/>
+            <column name="title_en" type="varchar(255)"/>
+            <column name="icon" type="varchar(100)"/>
+            <column name="base_path" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="sort_order" type="integer"/>
+            <column name="description" type="text"/>
+            <column name="status" type="varchar(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamp" defaultValueComputed="CURRENT_TIMESTAMP"/>
+            <column name="created_by" type="varchar(255)" defaultValue="system">
+                <constraints nullable="false"/>
+            </column>
+            <column name="modified_at" type="timestamp"/>
+            <column name="modified_by" type="varchar(255)"/>
+        </createTable>
+    </changeSet>
+    <changeSet id="2" author="Thworld">
+        <preConditions onFail="CONTINUE" onFailMessage="Data in portals table already exists!">
+            <sqlCheck expectedResult="0">SELECT COUNT(*) FROM portals</sqlCheck>
+        </preConditions>
+        <sqlFile path="db/changelog/data/portals.sql" relativeToChangelogFile="false"/>
+    </changeSet>
+</databaseChangeLog>

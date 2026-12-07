@@ -1,0 +1,3 @@
+INSERT INTO public.portals (code, name_vi, name_en, title_vi, title_en, icon, base_path, sort_order, status) VALUES ('PORTAL_ADMIN', 'Cổng Quản trị', 'Admin Portal', 'Cổng Quản trị Hệ thống', 'System Admin Portal', 'ShieldAlert','/admin', 1, 'A');
+INSERT INTO public.portals (code, name_vi, name_en, title_vi, title_en, icon, base_path, sort_order, status) VALUES ('PORTAL_MANAGER', 'Cổng Quản lý', 'Manager Portal', 'Cổng Quản lý', 'Manager Portal', 'Users', '/manager', 2, 'A');
+INSERT INTO public.portals (code, name_vi, name_en, title_vi, title_en, icon, base_path, sort_order, status) VALUES ('PORTAL_STAFF', 'Cổng Nhân viên', 'Staff Portal', 'Cổng Nhân viên', 'Staff Portal', 'LayoutDashboard', '/staff', 3,'A');

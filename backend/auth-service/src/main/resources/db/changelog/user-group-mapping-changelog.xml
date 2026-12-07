@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="1" author="Thworld" runAlways="true">
+        <preConditions onFail="CONTINUE" onFailMessage="Table user_group_mapping already exists!">
+            <not>
+                <tableExists tableName="user_group_mapping"/>
+            </not>
+        </preConditions>
+        <createTable tableName="user_group_mapping">
+            <column name="user_id" type="uuid">
+                <constraints nullable="false"
+                             foreignKeyName="fk_user_group_mapping_on_user_id"
+                             referencedTableName="users"
+                             referencedColumnNames="id"
+                             deleteCascade="true"/>
+            </column>
+            <column name="group_id" type="uuid">
+                <constraints nullable="false"
+                             foreignKeyName="fk_user_group_mapping_on_group_id"
+                             referencedTableName="groups"
+                             referencedColumnNames="id"
+                             deleteCascade="true"/>
+            </column>
+        </createTable>
+
+        <addPrimaryKey tableName="user_group_mapping"
+                       columnNames="user_id, group_id"
+                       constraintName="pk_user_group_mapping"/>
+    </changeSet>
+    <changeSet id="2" author="Thworld">
+        <preConditions onFail="CONTINUE" onFailMessage="Data in user_group_mapping table already exists!">
+            <sqlCheck expectedResult="0">SELECT COUNT(*) FROM user_group_mapping</sqlCheck>
+        </preConditions>
+        <sqlFile path="db/changelog/data/user_group_mapping.sql" relativeToChangelogFile="false"/>
+    </changeSet>
+</databaseChangeLog>

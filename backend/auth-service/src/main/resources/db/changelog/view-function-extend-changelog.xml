@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="1" author="Thworld" runAlways="true">
+        <preConditions onFail="CONTINUE" onFailMessage="Table view_functions column name doesn't exists!">
+            <columnExists tableName="view_functions" columnName="name"/>
+        </preConditions>
+        <renameColumn tableName="view_functions" oldColumnName="name" newColumnName="name_vi"/>
+    </changeSet>
+    <changeSet id="2" author="Thworld" runAlways="true">
+        <preConditions onFail="CONTINUE" onFailMessage="Table view_functions column detail_url doesn't exists!">
+            <columnExists tableName="view_functions" columnName="detail_url"/>
+        </preConditions>
+        <renameColumn tableName="view_functions" oldColumnName="detail_url" newColumnName="route_path"/>
+    </changeSet>
+    <changeSet id="3" author="Thworld" runAlways="true">
+        <preConditions onFail="CONTINUE" onFailMessage="Column name_en already exists!">
+            <not>
+                <columnExists tableName="view_functions" columnName="name_en"/>
+            </not>
+        </preConditions>
+        <addColumn tableName="view_functions">
+            <column name="name_en" type="varchar(255)" defaultValue="">
+                <constraints nullable="false"/>
+            </column>
+            <column name="title_vi" type="varchar(255)"/>
+            <column name="title_en" type="varchar(255)"/>
+            <column name="parent_id" type="uuid"/>
+            <column name="portal_id" type="uuid"/>
+            <column name="icon" type="varchar(100)"/>
+            <column name="sort_order" type="integer"/>
+            <column name="func_type" type="varchar(50)"/>
+            <column name="created_at" type="timestamp" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="varchar(255)" defaultValue="system">
+                <constraints nullable="false"/>
+            </column>
+            <column name="modified_at" type="timestamp"/>
+            <column name="modified_by" type="varchar(255)"/>
+        </addColumn>
+        <addForeignKeyConstraint
+                baseTableName="view_functions"
+                baseColumnNames="parent_id"
+                constraintName="fk_view_functions_on_parent_id"
+                referencedTableName="view_functions"
+                referencedColumnNames="id"
+                onDelete="CASCADE"
+        />
+        <addForeignKeyConstraint
+                constraintName="fk_view_functions_on_portal_id"
+                baseTableName="view_functions"
+                baseColumnNames="portal_id"
+                referencedTableName="portals"
+                referencedColumnNames="id"
+                onDelete="SET NULL"
+        />
+    </changeSet>
+    <changeSet id="4" author="Thworld" runAlways="true">
+        <preConditions onFail="CONTINUE" onFailMessage="Table view_function data is empty!">
+            <sqlCheck expectedResult="1">
+                SELECT CASE WHEN COUNT(*) > 0 THEN 1 ELSE 0 END FROM view_functions;
+            </sqlCheck>
+        </preConditions>
+        <sql dbms="postgresql">
+            UPDATE view_functions SET func_type = 'MENU_ITEM' WHERE func_type IS NULL;
+        </sql>
+    </changeSet>
+</databaseChangeLog>

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="1" author="Thworld" runAlways="true">
+        <preConditions onFail="CONTINUE" onFailMessage="Table view_functions already exists!">
+            <not>
+                <tableExists tableName="view_functions"/>
+            </not>
+        </preConditions>
+        <createTable tableName="view_functions">
+            <column name="id" type="uuid" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="code" type="varchar(100)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uk_view_functions_code"/>
+            </column>
+            <column name="name" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="detail_url" type="varchar(255)"/>
+            <column name="status" type="varchar(50)" defaultValue="A">
+                <constraints nullable="false"/>
+            </column>
+            <column name="description" type="varchar(300)"/>
+        </createTable>
+    </changeSet>
+    <changeSet id="2" author="Thworld" runAlways="true">
+        <preConditions onFail="CONTINUE" onFailMessage="Table view_function column access_level already exists!">
+            <not>
+                <columnExists tableName="view_functions" columnName="access_level"/>
+            </not>
+        </preConditions>
+        <addColumn tableName="view_functions">
+            <column name="access_level" type="varchar(50)">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
+</databaseChangeLog>

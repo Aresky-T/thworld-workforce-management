@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <include file="db/changelog/user-changelog.xml"/>
+    <include file="db/changelog/group-changelog.xml"/>
+    <include file="db/changelog/user-group-mapping-changelog.xml"/>
+    <include file="db/changelog/api-connection-changelog.xml"/>
+    <include file="db/changelog/role-api-permission-changelog.xml"/>
+    <include file="db/changelog/portal-changelog.xml"/>
+    <include file="db/changelog/view-function-changelog.xml"/>
+    <include file="db/changelog/view-function-extend-changelog.xml"/>
+    <include file="db/changelog/role-view-func-permission-changelog.xml"/>
+    <include file="db/changelog/user-session-changelog.xml"/>
+    <include file="db/changelog/session-access-token-changelog.xml"/>
+    <include file="db/changelog/password-reset-token-changelog.xml"/>
+    <include file="db/changelog/user-device-changelog.xml"/>
+</databaseChangeLog>

@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="1" author="Thworld" runAlways="true">
+        <preConditions onFail="CONTINUE" onFailMessage="Table session_access_token already exists!">
+            <not>
+                <tableExists tableName="session_access_token"/>
+            </not>
+        </preConditions>
+        <createTable tableName="session_access_token">
+            <column name="id" type="uuid" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="session_id" type="uuid">
+                <constraints nullable="false"
+                             foreignKeyName="fk_session_access_token_on_session_id"
+                             referencedTableName="user_session"
+                             referencedColumnNames="id"
+                             deleteCascade="true"/>
+            </column>
+            <column name="token_id" type="varchar(100)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uk_session_access_token_on_token_id"/>
+            </column>
+            <column name="expires_at" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+            <column name="is_revoked" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="revoked_at" type="timestamp"/>
+            <column name="created_at" type="timestamp" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <sql dbms="postgresql">
+            CREATE UNIQUE INDEX udx_one_active_token_per_session
+                ON session_access_token (session_id)
+                WHERE (is_revoked = FALSE);
+        </sql>
+    </changeSet>
+    <changeSet id="2" author="Thworld">
+        <preConditions onFail="CONTINUE" onFailMessage="Data in session_access_token table already exists!">
+            <sqlCheck expectedResult="0">SELECT COUNT(*) FROM session_access_token</sqlCheck>
+        </preConditions>
+        <sqlFile path="db/changelog/data/session_access_token.sql" relativeToChangelogFile="false"/>
+    </changeSet>
+</databaseChangeLog>
