@@ -1,6 +1,7 @@
 package com.thworld.scheduling_service.service.schedule;
 
 import com.thworld.scheduling_service.dto.schedule.ScheduleUpdateForm;
+import com.thworld.scheduling_service.dto.schedule.StaffMonthlyWorkingHoursResponse;
 import com.thworld.scheduling_service.entity.Schedule;
 import com.thworld.scheduling_service.entity.ScheduleAssignment;
 import com.thworld.scheduling_service.enumerate.ScheduleStatus;
@@ -19,6 +20,8 @@ public interface ScheduleService {
     Optional<Schedule> getByBranchIdAndWeekStart(UUID branchId, LocalDate weekStart);
 
     List<ScheduleAssignment> getByStaffIdAndDateRange(UUID staffId, LocalDate fromDate, LocalDate toDate);
+
+    StaffMonthlyWorkingHoursResponse getMonthlyWorkingHours(UUID staffId, int year);
 
     Schedule publishScheduleById(UUID scheduleId, UUID managerId);
 

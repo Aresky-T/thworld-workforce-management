@@ -11,6 +11,8 @@ import com.thworld.scheduling_service.enumerate.ActiveStatus;
 import com.thworld.scheduling_service.enumerate.ApproveStatus;
 import com.thworld.scheduling_service.exception.SchedulingException;
 import com.thworld.scheduling_service.idempotency.annotation.Idempotent;
+import com.thworld.scheduling_service.security.CustomGrantedAuthority;
+import com.thworld.scheduling_service.security.SecurityUser;
 import com.thworld.scheduling_service.service.common.CommonGrpcService;
 import com.thworld.scheduling_service.service.desiredshift.DesiredShiftService;
 import com.thworld.scheduling_service.service.leaverequest.LeaveRequestService;
@@ -25,6 +27,7 @@ import com.thworld.scheduling_service.utils.GeneralResources;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -298,6 +301,32 @@ public class ScheduleController {
                 .build();
 
         return ResponseEntity.ok().body(ApiResponse.data(staffSchedule));
+    }
+
+    @GetMapping("/staff/{staffId}/monthly-hours")
+    public ResponseEntity<ApiResponse<StaffMonthlyWorkingHoursResponse>> getStaffMonthlyWorkingHours(
+            @PathVariable String staffId,
+            @RequestParam(required = false) Integer year,
+            Authentication authentication
+    ) {
+        UUID staffUuid;
+        try {
+            staffUuid = UUID.fromString(staffId);
+        } catch (IllegalArgumentException ex) {
+            throw new SchedulingException(HttpStatus.BAD_REQUEST, "INVALID_STAFF_ID", "Invalid staffId format");
+        }
+
+        UUID selfStaffId = generalResources.getStaffIdFromAuthentication(authentication);
+        if (!staffUuid.equals(selfStaffId)) {
+            throw new SchedulingException(
+                    HttpStatus.FORBIDDEN,
+                    "FORBIDDEN",
+                    "You are not allowed to access another staff's working hours"
+            );
+        }
+
+        int targetYear = (year != null) ? year : LocalDate.now().getYear();
+        return ResponseEntity.ok(ApiResponse.data(scheduleService.getMonthlyWorkingHours(staffUuid, targetYear)));
     }
 
     @PatchMapping("/{scheduleId}")

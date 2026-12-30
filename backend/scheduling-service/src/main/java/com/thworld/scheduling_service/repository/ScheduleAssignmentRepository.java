@@ -60,4 +60,16 @@ public interface ScheduleAssignmentRepository extends JpaRepository<ScheduleAssi
             @Param("workDate") LocalDate workDate,
             @Param("status") ScheduleStatus status
     );
+
+    @Query("""
+        select distinct function('date_part', 'year', sa.workDate)
+        from ScheduleAssignment sa
+        join sa.schedule s
+        where sa.staffId = :staffId
+          and s.status = :status
+        """)
+    List<Double> findDistinctPublishedYearsByStaffId(
+            @Param("staffId") UUID staffId,
+            @Param("status") ScheduleStatus status
+    );
 }

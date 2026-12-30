@@ -1,6 +1,7 @@
 package com.thworld.scheduling_service.service.schedule;
 
 import com.thworld.scheduling_service.dto.schedule.ScheduleUpdateForm;
+import com.thworld.scheduling_service.dto.schedule.StaffMonthlyWorkingHoursResponse;
 import com.thworld.scheduling_service.entity.Schedule;
 import com.thworld.scheduling_service.entity.ScheduleAssignment;
 import com.thworld.scheduling_service.enumerate.ScheduleStatus;
@@ -23,10 +24,17 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.DayOfWeek;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.YearMonth;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.time.temporal.IsoFields;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -36,6 +44,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 @Transactional
 public class ScheduleServiceImpl implements ScheduleService {
+    private static final int MIN_SUPPORTED_YEAR = 1970;
+
     private final ScheduleRepository scheduleRepository;
     private final ScheduleAssignmentRepository scheduleAssignmentRepository;
     private final SecurityResources securityResources;
@@ -44,6 +54,7 @@ public class ScheduleServiceImpl implements ScheduleService {
     private final RedisEventPublisher redisEventPublisher;
     private final Messages messages;
     private final SseResources sseResources;
+
 
     @Override
     public ScheduleStatus getStatus(UUID branchId, LocalDate weekStart) {
@@ -63,6 +74,231 @@ public class ScheduleServiceImpl implements ScheduleService {
             throw new SchedulingException(messages.get("com.thworld.scheduling_service/error.invalid_date_range"));
         }
         return scheduleAssignmentRepository.findPublishedScheduleByStaffId(staffId, fromDate, toDate, ScheduleStatus.PUBLISHED);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public StaffMonthlyWorkingHoursResponse getMonthlyWorkingHours(UUID staffId, int year) {
+        LocalDate today = LocalDate.now();
+        int currentYear = today.getYear();
+        if (year < MIN_SUPPORTED_YEAR || year > currentYear) {
+            throw new SchedulingException(
+                    HttpStatus.BAD_REQUEST,
+                    "INVALID_YEAR",
+                    "Year must be between " + MIN_SUPPORTED_YEAR + " and " + currentYear
+            );
+        }
+
+        var staff = commonGrpcService.getStaffById(staffId, false, false, false);
+        if (staff == null) {
+            throw new SchedulingException(HttpStatus.NOT_FOUND, "STAFF_NOT_FOUND", "Staff not found: " + staffId);
+        }
+
+        // Span both calendar year and ISO week year boundaries (at most +/-3 days) in one query.
+        LocalDate yearStart = LocalDate.of(year, 1, 1);
+        LocalDate yearEnd = LocalDate.of(year, 12, 31);
+        LocalDate isoWeek1Monday = LocalDate.of(year, 1, 4).with(DayOfWeek.MONDAY);
+        int maxIsoWeek = LocalDate.of(year, 12, 28).get(IsoFields.WEEK_OF_WEEK_BASED_YEAR);
+        LocalDate isoLastSunday = isoWeek1Monday.plusWeeks(maxIsoWeek - 1L).plusDays(6);
+
+        LocalDate fromDate = isoWeek1Monday.isBefore(yearStart) ? isoWeek1Monday : yearStart;
+        LocalDate toDate = isoLastSunday.isAfter(yearEnd) ? isoLastSunday : yearEnd;
+        List<ScheduleAssignment> assignments = scheduleAssignmentRepository
+                .findPublishedScheduleByStaffId(staffId, fromDate, toDate, ScheduleStatus.PUBLISHED);
+
+        // Preload current branch shifts (includes INACTIVE shifts for historical schedules).
+        Map<UUID, com.thworld.grpc.entity.v1.Shift> shiftMap = new HashMap<>();
+        UUID branchId = ScheduleDomainMapper.toJavaUUID(staff.getBranchId());
+        if (!assignments.isEmpty() && branchId != null) {
+            for (var shift : commonGrpcService.getShiftsByBranchId(branchId)) {
+                UUID shiftId = ScheduleDomainMapper.toJavaUUID(shift.getId());
+                if (shiftId != null) {
+                    shiftMap.put(shiftId, shift);
+                }
+            }
+        }
+
+        double[] hoursByMonth = new double[13];
+        int[] countByMonth = new int[13];
+        double[] hoursByQuarter = new double[49];
+        int[] countByQuarter = new int[49];
+        double[] hoursByIsoWeek = new double[maxIsoWeek + 1];
+        int[] countByIsoWeek = new int[maxIsoWeek + 1];
+
+        for (ScheduleAssignment sa : assignments) {
+            LocalDate workDate = sa.getWorkDate();
+            double hrs = resolveAssignmentHours(sa, shiftMap);
+
+            if (workDate.getYear() == year) {
+                int month = workDate.getMonthValue();
+                countByMonth[month]++;
+                hoursByMonth[month] += hrs;
+
+                int quarterIdx = (month - 1) * 4 + quarterWeekOfMonth(workDate.getDayOfMonth(), workDate.lengthOfMonth());
+                countByQuarter[quarterIdx]++;
+                hoursByQuarter[quarterIdx] += hrs;
+            }
+
+            if (workDate.get(IsoFields.WEEK_BASED_YEAR) == year) {
+                int isoWeek = workDate.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR);
+                countByIsoWeek[isoWeek]++;
+                hoursByIsoWeek[isoWeek] += hrs;
+            }
+        }
+
+        int currentMonth = today.getMonthValue();
+        List<StaffMonthlyWorkingHoursResponse.MonthlyHoursItem> monthlyHoursItems = new ArrayList<>(12);
+        for (int m = 1; m <= 12; m++) {
+            boolean isEmptyFutureMonth = (year == currentYear && m > currentMonth && countByMonth[m] == 0);
+            BigDecimal total = isEmptyFutureMonth
+                    ? null
+                    : BigDecimal.valueOf(hoursByMonth[m]).setScale(2, RoundingMode.HALF_UP);
+            monthlyHoursItems.add(new StaffMonthlyWorkingHoursResponse.MonthlyHoursItem(m, total, countByMonth[m]));
+        }
+
+        List<StaffMonthlyWorkingHoursResponse.WeeklyHoursItem> quarterWeeks =
+                buildQuarterWeeks(year, today, hoursByQuarter, countByQuarter);
+        List<StaffMonthlyWorkingHoursResponse.WeeklyHoursItem> isoWeeks =
+                buildIsoWeeks(year, isoWeek1Monday, maxIsoWeek, today, hoursByIsoWeek, countByIsoWeek);
+
+        List<Integer> availableYears = resolveAvailableYears(staffId, staff, currentYear);
+        return new StaffMonthlyWorkingHoursResponse(
+                staffId, year, availableYears, monthlyHoursItems, quarterWeeks, isoWeeks
+        );
+    }
+
+    private double resolveAssignmentHours(
+            ScheduleAssignment sa,
+            Map<UUID, com.thworld.grpc.entity.v1.Shift> shiftMap
+    ) {
+        if (sa.getActualStart() != null && sa.getActualEnd() != null) {
+            return minutesBetween(sa.getActualStart(), sa.getActualEnd()) / 60.0;
+        }
+
+        UUID shiftId = sa.getShiftId();
+        if (!shiftMap.containsKey(shiftId)) {
+            shiftMap.put(shiftId, commonGrpcService.getShiftById(shiftId));
+        }
+        com.thworld.grpc.entity.v1.Shift shift = shiftMap.get(shiftId);
+        if (shift == null) {
+            log.warn("Missing shift metadata for shiftId={}, assignmentId={}", shiftId, sa.getId());
+            return 0.0;
+        }
+
+
+        LocalTime start = (shift.hasStartTime() && !shift.getStartTime().getValue().isBlank())
+                ? ScheduleDomainMapper.toLocalTime(shift.getStartTime())
+                : null;
+        LocalTime end = (shift.hasEndTime() && !shift.getEndTime().getValue().isBlank())
+                ? ScheduleDomainMapper.toLocalTime(shift.getEndTime())
+                : null;
+        if (start != null && end != null) {
+            // int breakMin = shift.hasBreakMinutes() ? Math.max(0, shift.getBreakMinutes().getValue()) : 0;
+            return Math.max(0, minutesBetween(start, end)) / 60.0;
+        }
+
+        if (shift.hasDurationHours() && !shift.getDurationHours().getValue().isBlank()) {
+            try {
+                return Math.max(0.0, Double.parseDouble(shift.getDurationHours().getValue()));
+            } catch (NumberFormatException ignored) {
+                // fall through to start/end time calculation
+            }
+        }
+
+        return 0.0;
+    }
+
+    private static int minutesBetween(LocalTime start, LocalTime end) {
+        int diff = (end.getHour() * 60 + end.getMinute()) - (start.getHour() * 60 + start.getMinute());
+        return diff < 0 ? diff + 24 * 60 : diff;
+    }
+
+    private List<Integer> resolveAvailableYears(
+            UUID staffId,
+            com.thworld.grpc.entity.v1.Staff staff,
+            int currentYear
+    ) {
+        Set<Integer> years = new TreeSet<>(Comparator.reverseOrder());
+        years.add(currentYear);
+
+        for (Double y : scheduleAssignmentRepository.findDistinctPublishedYearsByStaffId(staffId, ScheduleStatus.PUBLISHED)) {
+            if (y != null) {
+                int yInt = y.intValue();
+                if (yInt >= MIN_SUPPORTED_YEAR && yInt <= currentYear) {
+                    years.add(yInt);
+                }
+            }
+        }
+
+        if (staff.hasCreatedAt() && staff.getCreatedAt().hasValue()) {
+            int createdYear = Instant.ofEpochSecond(staff.getCreatedAt().getValue().getSeconds())
+                    .atZone(ZoneOffset.UTC)
+                    .getYear();
+            for (int y = Math.max(MIN_SUPPORTED_YEAR, createdYear); y <= currentYear; y++) {
+                years.add(y);
+            }
+        }
+        return new ArrayList<>(years);
+    }
+
+    // Evenly splits a month of L days (28..31) into 4 periods: first (L % 4) periods get (L / 4 + 1) days.
+    private static int quarterWeekOfMonth(int dayOfMonth, int monthLength) {
+        int base = monthLength / 4;
+        int rem = monthLength % 4;
+        int splitDay = rem * (base + 1);
+        if (dayOfMonth <= splitDay) {
+            return (dayOfMonth - 1) / (base + 1) + 1;
+        }
+        return rem + (dayOfMonth - splitDay - 1) / base + 1;
+    }
+
+    private static List<StaffMonthlyWorkingHoursResponse.WeeklyHoursItem> buildQuarterWeeks(
+            int year, LocalDate today, double[] hours, int[] counts
+    ) {
+        boolean isCurrentYear = (year == today.getYear());
+        List<StaffMonthlyWorkingHoursResponse.WeeklyHoursItem> result = new ArrayList<>(48);
+        for (int m = 1; m <= 12; m++) {
+            int monthLen = YearMonth.of(year, m).lengthOfMonth();
+            int base = monthLen / 4;
+            int rem = monthLen % 4;
+            int dayCursor = 1;
+            for (int w = 1; w <= 4; w++) {
+                int span = base + (w <= rem ? 1 : 0);
+                LocalDate start = LocalDate.of(year, m, dayCursor);
+                LocalDate end = LocalDate.of(year, m, dayCursor + span - 1);
+                dayCursor += span;
+
+                int idx = (m - 1) * 4 + w;
+                boolean isEmptyFuture = isCurrentYear && start.isAfter(today) && counts[idx] == 0;
+                BigDecimal total = isEmptyFuture
+                        ? null
+                        : BigDecimal.valueOf(hours[idx]).setScale(2, RoundingMode.HALF_UP);
+                result.add(new StaffMonthlyWorkingHoursResponse.WeeklyHoursItem(
+                        idx, m, w, start, end, total, counts[idx]
+                ));
+            }
+        }
+        return result;
+    }
+
+    private static List<StaffMonthlyWorkingHoursResponse.WeeklyHoursItem> buildIsoWeeks(
+            int year, LocalDate isoWeek1Monday, int maxIsoWeek, LocalDate today, double[] hours, int[] counts
+    ) {
+        boolean isCurrentYear = (year == today.getYear());
+        List<StaffMonthlyWorkingHoursResponse.WeeklyHoursItem> result = new ArrayList<>(maxIsoWeek);
+        for (int w = 1; w <= maxIsoWeek; w++) {
+            LocalDate start = isoWeek1Monday.plusWeeks(w - 1L);
+            LocalDate end = start.plusDays(6);
+            int canonicalMonth = start.plusDays(3).getMonthValue(); // Thursday determines owning ISO month/year
+            boolean isEmptyFuture = isCurrentYear && start.isAfter(today) && counts[w] == 0;
+            BigDecimal total = isEmptyFuture
+                    ? null
+                    : BigDecimal.valueOf(hours[w]).setScale(2, RoundingMode.HALF_UP);
+            result.add(new StaffMonthlyWorkingHoursResponse.WeeklyHoursItem(
+                    w, canonicalMonth, 0, start, end, total, counts[w]
+            ));
+        }
+        return result;
     }
 
     @Transactional
