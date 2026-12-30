@@ -63,6 +63,8 @@ type DataGridProps<T> = {
   onRowClick?: (row: any) => void;
   /** Cấu hình phân trang (nếu có, tự động render Pagination ở đáy) */
   pagination?: PaginationConfig;
+  /** Giới hạn chiều cao vùng cuộn của bảng (mặc định tự động co giãn theo viewport) */
+  maxHeight?: string | number;
   className?: string;
   style?: React.CSSProperties;
 };
@@ -80,7 +82,7 @@ const DataGrid = <T extends Record<string, any>>({
   showIndexColumn = true,
   indexColumnHeader,
   showActionColumn = false,
-  freezeActionColumn = false,
+  freezeActionColumn = true,
   actionColumnRender,
   actionColumnHeader,
   multiSort,
@@ -88,6 +90,7 @@ const DataGrid = <T extends Record<string, any>>({
   onSort,
   onRowClick,
   pagination,
+  maxHeight,
   className = '',
   style,
 }: DataGridProps<T>) => {
@@ -168,12 +171,15 @@ const DataGrid = <T extends Record<string, any>>({
       {showTitle && (
         <h4
           className="mb-3 d-flex align-items-center gap-2"
-          style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--primary)' }}
+          style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--primary-text)' }}
         >
           {titleIcon as React.ReactNode} {title}
         </h4>
       )}
-      <div className="table-container">
+      <div
+        className="table-container data-grid-scroll-container"
+        style={maxHeight !== undefined ? { maxHeight } : undefined}
+      >
         <table className="data-table">
           <thead>
             <tr>
@@ -203,7 +209,7 @@ const DataGrid = <T extends Record<string, any>>({
               {showActionColumn && (
                 <th
                   style={{ textAlign: 'center', width: '120px' }}
-                  className={`${freezeActionColumn ? 'sticky-right' : ''}`}
+                  className={freezeActionColumn ? 'sticky-col sticky-right' : ''}
                 >
                   {actionColumnHeader || t('common.table.actions', 'Thao tác')}
                 </th>
@@ -256,7 +262,7 @@ const DataGrid = <T extends Record<string, any>>({
                       </td>
                     ))}
                     {showActionColumn && (
-                      <td className={`${freezeActionColumn ? 'sticky-right' : ''}`}>
+                      <td className={freezeActionColumn ? 'sticky-col sticky-right' : ''}>
                         {actionColumnRender?.(row, idx)}
                       </td>
                     )}
