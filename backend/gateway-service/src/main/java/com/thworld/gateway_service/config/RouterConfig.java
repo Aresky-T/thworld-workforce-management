@@ -19,13 +19,15 @@ import org.springframework.http.HttpStatus;
 public class RouterConfig {
     private final RouteRegistry routeRegistry;
 
-    private final String[] authPublicPaths = {
+    private final String[] authSensitivePaths = {
             "/api/v1/auth/signin",
-            "/api/v1/auth/refresh-token",
             "/api/v1/auth/forgot-password",
             "/api/v1/auth/reset-password",
             "/api/v1/auth/change-password/first-login",
-            "/api/v1/auth/change-password",
+            "/api/v1/auth/change-password"
+    };
+    private final String[] authSessionPaths = {
+            "/api/v1/auth/refresh-token",
             "/api/v1/auth/check-session",
             "/api/v1/auth/select-role",
             "/api/v1/auth/sign-out",
@@ -70,6 +72,7 @@ public class RouterConfig {
             RouteLocatorBuilder builder,
             @Qualifier("defaultRateLimiter") RedisRateLimiter defaultRateLimiter,
             @Qualifier("authRateLimiter") RedisRateLimiter authRateLimiter,
+            @Qualifier("authSessionRateLimiter") RedisRateLimiter authSessionRateLimiter,
             @Qualifier("sseConnectRateLimiter") RedisRateLimiter sseConnectRateLimiter,
             @Qualifier("userKeyResolver") KeyResolver userKeyResolver,
             @Qualifier("ipKeyResolver") KeyResolver ipKeyResolver
@@ -78,39 +81,48 @@ public class RouterConfig {
         routeRegistry.registerSecureRoute("common-service", "lb://common-service", commonPaths);
         routeRegistry.registerInsecureRoute("scheduling-service", "lb://scheduling-service", schedulePaths);
 
+        KeyResolver apiKeyResolver = RateLimitConfig.scoped("api", userKeyResolver);
         var locatorBuilder = builder.routes();
 
-        // 1) Endpoint public nhạy cảm: limit chặt theo IP, ưu tiên khớp trước (order -1)
-        locatorBuilder = locatorBuilder.route("auth-public", r -> r.order(-1)
-                .path(authPublicPaths)
+        // 1a) Auth nhạy cảm (chống brute-force): limit chặt theo IP, ưu tiên khớp trước (order -1)
+        locatorBuilder = locatorBuilder.route("auth-sensitive", r -> r.order(-1)
+                .path(authSensitivePaths)
                 .filters(f -> f.requestRateLimiter(c -> c
                         .setRateLimiter(authRateLimiter)
-                        .setKeyResolver(ipKeyResolver)))
+                        .setKeyResolver(RateLimitConfig.scoped("auth-sensitive", ipKeyResolver))))
                 .uri("lb://auth-service"));
 
-        // 2) SSE streams: kết nối dài, áp dụng sseConnectRateLimiter và tắt response-timeout toàn cục (-1)
+        // 1b) Auth vận hành phiên: limit mềm hơn theo IP (hỗ trợ NAT chi nhánh)
+        locatorBuilder = locatorBuilder.route("auth-session", r -> r.order(-1)
+                .path(authSessionPaths)
+                .filters(f -> f.requestRateLimiter(c -> c
+                        .setRateLimiter(authSessionRateLimiter)
+                        .setKeyResolver(RateLimitConfig.scoped("auth-session", ipKeyResolver))))
+                .uri("lb://auth-service"));
+
+        // 2) SSE streams: bucket riêng cho từng service, không đụng bucket API nghiệp vụ
         locatorBuilder = locatorBuilder.route("sse-common", r -> r.order(-1)
                 .path(ssePaths[0])
                 .filters(f -> f.requestRateLimiter(c -> c
                         .setRateLimiter(sseConnectRateLimiter)
-                        .setKeyResolver(userKeyResolver)))
+                        .setKeyResolver(RateLimitConfig.scoped("sse-common", userKeyResolver))))
                 .metadata(RouteMetadataUtils.RESPONSE_TIMEOUT_ATTR, -1)
                 .uri("lb://common-service"));
         locatorBuilder = locatorBuilder.route("sse-scheduling", r -> r.order(-1)
                 .path(ssePaths[1])
                 .filters(f -> f.requestRateLimiter(c -> c
                         .setRateLimiter(sseConnectRateLimiter)
-                        .setKeyResolver(userKeyResolver)))
+                        .setKeyResolver(RateLimitConfig.scoped("sse-scheduling", userKeyResolver))))
                 .metadata(RouteMetadataUtils.RESPONSE_TIMEOUT_ATTR, -1)
                 .uri("lb://scheduling-service"));
 
-        // 3) Các route nghiệp vụ: limit theo User (fallback IP)
+        // 3) Các route nghiệp vụ: chung bucket "api" theo User (fallback "api:ip:<ip>")
         for (Route route : routeRegistry.routes()) {
             locatorBuilder = locatorBuilder.route(route.getId(), spec -> spec
                     .path(route.getPaths())
                     .filters(f -> f.requestRateLimiter(c -> c
                             .setRateLimiter(defaultRateLimiter)
-                            .setKeyResolver(userKeyResolver)))
+                            .setKeyResolver(apiKeyResolver)))
                     .uri(route.getUri()));
         }
 
