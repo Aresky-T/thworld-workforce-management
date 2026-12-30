@@ -9,6 +9,7 @@ import type {
     ScheduleDetails,
     BranchSchedule,
     StaffSchedule,
+    StaffMonthlyWorkingHoursResponse,
     LeaveRequestResponse,
     LeaveRequestFilter,
     LeaveRequestCreateForm,
@@ -83,6 +84,15 @@ export class ScheduleServiceApi extends BaseServiceApi {
         return this.getWithAuth(
             `/api/v1/schedules/staff/${staffId}?startDate=${startDate}&endDate=${endDate}`
         );
+    }
+
+    getStaffMonthlyWorkingHours(
+        staffId: string,
+        year: number
+    ): ApiPromise<StaffMonthlyWorkingHoursResponse> {
+        return this.getWithAuth(`/api/v1/schedules/staff/${staffId}/monthly-hours`, {
+            params: { year },
+        });
     }
 
     // --- LEAVE REQUESTS ---
