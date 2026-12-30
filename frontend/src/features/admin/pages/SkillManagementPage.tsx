@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/apis';
 import toast from 'react-hot-toast';
-import { Edit2, Trash2 } from 'lucide-react';
 import { showConfirm } from '@/components/common/ConfirmModal';
 import { useTranslation } from 'react-i18next';
 import AdminLayout from '@/layouts/AdminLayout';
@@ -14,6 +13,7 @@ import type { Nullable } from '@/types/generic.type';
 import SkillDetailsModal from '../components/skill/SkillDetailsModal';
 import type { SortItem } from '@/types/api.types';
 import { buildSortParam } from '@/apis/config';
+import ActionButton from '@/components/common/ActionButton';
 
 export const SkillManagementPage = () => {
   const { t } = useTranslation();
@@ -229,27 +229,11 @@ export const SkillManagementPage = () => {
         ]}
         actionColumnRender={(skill) => (
           <div className="cell-actions" style={{ display: 'flex', gap: '0.5rem' }}>
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                handleOpenEdit(skill);
-              }}
-              className="btn btn-outline btn-sm"
-              title={t('common.action.edit')}
-            >
-              <Edit2 size={14} /> {t('common.action.edit')}
-            </button>
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                if (!skill.id) return;
-                handleDelete(skill.id, skill.name || '');
-              }}
-              className="btn btn-danger btn-sm"
-              title={t('common.action.delete')}
-            >
-              <Trash2 size={14} /> {t('common.action.delete')}
-            </button>
+            <ActionButton type="edit" onClick={() => handleOpenEdit(skill)} />
+            <ActionButton
+              type="delete"
+              onClick={() => skill.id && handleDelete(skill.id, skill.name || '')}
+            />
           </div>
         )}
         pagination={{

@@ -1,5 +1,6 @@
 import apis from '@/apis';
 import { buildSortParam } from '@/apis/config';
+import ActionButton from '@/components/common/ActionButton';
 import DataGrid from '@/components/common/DataGrid';
 import type { ShiftSwapResponse, WeekNavigation } from '@/features/manager/types/schedule.types';
 import { useStaffStore } from '@/store/useStaffStore';
@@ -7,7 +8,7 @@ import type { SortItem } from '@/types/api.types';
 import { formatDate, formatDateTime } from '@/utils/dateHelper';
 import { translateSwapStatus } from '@/utils/schedule';
 import { useQuery } from '@tanstack/react-query';
-import { CheckSquare, Eye } from 'lucide-react';
+import { CheckSquare } from 'lucide-react';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -174,13 +175,7 @@ const AcceptedRequestsGrid: React.FC<{
       ]}
       actionColumnRender={(req) => (
         <div className="cell-actions" style={{ display: 'flex', gap: '0.5rem' }}>
-          <button
-            onClick={() => handleSelect && handleSelect(req)}
-            className="btn btn-outline btn-sm text-nowrap"
-            title={t('common.action.view')}
-          >
-            <Eye size={14} /> {t('common.action.view')}
-          </button>
+          <ActionButton type="view" onClick={() => handleSelect?.(req)} />
         </div>
       )}
       pagination={{

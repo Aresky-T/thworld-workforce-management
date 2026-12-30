@@ -12,6 +12,8 @@ import DataGrid from '@/components/common/DataGrid';
 import type { SortItem } from '@/types/api.types';
 import { buildSortParam } from '@/apis/config';
 import CommonDatePicker from '@/components/common/CommonDatePicker';
+import ActionButton from '@/components/common/ActionButton';
+import { Signature } from 'lucide-react';
 
 export const StaffManagementPage = () => {
   const { t } = useTranslation();
@@ -289,16 +291,7 @@ export const StaffManagementPage = () => {
         ]}
         actionColumnRender={(staff: StaffResponse) => (
           <div className="cell-actions" style={{ display: 'flex', gap: '0.5rem' }}>
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                handleOpenEdit(staff);
-              }}
-              className="btn btn-outline btn-sm"
-              title={t('common.action.view')}
-            >
-              {t('common.action.view')}
-            </button>
+            <ActionButton type="view" onClick={() => handleOpenEdit(staff)} />
           </div>
         )}
         pagination={{
@@ -332,76 +325,64 @@ export const StaffManagementPage = () => {
                   name: `${t('manager.staffs.contractInfo')} (${contracts.length})`,
                   show: true,
                   component: (
-                    <div>
-                      <div className="d-flex justify-content-between align-items-center mb-3">
-                        <span className="fw-semibold">{t('manager.staffs.contractList')}</span>
-                      </div>
-
-                      <div
-                        className="table-container"
-                        style={{ maxHeight: '300px', overflowY: 'auto' }}
-                      >
-                        <table className="data-table">
-                          <thead>
-                            <tr>
-                              <th>{t('manager.staffs.contractType')}</th>
-                              <th>{t('manager.staffs.contractStart')}</th>
-                              <th>{t('manager.staffs.contractEnd')}</th>
-                              <th>{t('manager.staffs.minHours')}</th>
-                              <th>{t('manager.staffs.maxHours')}</th>
-                              <th>{t('common.table.actions')}</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {contracts.length === 0 ? (
-                              <tr>
-                                <td colSpan={6} className="text-center text-muted py-3">
-                                  {t('manager.staffs.noContract')}
-                                </td>
-                              </tr>
-                            ) : (
-                              contracts.map((c: any) => (
-                                <tr key={c.id}>
-                                  <td>
-                                    <span
-                                      className={`badge ${c.contractType === 'FULL_TIME' ? 'badge-primary' : 'badge-secondary'}`}
-                                    >
-                                      {c.contractType === 'FULL_TIME'
-                                        ? t('manager.staffs.contractFull')
-                                        : t('manager.staffs.contractPart')}
-                                    </span>
-                                  </td>
-                                  <td>{formatDate(c.effectiveFrom)}</td>
-                                  <td>
-                                    {formatDate(c.effectiveTo) || (
-                                      <span className="text-muted">
-                                        {t('manager.staffs.indefinite')}
-                                      </span>
-                                    )}
-                                  </td>
-                                  <td>{t('manager.staffs.hours', { count: c.minHoursPerWeek })}</td>
-                                  <td>{t('manager.staffs.hours', { count: c.maxHoursPerWeek })}</td>
-                                  <td>
-                                    <div
-                                      className="cell-actions"
-                                      style={{ display: 'flex', gap: '0.25rem' }}
-                                    >
-                                      <button
-                                        type="button"
-                                        onClick={() => handleOpenEditContract(c)}
-                                        className="btn btn-outline btn-sm"
-                                      >
-                                        {t('common.action.view')}
-                                      </button>
-                                    </div>
-                                  </td>
-                                </tr>
-                              ))
-                            )}
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
+                    <DataGrid
+                      showTitle
+                      title={t('manager.staffs.contractList')}
+                      titleIcon={<Signature size={20} />}
+                      rows={contracts}
+                      emptyDataText={t('manager.staffs.noContract')}
+                      loadingText={t('manager.staffs.loading')}
+                      showIndexColumn
+                      showActionColumn
+                      actionColumnHeader={t('common.table.actions')}
+                      columns={[
+                        {
+                          id: 'contractType',
+                          header: t('manager.staffs.contractType'),
+                          render: (c) => (
+                            <span
+                              className={`badge ${c.contractType === 'FULL_TIME' ? 'badge-primary' : 'badge-secondary'}`}
+                            >
+                              {c.contractType === 'FULL_TIME'
+                                ? t('manager.staffs.contractFull')
+                                : t('manager.staffs.contractPart')}
+                            </span>
+                          ),
+                        },
+                        {
+                          id: 'effectiveFrom',
+                          header: t('manager.staffs.contractStart'),
+                          render: (c) => (c.effectiveFrom ? formatDate(c.effectiveFrom) : '-'),
+                        },
+                        {
+                          id: 'effectiveTo',
+                          header: t('manager.staffs.contractEnd'),
+                          render: (c) =>
+                            c.effectiveTo
+                              ? formatDate(c.effectiveTo) || (
+                                  <span className="text-muted">
+                                    {t('manager.staffs.indefinite')}
+                                  </span>
+                                )
+                              : '-',
+                        },
+                        {
+                          id: 'minHoursPerWeek',
+                          header: t('manager.staffs.minHours'),
+                          render: (c) => t('manager.staffs.hours', { count: c.minHoursPerWeek }),
+                        },
+                        {
+                          id: 'maxHoursPerWeek',
+                          header: t('manager.staffs.maxHours'),
+                          render: (c) => t('manager.staffs.hours', { count: c.maxHoursPerWeek }),
+                        },
+                      ]}
+                      actionColumnRender={(c) => (
+                        <div className="cell-actions" style={{ display: 'flex', gap: '0.5rem' }}>
+                          <ActionButton type="view" onClick={() => handleOpenEditContract(c)} />
+                        </div>
+                      )}
+                    />
                   ),
                 },
               ]

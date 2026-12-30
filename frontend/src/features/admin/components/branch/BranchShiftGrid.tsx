@@ -1,3 +1,4 @@
+import ActionButton from '@/components/common/ActionButton';
 import showConfirm from '@/components/common/ConfirmModal';
 import DataGrid from '@/components/common/DataGrid';
 import type { ShiftResponse } from '@/types/common.types';
@@ -109,11 +110,9 @@ const BranchShiftGrid: React.FC<BranchShiftGridProps> = ({
       showActionColumn
       actionColumnRender={(shift) => (
         <div className="cell-actions" style={{ display: 'flex', gap: '0.5rem' }}>
-          <button type="button" onClick={() => onEdit(shift)} className="btn btn-outline btn-sm">
-            {t('common.action.edit')}
-          </button>
-          <button
-            type="button"
+          <ActionButton type="edit" onClick={() => onEdit(shift)} />
+          <ActionButton
+            type="delete"
             onClick={async () => {
               const confirm = await showConfirm(t('admin.branch.shift.deleteConfirm'), {
                 title: t('admin.branch.shift.deleteTitle'),
@@ -123,11 +122,8 @@ const BranchShiftGrid: React.FC<BranchShiftGridProps> = ({
               });
               if (confirm) onDelete(shift.id);
             }}
-            className="btn btn-danger btn-sm"
             disabled={deleteButtonDisabled}
-          >
-            {t('common.action.delete')}
-          </button>
+          />
         </div>
       )}
       pagination={{

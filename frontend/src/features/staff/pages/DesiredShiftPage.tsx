@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import api from '@/apis';
 import { formatDateVi, formatDateTimeVi, getApproveStatusLabelAndClass } from '@/utils/dateHelper';
-import { Eye } from 'lucide-react';
 import type { DesiredShiftResponse } from '@/types/schedule.types';
 import { useStaffStore } from '@/store/useStaffStore';
 import DesiredShiftRequestDetailsModal from '../components/desired/DesiredShiftRequestDetailsModal';
@@ -12,6 +11,7 @@ import DataGrid from '@/components/common/DataGrid';
 import AdminLayout from '@/layouts/AdminLayout';
 import type { SortItem } from '@/types/api.types';
 import { buildSortParam } from '@/apis/config';
+import ActionButton from '@/components/common/ActionButton';
 
 export const DesiredShiftPage = () => {
   const { t, i18n } = useTranslation();
@@ -278,16 +278,13 @@ export const DesiredShiftPage = () => {
         ]}
         actionColumnRender={(req) => (
           <div className="cell-actions" style={{ display: 'flex', gap: '0.5rem' }}>
-            <button
+            <ActionButton
+              type="view"
               onClick={() => {
                 setSelectedRequest(req);
                 setIsOpenDetails(true);
               }}
-              className="btn btn-outline btn-sm text-nowrap"
-              title={t('common.action.view') || ''}
-            >
-              <Eye size={12} /> {t('common.action.view')}
-            </button>
+            />
           </div>
         )}
         pagination={{

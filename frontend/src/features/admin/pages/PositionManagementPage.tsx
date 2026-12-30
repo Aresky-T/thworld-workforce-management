@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/apis';
 import toast from 'react-hot-toast';
-import { Edit2, Trash2 } from 'lucide-react';
 import { showConfirm } from '@/components/common/ConfirmModal';
 import { useTranslation } from 'react-i18next';
 import AdminLayout from '@/layouts/AdminLayout';
@@ -12,6 +11,7 @@ import { formatDateTimeVi } from '@/utils/dateHelper';
 import PositionDetailsModal from '../components/positions/PositionDetailsModal';
 import type { SortItem } from '@/types/api.types';
 import { buildSortParam } from '@/apis/config';
+import ActionButton from '@/components/common/ActionButton';
 
 export const PositionManagementPage = () => {
   const { t } = useTranslation();
@@ -58,9 +58,7 @@ export const PositionManagementPage = () => {
       queryClient.invalidateQueries({ queryKey: ['positionsManagerList'] });
     },
     onError: (err: any) => {
-      toast.error(
-        err?.error?.message || err.message || t('admin.position.deleteError')
-      );
+      toast.error(err?.error?.message || err.message || t('admin.position.deleteError'));
     },
   });
 
@@ -198,27 +196,11 @@ export const PositionManagementPage = () => {
         ]}
         actionColumnRender={(pos) => (
           <div className="cell-actions" style={{ display: 'flex', gap: '0.5rem' }}>
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                handleOpenEdit(pos);
-              }}
-              className="btn btn-outline btn-sm"
-              title={t('common.action.edit')}
-            >
-              <Edit2 size={14} /> {t('common.action.edit')}
-            </button>
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                if (!pos.id) return;
-                handleDelete(pos.id, pos.name || '');
-              }}
-              className="btn btn-danger btn-sm"
-              title={t('common.action.delete')}
-            >
-              <Trash2 size={14} /> {t('common.action.delete')}
-            </button>
+            <ActionButton type="edit" onClick={() => handleOpenEdit(pos)} />
+            <ActionButton
+              type="delete"
+              onClick={() => pos.id && handleDelete(pos.id, pos.name || '')}
+            />
           </div>
         )}
         pagination={{

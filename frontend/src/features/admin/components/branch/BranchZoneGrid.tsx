@@ -1,3 +1,4 @@
+import ActionButton from '@/components/common/ActionButton';
 import showConfirm from '@/components/common/ConfirmModal';
 import DataGrid from '@/components/common/DataGrid';
 import type { ZoneResponse } from '@/types/common.types';
@@ -70,11 +71,10 @@ const BranchZoneGrid: React.FC<BranchZoneGridProps> = ({
       showActionColumn
       actionColumnRender={(zone) => (
         <div className="cell-actions" style={{ display: 'flex', gap: '0.5rem' }}>
-          <button type="button" onClick={() => onEdit(zone)} className="btn btn-outline btn-sm">
-            {t('common.action.edit')}
-          </button>
-          <button
-            type="button"
+          <ActionButton type="edit" onClick={() => onEdit(zone)} />
+          <ActionButton
+            type="delete"
+            disabled={deleteButtonDisabled}
             onClick={async () => {
               const confirm = await showConfirm(t('admin.branch.zone.deleteConfirm'), {
                 title: t('admin.branch.zone.deleteTitle'),
@@ -84,11 +84,7 @@ const BranchZoneGrid: React.FC<BranchZoneGridProps> = ({
               });
               if (confirm) onDelete(zone.id);
             }}
-            className="btn btn-danger btn-sm"
-            disabled={deleteButtonDisabled}
-          >
-            {t('common.action.delete')}
-          </button>
+          />
         </div>
       )}
       pagination={{

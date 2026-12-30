@@ -4,13 +4,14 @@ import type { ShiftSwapResponse, WeekNavigation } from '@/features/manager/types
 import { useStaffStore } from '@/store/useStaffStore';
 import { formatDate, formatDateTime } from '@/utils/dateHelper';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Eye, Users } from 'lucide-react';
+import { Users } from 'lucide-react';
 import React, { useState } from 'react';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { resolveIdempotencyErrorMessage } from '@/utils/idempotency';
 import DataGrid from '@/components/common/DataGrid';
 import type { SortItem } from '@/types/api.types';
+import ActionButton from '@/components/common/ActionButton';
 
 const AvailableRequestsGrid: React.FC<{
   week: WeekNavigation;
@@ -192,20 +193,12 @@ const AvailableRequestsGrid: React.FC<{
       ]}
       actionColumnRender={(req) => (
         <div className="cell-actions">
-          <button
-            onClick={() => handleSelect && handleSelect(req)}
-            className="btn btn-outline btn-sm text-nowrap"
-            title={t('common.action.view')}
-          >
-            <Eye size={14} /> {t('common.action.view')}
-          </button>
-          <button
+          <ActionButton type="view" onClick={() => handleSelect?.(req)} />
+          <ActionButton
+            type="accept"
             onClick={() => handleAccept(req, req.swapType === 'SWAP')}
-            className="btn btn-success btn-sm text-nowrap d-inline-flex align-items-center gap-1"
             disabled={acceptMutation.isPending}
-          >
-            <Check size={14} /> {t('staff.swap.btnAccept')}
-          </button>
+          />
         </div>
       )}
       pagination={{

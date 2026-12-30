@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { Edit2, Trash2, Shield } from 'lucide-react';
+import { Shield } from 'lucide-react';
 import { showConfirm } from '@/components/common/ConfirmModal';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '@/store/useAuthStore';
@@ -13,6 +13,7 @@ import UserDetailsModal from '../components/user/UserDetailsModal';
 import apis from '@/apis';
 import type { SortItem } from '@/types/api.types';
 import { buildSortParam } from '@/apis/config';
+import ActionButton from '@/components/common/ActionButton';
 
 export const UserManagementPage = () => {
   const { t } = useTranslation();
@@ -224,20 +225,11 @@ export const UserManagementPage = () => {
             );
           return (
             <div className="cell-actions" style={{ display: 'flex', gap: '0.5rem' }}>
-              <button
-                onClick={() => handleOpenEdit(user)}
-                className="btn btn-outline btn-sm"
-                title={t('common.action.edit')}
-              >
-                <Edit2 size={12} /> {t('common.action.edit')}
-              </button>
-              <button
-                onClick={() => handleDelete(user.id || '', user.username || '')}
-                className="btn btn-danger btn-sm"
-                title={t('common.action.delete')}
-              >
-                <Trash2 size={12} /> {t('common.action.delete')}
-              </button>
+              <ActionButton type="edit" onClick={() => handleOpenEdit(user)} />
+              <ActionButton
+                type="delete"
+                onClick={() => user.id && handleDelete(user.id, user.username || '')}
+              />
             </div>
           );
         }}

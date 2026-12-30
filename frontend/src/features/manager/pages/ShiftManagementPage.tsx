@@ -10,6 +10,7 @@ import FilterPanel from '@/components/common/FilterPanel';
 import DataGrid from '@/components/common/DataGrid';
 import type { SortItem } from '@/types/api.types';
 import { buildSortParam } from '@/apis/config';
+import ActionButton from '@/components/common/ActionButton';
 
 export const ShiftManagementPage = () => {
   const { t } = useTranslation();
@@ -348,16 +349,7 @@ export const ShiftManagementPage = () => {
         ]}
         actionColumnRender={(shift: any) => (
           <div className="cell-actions" style={{ display: 'flex', gap: '0.5rem' }}>
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                handleOpenEdit(shift);
-              }}
-              className="btn btn-outline btn-sm"
-              title={t('common.action.view')}
-            >
-              {t('common.action.view')}
-            </button>
+            <ActionButton type="view" onClick={() => handleOpenEdit(shift)} />
           </div>
         )}
         pagination={{

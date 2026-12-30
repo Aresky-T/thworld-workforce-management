@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/apis';
 import toast from 'react-hot-toast';
-import { Edit2, Trash2, Bell } from 'lucide-react';
+import { Bell } from 'lucide-react';
 import { showConfirm } from '@/components/common/ConfirmModal';
 import { useTranslation } from 'react-i18next';
 import AdminLayout from '@/layouts/AdminLayout';
@@ -16,6 +16,7 @@ import type {
 import NotificationTemplateDetailsModal from '../components/notification/NotificationTemplateDetailsModal';
 import type { SortItem } from '@/types/api.types';
 import { buildSortParam } from '@/apis/config';
+import ActionButton from '@/components/common/ActionButton';
 
 export const NotificationTemplateManagementPage = () => {
   const { t } = useTranslation();
@@ -290,28 +291,8 @@ export const NotificationTemplateManagementPage = () => {
         ]}
         actionColumnRender={(tpl) => (
           <div className="cell-actions" style={{ display: 'flex', gap: '0.5rem' }}>
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                handleOpenEdit(tpl);
-              }}
-              className="btn btn-outline btn-sm d-flex align-items-center gap-1"
-              title={t('common.action.edit') || ''}
-            >
-              <Edit2 size={12} />
-              <span>{t('common.action.edit')}</span>
-            </button>
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                handleDelete(tpl.id, tpl.code);
-              }}
-              className="btn btn-danger btn-sm d-flex align-items-center gap-1"
-              title={t('common.action.delete') || ''}
-            >
-              <Trash2 size={12} />
-              <span>{t('common.action.delete')}</span>
-            </button>
+            <ActionButton type="edit" onClick={() => handleOpenEdit(tpl)} />
+            <ActionButton type="delete" onClick={() => tpl.id && handleDelete(tpl.id, tpl.code)} />
           </div>
         )}
         pagination={{

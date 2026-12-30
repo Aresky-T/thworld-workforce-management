@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '@/apis';
 import toast from 'react-hot-toast';
-import { Edit2, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { showConfirm } from '@/components/common/ConfirmModal';
 import AdminLayout from '@/layouts/AdminLayout';
@@ -12,6 +11,7 @@ import ViewFuncDetailsModal from '../components/viewfunctions/ViewFuncDetailsMod
 import type { SortItem } from '@/types/api.types';
 import { buildSortParam } from '@/apis/config';
 import ViewFuncFilter from '../components/viewfunctions/ViewFuncFilter';
+import ActionButton from '@/components/common/ActionButton';
 
 export const ViewFunctionPage = () => {
   const { t } = useTranslation();
@@ -262,27 +262,11 @@ export const ViewFunctionPage = () => {
         ]}
         actionColumnRender={(vf) => (
           <div className="cell-actions" style={{ display: 'flex', gap: '0.5rem' }}>
-            <button
-              className="btn btn-sm btn-outline"
-              title={t('common.action.edit')}
-              onClick={(e) => {
-                e.stopPropagation();
-                handleOpenEdit(vf);
-              }}
-            >
-              <Edit2 size={12} /> {t('common.action.edit')}
-            </button>
-            <button
-              className="btn btn-sm btn-danger"
-              title={t('common.action.delete')}
-              onClick={(e) => {
-                e.stopPropagation();
-                if (!vf || !vf.id || !vf.code) return;
-                handleDelete(vf.id, vf.code);
-              }}
-            >
-              <Trash2 size={12} /> {t('common.action.delete')}
-            </button>
+            <ActionButton type="edit" onClick={() => handleOpenEdit(vf)} />
+            <ActionButton
+              type="delete"
+              onClick={() => vf.id && handleDelete(vf.id, vf.code || '')}
+            />
           </div>
         )}
         pagination={{

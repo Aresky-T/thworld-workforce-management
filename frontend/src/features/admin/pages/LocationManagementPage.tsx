@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/apis';
 import toast from 'react-hot-toast';
-import { Edit2, Trash2, MapPin } from 'lucide-react';
+import { MapPin } from 'lucide-react';
 import { showConfirm } from '@/components/common/ConfirmModal';
 import { useTranslation } from 'react-i18next';
 import AdminLayout from '@/layouts/AdminLayout';
@@ -11,6 +11,7 @@ import DataGrid from '@/components/common/DataGrid';
 import type { SortItem } from '@/types/api.types';
 import { buildSortParam } from '@/apis/config';
 import LocationDetailsModal from '../components/location/LocationDetailsModal';
+import ActionButton from '@/components/common/ActionButton';
 
 export const LocationManagementPage = () => {
   const { t } = useTranslation();
@@ -222,27 +223,16 @@ export const LocationManagementPage = () => {
         ]}
         actionColumnRender={(loc) => (
           <div className="cell-actions" style={{ display: 'flex', gap: '0.5rem' }}>
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                handleOpenEdit(loc);
-              }}
-              className="btn btn-outline btn-sm"
-              title={t('common.action.edit') || ''}
-            >
-              <Edit2 size={12} /> {t('common.action.edit')}
-            </button>
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                if (!loc.id) return;
-                handleDelete(loc.id, loc.nameVn || '');
-              }}
-              className="btn btn-danger btn-sm"
-              title={t('common.action.delete') || ''}
-            >
-              <Trash2 size={12} /> {t('common.action.delete')}
-            </button>
+            <ActionButton
+              type="edit"
+              tooltip={t('admin.location.editTooltip')}
+              onClick={() => handleOpenEdit(loc)}
+            />
+            <ActionButton
+              type="delete"
+              tooltip={t('admin.location.deleteTooltip')}
+              onClick={() => loc.id && handleDelete(loc.id, loc.nameVn || '')}
+            />
           </div>
         )}
         pagination={{

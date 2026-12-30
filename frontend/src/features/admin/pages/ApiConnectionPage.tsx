@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/apis';
 import toast from 'react-hot-toast';
-import { Edit2, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { showConfirm } from '@/components/common/ConfirmModal';
 import AdminLayout from '@/layouts/AdminLayout';
@@ -12,6 +11,7 @@ import ApiConnectionDetailsModal from '../components/apiconnections/ApiConnectio
 import type { SortItem } from '@/types/api.types';
 import { buildSortParam } from '@/apis/config';
 import ApiConnectionFilter from '../components/apiconnections/ApiConnectionFilter';
+import ActionButton from '@/components/common/ActionButton';
 
 export const ApiConnectionPage = () => {
   const { t } = useTranslation();
@@ -210,28 +210,15 @@ export const ApiConnectionPage = () => {
         ]}
         actionColumnRender={(apiItem) => (
           <div className="cell-actions" style={{ display: 'flex', gap: '0.5rem' }}>
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                handleOpenEdit(apiItem);
-              }}
-              className="btn btn-outline btn-sm"
-              title={t('common.action.edit')}
-            >
-              <Edit2 size={12} /> {t('common.action.edit')}
-            </button>
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
+            <ActionButton type="edit" onClick={() => handleOpenEdit(apiItem)} />
+            <ActionButton
+              type="delete"
+              onClick={() => {
                 const { id, endpoint, method } = apiItem;
                 if (!id || !endpoint || !method) return;
                 handleDelete(id, endpoint, method);
               }}
-              className="btn btn-danger btn-sm"
-              title={t('common.action.delete')}
-            >
-              <Trash2 size={12} /> {t('common.action.delete')}
-            </button>
+            />
           </div>
         )}
         pagination={{

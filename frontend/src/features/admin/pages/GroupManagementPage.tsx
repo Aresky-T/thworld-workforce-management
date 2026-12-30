@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/apis';
 import toast from 'react-hot-toast';
-import { Edit2, Trash2 } from 'lucide-react';
 import { showConfirm } from '@/components/common/ConfirmModal';
 import { useTranslation } from 'react-i18next';
 import type { GroupCreateForm, GroupResponse } from '@/types/auth.types';
@@ -14,6 +13,7 @@ import type { SortItem } from '@/types/api.types';
 import { buildSortParam } from '@/apis/config';
 import AdminLayout from '@/layouts/AdminLayout';
 import { useAuthStore } from '@/store/useAuthStore';
+import ActionButton from '@/components/common/ActionButton';
 
 export const GroupManagementPage = () => {
   const { t } = useTranslation();
@@ -25,7 +25,7 @@ export const GroupManagementPage = () => {
   const [size, setSize] = useState(10);
   const [sorts, setSorts] = useState<SortItem[]>([
     { colId: 'modifiedAt', direction: 'desc' },
-    { colId: 'createdAt', direction: 'desc' }
+    { colId: 'createdAt', direction: 'desc' },
   ]);
 
   // Actual search query states
@@ -289,20 +289,16 @@ export const GroupManagementPage = () => {
           return (
             !isProtected && (
               <div className="cell-actions" style={{ display: 'flex', gap: '0.5rem' }}>
-                <button
+                <ActionButton
+                  type="edit"
+                  tooltip={t('admin.group.editTooltip')}
                   onClick={() => handleOpenEdit(group)}
-                  className="btn btn-outline btn-sm"
-                  title={t('admin.group.editTooltip')}
-                >
-                  <Edit2 size={12} /> {t('common.action.edit')}
-                </button>
-                <button
+                />
+                <ActionButton
+                  type="delete"
+                  tooltip={t('admin.group.deleteTooltip')}
                   onClick={() => group.id && handleDelete(group.id, group.code || '')}
-                  className="btn btn-danger btn-sm"
-                  title={t('admin.group.deleteTooltip')}
-                >
-                  <Trash2 size={12} /> {t('common.action.delete')}
-                </button>
+                />
               </div>
             )
           );

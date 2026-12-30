@@ -5,6 +5,7 @@ import DataGrid from '@/components/common/DataGrid';
 import type { UserInfo } from '@/store/useAuthStore';
 import type { GroupDetailsUserInfo } from '@/types/auth.types';
 import GroupMemberLookupModal from './GroupMemberLookupModal';
+import ActionButton from '@/components/common/ActionButton';
 
 type GroupDetailsMembersTabProps = {
   isLookupOpen: boolean;
@@ -57,14 +58,12 @@ const GroupDetailsMembersTab: React.FC<GroupDetailsMembersTabProps> = ({
   return (
     <div>
       <div className="d-flex justify-content-end align-items-center mb-3">
-        <button
-          type="button"
+        <ActionButton
+          type="create"
+          icon={<UserPlus size={14} />}
+          text={t('admin.group.memberAddBtn')}
           onClick={() => setIsLookupOpen(true)}
-          className="btn btn-primary btn-sm d-inline-flex align-items-center gap-1"
-        >
-          <UserPlus size={14} />
-          {t('admin.group.memberAddBtn')}
-        </button>
+        />
       </div>
 
       <DataGrid<GroupDetailsUserInfo>
@@ -116,13 +115,12 @@ const GroupDetailsMembersTab: React.FC<GroupDetailsMembersTabProps> = ({
           return (
             canRemove && (
               <div className="cell-actions" style={{ justifyContent: 'center' }}>
-                <button
-                  type="button"
+                <ActionButton
+                  type="delete"
+                  icon={<X size={14} />}
+                  text={t('admin.group.removeMemberBtn')}
                   onClick={() => member.id && onRemoveUser(member.id)}
-                  className="btn btn-danger btn-sm"
-                >
-                  <X size={14}/> {t('admin.group.removeMemberBtn')}
-                </button>
+                />
               </div>
             )
           );

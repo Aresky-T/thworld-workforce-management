@@ -9,7 +9,6 @@ import {
   formatDateTimeVi,
 } from '@/utils/dateHelper';
 // import { showConfirm } from '@/components/common/ConfirmModal';
-import { Eye } from 'lucide-react';
 import { useStaffStore } from '@/store/useStaffStore';
 import LeaveRequestFormModal from '../components/leave/LeaveRequestFormModal';
 import FilterPanel from '@/components/common/FilterPanel';
@@ -17,6 +16,7 @@ import DataGrid from '@/components/common/DataGrid';
 import AdminLayout from '@/layouts/AdminLayout';
 import type { SortItem } from '@/types/api.types';
 import { buildSortParam } from '@/apis/config';
+import ActionButton from '@/components/common/ActionButton';
 
 export const LeaveRequestPage = () => {
   const { t } = useTranslation();
@@ -277,13 +277,7 @@ export const LeaveRequestPage = () => {
         ]}
         actionColumnRender={(req) => (
           <div className="cell-actions" style={{ display: 'flex', gap: '0.5rem' }}>
-            <button
-              onClick={() => setSelectedRequest(req)}
-              className="btn btn-outline btn-sm text-nowrap"
-              title={t('common.action.view') || ''}
-            >
-              <Eye size={12} /> {t('common.action.view')}
-            </button>
+            <ActionButton type="view" onClick={() => setSelectedRequest(req)} />
           </div>
         )}
         pagination={{

@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import StaffContractModal from './StaffContractModal';
 import type { StaffContractCreateForm, StaffContractResponse } from '@/types/common.types';
 import DataGrid from '@/components/common/DataGrid';
+import ActionButton from '@/components/common/ActionButton';
 
 const StaffContractsGrid: React.FC<{ staff: StaffResponse | null }> = ({ staff }) => {
   const { t } = useTranslation();
@@ -124,13 +125,11 @@ const StaffContractsGrid: React.FC<{ staff: StaffResponse | null }> = ({ staff }
       <div>
         <div className="d-flex justify-content-between align-items-center mb-3">
           <span className="fw-semibold">{t('admin.staff.contract.historyTitle')}</span>
-          <button
-            type="button"
+          <ActionButton
+            type="create"
+            text={t('admin.staff.contract.addNew')}
             onClick={handleOpenCreateContract}
-            className="btn btn-primary btn-sm"
-          >
-            {t('admin.staff.contract.addNew')}
-          </button>
+          />
         </div>
         <DataGrid<StaffContractResponse>
           rows={contracts}
@@ -191,15 +190,11 @@ const StaffContractsGrid: React.FC<{ staff: StaffResponse | null }> = ({ staff }
           showActionColumn
           actionColumnRender={(c) => (
             <div className="cell-actions" style={{ display: 'flex', gap: '0.75rem' }}>
-              <button
-                type="button"
-                onClick={() => handleOpenEditContract(c)}
-                className="btn btn-outline btn-sm"
-              >
-                {t('common.action.edit')}
-              </button>
-              <button
-                type="button"
+              <ActionButton type="edit" onClick={() => handleOpenEditContract(c)} />
+              <ActionButton
+                type="delete"
+                disabled={deleteContractMutation.isPending}
+                text={t('admin.staff.contract.voidBtn')}
                 onClick={async () => {
                   const confirm = await showConfirm(t('admin.staff.contract.deleteConfirm'), {
                     title: t('admin.staff.contract.deleteTitle'),
@@ -211,11 +206,7 @@ const StaffContractsGrid: React.FC<{ staff: StaffResponse | null }> = ({ staff }
                     deleteContractMutation.mutate(c.id);
                   }
                 }}
-                className="btn btn-danger btn-sm"
-                disabled={deleteContractMutation.isPending}
-              >
-                {t('admin.staff.contract.voidBtn')}
-              </button>
+              />
             </div>
           )}
           pagination={{

@@ -9,6 +9,7 @@ import FilterPanel from '@/components/common/FilterPanel';
 import DataGrid from '@/components/common/DataGrid';
 import type { SortItem } from '@/types/api.types';
 import { buildSortParam } from '@/apis/config';
+import ActionButton from '@/components/common/ActionButton';
 
 export const SkillManagementPage = () => {
   const { t } = useTranslation();
@@ -247,16 +248,7 @@ export const SkillManagementPage = () => {
         ]}
         actionColumnRender={(skill: any) => (
           <div className="cell-actions" style={{ display: 'flex', gap: '0.5rem' }}>
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                handleOpenEdit(skill);
-              }}
-              className="btn btn-outline btn-sm"
-              title={t('common.action.view')}
-            >
-              {t('common.action.view')}
-            </button>
+            <ActionButton type="view" onClick={() => handleOpenEdit(skill)} />
           </div>
         )}
         pagination={{

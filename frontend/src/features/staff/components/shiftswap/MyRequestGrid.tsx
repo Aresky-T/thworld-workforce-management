@@ -5,7 +5,7 @@ import { useStaffStore } from '@/store/useStaffStore';
 import type { ShiftResponse } from '@/types/common.types';
 import { formatDate, formatDateTime } from '@/utils/dateHelper';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CircleX, Eye, Trash2, User } from 'lucide-react';
+import { CircleX, User } from 'lucide-react';
 import React, { useState } from 'react';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
@@ -14,6 +14,7 @@ import { translateSwapStatus } from '@/utils/schedule';
 import type { SortItem } from '@/types/api.types';
 import { buildSortParam } from '@/apis/config';
 import DataGrid from '@/components/common/DataGrid';
+import ActionButton from '@/components/common/ActionButton';
 
 const MyRequestGrid: React.FC<{
   week: WeekNavigation;
@@ -279,32 +280,25 @@ const MyRequestGrid: React.FC<{
 
         return (
           <div className="cell-actions" style={{ display: 'flex', gap: '0.5rem' }}>
-            <button
-              onClick={() => handleSelect && handleSelect(req)}
-              className="btn btn-outline btn-sm text-nowrap"
-              title={t('common.action.view')}
-            >
-              <Eye size={14} /> {t('common.action.view')}
-            </button>
-            {canCancel && (
-              <button
-                onClick={() => handleCancel(req)}
-                className="btn btn-warning btn-sm text-nowrap"
-                title={t('staff.swap.cancelTitle')}
-                disabled={cancelMutation.isPending}
-              >
-                <CircleX size={14} /> {t('common.action.cancel')}
-              </button>
-            )}
-            {canDelete && (
-              <button
-                onClick={() => handleDelete(req)}
-                className="btn btn-danger btn-sm text-nowrap"
-                title={t('staff.swap.deleteTitle')}
-              >
-                <Trash2 size={14} /> {t('common.action.delete')}
-              </button>
-            )}
+            <ActionButton type="view" onClick={() => handleSelect?.(req)} />
+            <ActionButton
+              type="custom"
+              text={t('common.action.cancel')}
+              tooltip={t('staff.swap.cancelTitle')}
+              icon={<CircleX size={12} />}
+              onClick={() => handleCancel(req)}
+              disabled={!canCancel || cancelMutation.isPending}
+              visible={canCancel}
+              className="btn-warning"
+            />
+            <ActionButton
+              type="delete"
+              text={t('common.action.delete')}
+              tooltip={t('staff.swap.deleteTitle')}
+              onClick={() => handleDelete(req)}
+              disabled={!canDelete || deleteMutation.isPending}
+              visible={canDelete}
+            />
           </div>
         );
       }}

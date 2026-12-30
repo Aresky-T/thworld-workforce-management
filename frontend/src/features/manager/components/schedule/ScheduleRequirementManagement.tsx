@@ -1,5 +1,4 @@
 import React, { useMemo } from 'react';
-import { Edit2, Trash2 } from 'lucide-react';
 import type {
   ScheduleDataState,
   ScheduleRequirementFilter,
@@ -10,6 +9,7 @@ import RequirementFormModal from './RequirementFormModal';
 import FilterPanel, { type FilterFieldConfig } from '@/components/common/FilterPanel';
 import DataGrid from '@/components/common/DataGrid';
 import AdminLayout from '@/layouts/AdminLayout';
+import ActionButton from '@/components/common/ActionButton';
 
 interface ScheduleRequirementsProps {
   schedule: ScheduleDataState;
@@ -306,22 +306,17 @@ const ScheduleRequirementManagement: React.FC<ScheduleRequirementsProps> = ({ re
           },
         ]}
         actionColumnRender={(item) => (
-          <div className="cell-actions">
-            <button
+          <div className="cell-actions" style={{ display: 'flex', gap: '0.5rem' }}>
+            <ActionButton
+              type="edit"
+              text={t('manager.schedule.configModal.editBtn')}
               onClick={() => req.handleOpenEditReq(item, schedule.zonesCache, schedule.shiftsCache)}
-              className="btn btn-outline btn-sm"
-              title={t('manager.schedule.configModal.editBtn')}
-              style={{ marginRight: '4px' }}
-            >
-              <Edit2 size={12} /> {t('manager.schedule.configModal.editBtn')}
-            </button>
-            <button
-              onClick={() => req.handleDeleteReq(item.id, item.name)}
-              className="btn btn-danger btn-sm"
-              title={t('manager.schedule.configModal.deleteBtn')}
-            >
-              <Trash2 size={12} /> {t('manager.schedule.configModal.deleteBtn')}
-            </button>
+            />
+            <ActionButton
+              type="delete"
+              text={t('manager.schedule.configModal.deleteBtn')}
+              onClick={() => item.id && req.handleDeleteReq(item.id, item.name)}
+            />
           </div>
         )}
         pagination={{
