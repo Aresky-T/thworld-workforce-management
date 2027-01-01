@@ -4,7 +4,7 @@ import { AppRoutes } from './router/AppRoutes';
 import events, { AUTH_EVENTS } from './events';
 import { useAuthStore } from './store/useAuthStore';
 import apis from './apis';
-import { closeSSEConnection } from './sse';
+import { closeSchedulingSSEConnection, closeSSEConnection } from './sse';
 import { useSchedulingStream } from './sse/hooks/useSchedulingStream';
 import { useNotificationStream } from './sse/hooks/useNotificationStream';
 import { useStaffStore } from './store/useStaffStore';
@@ -58,6 +58,7 @@ function App() {
       } finally {
         if (username) {
           closeSSEConnection(username);
+          closeSchedulingSSEConnection(username);
         }
         logout();
       }
