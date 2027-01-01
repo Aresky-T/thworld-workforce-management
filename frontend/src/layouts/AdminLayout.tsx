@@ -1,3 +1,4 @@
+import ActionButton from '@/components/common/ActionButton';
 import { Plus } from 'lucide-react';
 import React, { type PropsWithChildren } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -51,14 +52,12 @@ const AdminLayout: React.FC<PropsWithChildren<AdminLayoutProps>> = ({
         <div className="d-flex align-items-center gap-2">
           {extraHeaderActions}
           {onAdd && (
-            <button
-              type="button"
+            <ActionButton
+              type="create"
+              text={addLabel || t('common.action.create', 'Thêm mới')}
+              icon={addIcon}
               onClick={onAdd}
-              className="btn btn-primary btn-sm d-flex align-items-center gap-2"
-            >
-              {addIcon}
-              <span>{addLabel || t('admin.staff.addNew', 'Thêm mới')}</span>
-            </button>
+            />
           )}
         </div>
       </div>
