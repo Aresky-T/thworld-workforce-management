@@ -9,6 +9,7 @@ import { useSchedulingStream } from './sse/hooks/useSchedulingStream';
 import { useNotificationStream } from './sse/hooks/useNotificationStream';
 import { useStaffStore } from './store/useStaffStore';
 import { useNavigationGuard } from './store/useNavigationGuardStore';
+import { initThemeSync } from './utils/theme';
 
 function App() {
   const { userInfo, activeRole, accessToken, getActiveGroup, logout } = useAuthStore();
@@ -20,6 +21,11 @@ function App() {
 
   useNotificationStream(); // Kết nối common-service SSE
   useSchedulingStream(); // Kết nối scheduling-service SSE
+
+  // Synchronize light/dark/system theme on boot, OS preference change, and cross-tab storage updates
+  useEffect(() => {
+    return initThemeSync();
+  }, []);
 
   useEffect(() => {
     function fetchStaffInfo() {

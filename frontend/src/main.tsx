@@ -2,7 +2,9 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
-import 'bootstrap/dist/css/bootstrap.min.css';
+import '@/styles/tokens.css';
+import '@/styles/reset.css';
+import '@/styles/utilities.css';
 import '@/styles/app.css';
 import '@/styles/form-controls.css';
 import '@/styles/layout.css';
@@ -17,7 +19,8 @@ import App from './App.tsx';
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      refetchOnWindowFocus: false, // Prevents automatic refetching on window focus in production
+      staleTime: 30_000,
+      refetchOnWindowFocus: false,
       retry: (failureCount, error: any) => {
         if (error?.status === 429) return false;
         return failureCount < 1;

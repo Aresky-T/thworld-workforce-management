@@ -1,0 +1,470 @@
+/* === Global System Theme Tokens === */
+
+:root,
+:root[data-theme="light"] {
+  /* ── 1. Color Primitives ── */
+  --indigo-50: #EEF2FF;
+  --indigo-100: #E0E7FF;
+  --indigo-200: #C7D2FE;
+  --indigo-300: #A5B4FC;
+  --indigo-400: #818CF8;
+  --indigo-500: #6366F1;
+  --indigo-600: #4F46E5;
+  --indigo-700: #4338CA;
+  --indigo-800: #3730A3;
+  --indigo-900: #312E81;
+  --indigo-950: #1E1B4B;
+
+  --slate-50: #F8FAFC;
+  --slate-100: #F1F5F9;
+  --slate-200: #E2E8F0;
+  --slate-300: #CBD5E1;
+  --slate-400: #94A3B8;
+  --slate-500: #64748B;
+  --slate-600: #475569;
+  --slate-700: #334155;
+  --slate-800: #1E293B;
+  --slate-900: #0F172A;
+
+  --emerald-50: #ECFDF5;
+  --emerald-100: #D1FAE5;
+  --emerald-400: #34D399;
+  --emerald-500: #10B981;
+  --emerald-600: #059669;
+  --emerald-700: #047857;
+  --emerald-800: #065F46;
+
+  --amber-50: #FFFBEB;
+  --amber-100: #FEF3C7;
+  --amber-400: #FBBF24;
+  --amber-500: #F59E0B;
+  --amber-600: #D97706;
+  --amber-800: #92400E;
+
+  --red-50: #FEF2F2;
+  --red-100: #FEE2E2;
+  --red-400: #F87171;
+  --red-600: #DC2626;
+  --red-700: #B91C1C;
+
+  --sky-400: #38BDF8;
+  --violet-50: #F5F3FF;
+
+  /* ── 2. Semantic Tokens (Light Mode Default) ── */
+  --color-primary: #4F46E5;
+  --color-primary-hover: #4338CA;
+  --color-primary-text: #4338CA;
+  --color-primary-soft: rgba(79, 70, 229, 0.08);
+  --color-primary-soft-hover: rgba(79, 70, 229, 0.14);
+  --color-primary-border: rgba(79, 70, 229, 0.24);
+  --color-on-primary: #FFFFFF;
+
+  --color-background: #F8FAFC;
+  --color-surface: #FFFFFF;
+  --color-surface-subtle: #F1F5F9;
+  --color-surface-hover: #F1F5F9;
+  --color-surface-active: #E2E8F0;
+  --color-surface-elevated: #FFFFFF;
+
+  --color-input-bg: #FFFFFF;
+  --color-input-bg-hover: #FAFBFF;
+  --color-input-bg-focus: #FFFFFF;
+  --color-input-bg-disabled: #F1F5F9;
+  --color-input-border: #CBD5E1;
+  --color-input-border-hover: #818CF8;
+  --color-input-border-disabled: #CBD5E1;
+  --color-placeholder: #64748B;
+
+  --color-text: #0F172A;
+  --color-text-muted: #475569;
+  --color-text-subtle: #64748B;
+
+  --color-border: #E2E8F0;
+  --color-border-strong: #CBD5E1;
+  --color-divider: rgba(15, 23, 42, 0.08);
+
+  --color-create: #047857;
+  --color-create-hover: #065F46;
+  --color-success: #059669;
+  --color-success-text: #047857;
+  --color-success-soft: rgba(5, 150, 105, 0.10);
+  --color-success-border: rgba(5, 150, 105, 0.28);
+
+  --color-warning: #F59E0B;
+  --color-warning-hover: #D97706;
+  --color-warning-text: #92400E;
+  --color-warning-soft: rgba(245, 158, 11, 0.12);
+  --color-warning-border: rgba(217, 119, 6, 0.32);
+  --color-on-warning: #0F172A;
+
+  --color-destructive: #DC2626;
+  --color-destructive-hover: #B91C1C;
+  --color-destructive-text: #B91C1C;
+  --color-destructive-soft: rgba(220, 38, 38, 0.10);
+  --color-destructive-border: rgba(220, 38, 38, 0.28);
+  --color-on-destructive: #FFFFFF;
+
+  --color-secondary: #64748B;
+  --color-secondary-soft: rgba(15, 23, 42, 0.05);
+  --color-secondary-soft-hover: rgba(15, 23, 42, 0.10);
+
+  --color-overlay: rgba(15, 23, 42, 0.45);
+  --color-ring: #4F46E5;
+  --color-ring-soft: rgba(79, 70, 229, 0.16);
+
+  /* ── Chart Palette (12 deterministic series colors) ── */
+  --chart-series-1: #4F46E5;
+  --chart-series-2: #059669;
+  --chart-series-3: #D97706;
+  --chart-series-4: #E11D48;
+  --chart-series-5: #0284C7;
+  --chart-series-6: #7C3AED;
+  --chart-series-7: #0D9488;
+  --chart-series-8: #EA580C;
+  --chart-series-9: #2563EB;
+  --chart-series-10: #C026D3;
+  --chart-series-11: #65A30D;
+  --chart-series-12: #475569;
+  --chart-grid-line: rgba(148, 163, 184, 0.28);
+  --chart-axis-line: #CBD5E1;
+
+  /* ── 3. Schedule Grid & Table Semantic Tokens (Light — 100% Opaque Sticky Surfaces) ── */
+  --schedule-border: #D5DEE8;
+  --schedule-border-strong: #94A3B8;
+  --schedule-row-odd: #FFFFFF;
+  --schedule-row-even: #F8FAFF;
+  --schedule-row-hover: #EFF4FF;
+  --schedule-staff-hover: #E8EEFF;
+  --schedule-branch-bg: #F3F0FF;
+  --schedule-branch-border: #A5B4FC;
+  --schedule-header-day-bg: #EEF2FF;
+  --schedule-header-day-text: #3730A3;
+  --schedule-header-day-today-bg: #DCE4FF;
+  --schedule-header-day-today-text: #312E81;
+  --schedule-header-shift-bg: #F4F7FB;
+  --schedule-header-shift-text: #475569;
+  --schedule-header-shift-today-bg: #E8EEFF;
+  --schedule-header-shift-today-text: #4338CA;
+  --schedule-cell-today-bg: #F5F7FF;
+  --schedule-staff-name: #1E1B4B;
+  --schedule-avatar-bg: linear-gradient(135deg, #E0E7FF 0%, #C7D2FE 100%);
+  --schedule-avatar-text: #3730A3;
+  --schedule-avatar-border: rgba(79, 70, 229, 0.18);
+  --schedule-card-bg: #FFFFFF;
+  --schedule-card-hover-bg: #F8FAFF;
+  --schedule-card-border: #CBD5E1;
+  --schedule-add-btn-bg: rgba(79, 70, 229, 0.03);
+  --schedule-add-btn-border: #CBD5E1;
+  --schedule-sticky-shadow: 4px 0 12px -3px rgba(15, 23, 42, 0.10);
+  --schedule-sticky-header-shadow: 0 3px 8px -2px rgba(15, 23, 42, 0.08);
+  --schedule-table-header-bg: #F4F7FB;
+  --schedule-table-hover-bg: #F1F5FF;
+
+  /* ── 4. Segmented Control Tokens (Light) ── */
+  --segment-track-bg: #F1F5F9;
+  --segment-track-border: #E2E8F0;
+  --segment-item-text: #475569;
+  --segment-item-active-bg: #FFFFFF;
+  --segment-item-active-text: #4338CA;
+
+  /* ── 5. Typography ── */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, monospace;
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --leading-tight: 1.25;
+  --leading-normal: 1.5;
+
+  /* ── 6. Dense Dashboard Spacing Scale ── */
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-lg: 16px;
+  --space-xl: 24px;
+  --space-2xl: 32px;
+
+  /* ── 7. Border Radius ── */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-full: 9999px;
+
+  /* ── 8. Crisp Surface Elevation Shadows (Light) ── */
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+  --shadow-lg: 0 12px 28px rgba(15, 23, 42, 0.12);
+  --shadow-xl: 0 20px 40px rgba(15, 23, 42, 0.16);
+
+  /* ── 9. Layout Shell Dimensions ── */
+  --sidebar-width: 256px;
+  --sidebar-collapsed-width: 72px;
+  --navbar-height: 64px;
+  --navbar-height-mobile: 56px;
+  --content-padding: 1.5rem;
+  --filter-col-min: 210px;
+  --grid-col-min: 300px;
+
+  /* ── 10. Unified Z-Index Scale ── */
+  --z-base: 1;
+  --z-sticky-cell: 12;
+  --z-sticky-header: 22;
+  --z-sticky-corner: 32;
+  --z-navbar: 99;
+  --z-sidebar: 100;
+  --z-sidebar-toggle: 110;
+  --z-backdrop: 990;
+  --z-dropdown: 1000;
+  --z-modal-backdrop: 1040;
+  --z-modal: 1050;
+  --z-popover: 1100;
+  --z-toast: 1200;
+
+  /* ── 11. Motion Tokens ── */
+  --duration-fast: 150ms;
+  --duration-base: 200ms;
+  --duration-slow: 280ms;
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-decel: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* ── 12. Scrollbar Tokens (Light) ── */
+  --scrollbar-thumb: #CBD5E1;
+  --scrollbar-thumb-hover: #94A3B8;
+  --scrollbar-thumb-active: #64748B;
+  --scrollbar-track: #F1F5F9;
+
+  /* ── 13. Select Chevron SVG (Light) ── */
+  --select-chevron-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%23475569'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E");
+
+  /* ── 14. Backward-Compatible Token Aliases (Light) ── */
+  --primary: var(--color-primary);
+  --primary-hover: var(--color-primary-hover);
+  --primary-text: var(--color-primary-text);
+  --primary-color: var(--color-primary);
+  --danger: var(--color-destructive);
+  --danger-hover: var(--color-destructive-hover);
+  --danger-text: var(--color-destructive-text);
+  --create: var(--color-create);
+  --create-hover: var(--color-create-hover);
+  --edit: var(--color-warning);
+  --edit-hover: var(--color-warning-hover);
+  --success: var(--color-success);
+  --success-text: var(--color-success-text);
+  --secondary: var(--color-secondary);
+  --background: var(--color-background);
+  --background-2: var(--color-surface-subtle);
+  --border-color: var(--color-border-strong);
+  --surface: var(--color-surface);
+  --surface-border: var(--color-border);
+  --bg-panel: var(--color-surface);
+  --text-main: var(--color-text);
+  --text-primary: var(--color-text);
+  --text-muted: var(--color-text-muted);
+  --shift-bg: var(--color-primary-soft);
+  --shift-border: var(--color-primary-border);
+
+  --th-success: var(--color-success);
+  --th-error: var(--color-destructive);
+  --th-warning: var(--color-warning-hover);
+
+  /* Loading spinner / brand tokens (Light) */
+  --wfm-bg-gradient: linear-gradient(135deg, #F8FAFC 0%, #EEF2FF 100%);
+  --wfm-text: #1E1B4B;
+  --wfm-primary: #4F46E5;
+  --wfm-glow: rgba(79, 70, 229, 0.14);
+  --wfm-ring-track: rgba(79, 70, 229, 0.12);
+  --wfm-text-gradient: linear-gradient(to right, #4F46E5, #6366F1);
+
+  /* Legacy scrollbar aliases */
+  --wfm-scrollbar: var(--scrollbar-thumb);
+  --wfm-scrollbar-hover: var(--scrollbar-thumb-hover);
+  --wfm-scrollbar-active: var(--scrollbar-thumb-active);
+  --wfm-scrollbar-track: var(--scrollbar-track);
+}
+
+/* === Dark Mode Override (:root[data-theme="dark"]) === */
+:root[data-theme="dark"],
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-primary: #4F46E5;
+  --color-primary-hover: #4338CA;
+  --color-primary-text: #818CF8;
+  --color-primary-soft: rgba(99, 102, 241, 0.18);
+  --color-primary-soft-hover: rgba(99, 102, 241, 0.28);
+  --color-primary-border: rgba(129, 140, 248, 0.36);
+  --color-on-primary: #FFFFFF;
+
+  --color-background: #0F172A;
+  --color-surface: #1E293B;
+  --color-surface-subtle: #162033;
+  --color-surface-hover: #263449;
+  --color-surface-active: #334155;
+  --color-surface-elevated: #263449;
+
+  --color-input-bg: #162033;
+  --color-input-bg-hover: #1C2940;
+  --color-input-bg-focus: #0F172A;
+  --color-input-bg-disabled: rgba(148, 163, 184, 0.08);
+  --color-input-border: rgba(148, 163, 184, 0.28);
+  --color-input-border-hover: #818CF8;
+  --color-input-border-disabled: rgba(148, 163, 184, 0.16);
+  --color-placeholder: #94A3B8;
+
+  --color-text: #F8FAFC;
+  --color-text-muted: #94A3B8;
+  --color-text-subtle: #94A3B8;
+
+  --color-border: rgba(148, 163, 184, 0.20);
+  --color-border-strong: rgba(148, 163, 184, 0.34);
+  --color-divider: rgba(148, 163, 184, 0.16);
+
+  --color-create: #047857;
+  --color-create-hover: #065F46;
+  --color-success: #10B981;
+  --color-success-text: #34D399;
+  --color-success-soft: rgba(16, 185, 129, 0.16);
+  --color-success-border: rgba(52, 211, 153, 0.30);
+
+  --color-warning: #F59E0B;
+  --color-warning-hover: #D97706;
+  --color-warning-text: #FBBF24;
+  --color-warning-soft: rgba(245, 158, 11, 0.16);
+  --color-warning-border: rgba(251, 191, 36, 0.30);
+  --color-on-warning: #0F172A;
+
+  --color-destructive: #DC2626;
+  --color-destructive-hover: #B91C1C;
+  --color-destructive-text: #F87171;
+  --color-destructive-soft: rgba(220, 38, 38, 0.18);
+  --color-destructive-border: rgba(248, 113, 113, 0.32);
+  --color-on-destructive: #FFFFFF;
+
+  --color-secondary: #94A3B8;
+  --color-secondary-soft: rgba(255, 255, 255, 0.08);
+  --color-secondary-soft-hover: rgba(255, 255, 255, 0.14);
+
+  --color-overlay: rgba(2, 6, 23, 0.72);
+  --color-ring: #818CF8;
+  --color-ring-soft: rgba(129, 140, 248, 0.26);
+
+  /* Chart Palette (12 deterministic series colors) */
+  --chart-series-1: #818CF8;
+  --chart-series-2: #34D399;
+  --chart-series-3: #FBBF24;
+  --chart-series-4: #FB7185;
+  --chart-series-5: #38BDF8;
+  --chart-series-6: #A78BFA;
+  --chart-series-7: #2DD4BF;
+  --chart-series-8: #FB923C;
+  --chart-series-9: #60A5FA;
+  --chart-series-10: #E879F9;
+  --chart-series-11: #A3E635;
+  --chart-series-12: #CBD5E1;
+  --chart-grid-line: rgba(148, 163, 184, 0.16);
+  --chart-axis-line: #475569;
+
+  /* Schedule Grid & Table Semantic Tokens */
+  --schedule-border: #334155;
+  --schedule-border-strong: #475569;
+  --schedule-row-odd: #1E293B;
+  --schedule-row-even: #192334;
+  --schedule-row-hover: #243248;
+  --schedule-staff-hover: #263449;
+  --schedule-branch-bg: #232B4A;
+  --schedule-branch-border: #6366F1;
+  --schedule-header-day-bg: #162033;
+  --schedule-header-day-text: #E0E7FF;
+  --schedule-header-day-today-bg: #252E5B;
+  --schedule-header-day-today-text: #E0E7FF;
+  --schedule-header-shift-bg: #111827;
+  --schedule-header-shift-text: #CBD5E1;
+  --schedule-header-shift-today-bg: #1E2749;
+  --schedule-header-shift-today-text: #A5B4FC;
+  --schedule-cell-today-bg: #1B2540;
+  --schedule-staff-name: #F8FAFC;
+  --schedule-avatar-bg: linear-gradient(135deg, rgba(99, 102, 241, 0.25) 0%, rgba(79, 70, 229, 0.38) 100%);
+  --schedule-avatar-text: #C7D2FE;
+  --schedule-avatar-border: rgba(129, 140, 248, 0.30);
+  --schedule-card-bg: #243248;
+  --schedule-card-hover-bg: #2D3D56;
+  --schedule-card-border: #3B4C66;
+  --schedule-add-btn-bg: rgba(255, 255, 255, 0.03);
+  --schedule-add-btn-border: rgba(148, 163, 184, 0.28);
+  --schedule-sticky-shadow: 4px 0 14px -3px rgba(0, 0, 0, 0.55);
+  --schedule-sticky-header-shadow: 0 3px 10px -2px rgba(0, 0, 0, 0.45);
+  --schedule-table-header-bg: #162033;
+  --schedule-table-hover-bg: #243248;
+
+  /* Segmented Control Tokens (Dark) */
+  --segment-track-bg: #0F172A;
+  --segment-track-border: #334155;
+  --segment-item-text: #94A3B8;
+  --segment-item-active-bg: #263449;
+  --segment-item-active-text: #A5B4FC;
+
+  /* Crisp Surface Elevation Shadows (Dark) */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.32);
+  --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.38);
+  --shadow-lg: 0 14px 32px rgba(0, 0, 0, 0.48);
+  --shadow-xl: 0 24px 48px rgba(0, 0, 0, 0.56);
+
+  /* Scrollbar Tokens (Dark) */
+  --scrollbar-thumb: #475569;
+  --scrollbar-thumb-hover: #64748B;
+  --scrollbar-thumb-active: #818CF8;
+  --scrollbar-track: #0F172A;
+
+  /* Select Chevron SVG (Dark) */
+  --select-chevron-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2394A3B8'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E");
+
+  /* Re-bind Backward-Compatible Aliases explicitly for Dark Mode */
+  --primary: var(--color-primary);
+  --primary-hover: var(--color-primary-hover);
+  --primary-text: var(--color-primary-text);
+  --primary-color: var(--color-primary);
+  --danger: var(--color-destructive);
+  --danger-hover: var(--color-destructive-hover);
+  --danger-text: var(--color-destructive-text);
+  --create: var(--color-create);
+  --create-hover: var(--color-create-hover);
+  --edit: var(--color-warning);
+  --edit-hover: var(--color-warning-hover);
+  --success: var(--color-success);
+  --success-text: var(--color-success-text);
+  --secondary: var(--color-secondary);
+  --background: var(--color-background);
+  --background-2: var(--color-surface-subtle);
+  --border-color: var(--color-border-strong);
+  --surface: var(--color-surface);
+  --surface-border: var(--color-border);
+  --bg-panel: var(--color-surface);
+  --text-main: var(--color-text);
+  --text-primary: var(--color-text);
+  --text-muted: var(--color-text-muted);
+  --shift-bg: var(--color-primary-soft);
+  --shift-border: var(--color-primary-border);
+  --th-success: var(--color-success);
+  --th-error: var(--color-destructive);
+  --th-warning: var(--color-warning-text);
+
+  /* Loading spinner / brand tokens (Dark) */
+  --wfm-bg-gradient: linear-gradient(135deg, #0F172A 0%, #1E1B4B 100%);
+  --wfm-text: #F8FAFC;
+  --wfm-primary: #6366F1;
+  --wfm-glow: rgba(99, 102, 241, 0.25);
+  --wfm-ring-track: rgba(255, 255, 255, 0.08);
+  --wfm-text-gradient: linear-gradient(to right, #A5B4FC, #E0E7FF);
+}
+
+/* === Global Token Utilities === */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}

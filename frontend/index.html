@@ -1,18 +1,16 @@
 <!doctype html>
-<html lang="vi">
+<html lang="vi" data-theme="light">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>WFM - Dịch vụ Tự động Lập lịch</title>
     <!-- Fonts -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-    <!-- Bootstrap CSS CDN (For legacy CSS support) -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
     <!-- Dynamic Environment Config (For production container deployments) -->
     <script src="/env-config.js"></script>
   </head>
-  <body class="light-theme">
+  <body>
     <script>
       (function() {
         var theme = localStorage.getItem('app-theme');
@@ -20,17 +18,17 @@
           theme = 'light';
           localStorage.setItem('app-theme', 'light');
         }
+        var resolved = 'light';
         if (theme === 'dark') {
-          document.body.classList.remove('light-theme');
+          resolved = 'dark';
         } else if (theme === 'system') {
-          var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-          if (prefersDark) {
-            document.body.classList.remove('light-theme');
-          } else {
-            document.body.classList.add('light-theme');
-          }
-        } else {
-          document.body.classList.add('light-theme');
+          resolved = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        document.documentElement.setAttribute('data-theme', resolved);
+        document.documentElement.style.colorScheme = resolved;
+        if (document.body) {
+          document.body.classList.remove('light-theme', 'dark-theme');
+          document.body.setAttribute('data-theme', resolved);
         }
       })();
     </script>
