@@ -14,6 +14,7 @@ import {
   Bell,
 } from 'lucide-react';
 import { useStaffStore } from '@/store/useStaffStore';
+import { MonthlyWorkingHoursChart } from '@/features/staff/components/dashboard/MonthlyWorkingHoursChart';
 
 export const DashboardPage = () => {
   const { t } = useTranslation();
@@ -47,6 +48,17 @@ export const DashboardPage = () => {
       if (isCurrentWeek || isNextWeek || !eventWeekStart) {
         queryClient.invalidateQueries({ queryKey: ['staffSchedule'] });
       }
+
+      const currentYear = new Date().getFullYear();
+      const affectsCurrentYear =
+        !eventWeekStart ||
+        eventWeekStart.startsWith(String(currentYear)) ||
+        (typeof eventWeekEnd === 'string' && eventWeekEnd.startsWith(String(currentYear)));
+      if (affectsCurrentYear) {
+        queryClient.invalidateQueries({
+          queryKey: ['staffMonthlyHours', staffId, currentYear],
+        });
+      }
     };
 
     events.on(SCHEDULE_EVENTS.NEW_SCHEDULE_PUBLISHED, handleScheduleEvent);
@@ -56,23 +68,25 @@ export const DashboardPage = () => {
       events.off(SCHEDULE_EVENTS.NEW_SCHEDULE_PUBLISHED, handleScheduleEvent);
       events.off(SCHEDULE_EVENTS.STAFF_SCHEDULE_UPDATED, handleScheduleEvent);
     };
-  }, [queryClient, actualWeekStart, actualWeekEnd, nextWeekStart, nextWeekEnd]);
+  }, [queryClient, staffId, actualWeekStart, actualWeekEnd, nextWeekStart, nextWeekEnd]);
 
   // Queries
   // 1. Fetch shifts, zones for color coding and duration mapping
   const { data: shiftsRes } = useQuery({
     queryKey: ['shifts', branchId],
     queryFn: () =>
-      api.common.getAllShiftsWithFilter({ branchId: branchId }, { page: 0, size: 1000 }),
+      api.common.getAllShiftsWithFilter({ branchId: branchId }, { page: 0, size: 100 }),
     enabled: !!branchId,
+    staleTime: 5 * 60_000,
   });
   const shiftsCache = useMemo(() => shiftsRes?.data?.data?.content || [], [shiftsRes]);
 
   const { data: zonesRes } = useQuery({
     queryKey: ['zones', branchId],
     queryFn: () =>
-      api.common.getAllZonesWithFilter({ branchId: branchId }, { page: 0, size: 1000 }),
+      api.common.getAllZonesWithFilter({ branchId: branchId }, { page: 0, size: 100 }),
     enabled: !!branchId,
+    staleTime: 5 * 60_000,
   });
   const zonesCache = useMemo(() => zonesRes?.data?.data?.content || [], [zonesRes])
 
@@ -342,7 +356,7 @@ export const DashboardPage = () => {
               className="mb-3 d-flex align-items-center gap-2"
               style={{ fontSize: '1.1rem', fontWeight: 700 }}
             >
-              <Bell size={18} style={{ color: '#FBBF24' }} />
+              <Bell size={18} style={{ color: 'var(--color-warning)' }} />
               <span>{t('staff.dashboard.requestsSummary')}</span>
             </h3>
             <div className="d-flex flex-column gap-3" id="requestsSummaryBody">
@@ -350,8 +364,8 @@ export const DashboardPage = () => {
               <div
                 className="p-3 rounded-3"
                 style={{
-                  background: 'rgba(255, 255, 255, 0.03)',
-                  border: '1px solid var(--surface-border)',
+                  background: 'var(--color-surface-subtle)',
+                  border: '1px solid var(--color-border)',
                 }}
               >
                 <div className="d-flex justify-content-between mb-2">
@@ -366,7 +380,7 @@ export const DashboardPage = () => {
                   className="progress"
                   style={{
                     height: '8px',
-                    background: 'rgba(255, 255, 255, 0.1)',
+                    background: 'var(--color-border)',
                     borderRadius: '4px',
                     overflow: 'hidden',
                   }}
@@ -395,8 +409,8 @@ export const DashboardPage = () => {
               <div
                 className="p-3 rounded-3"
                 style={{
-                  background: 'rgba(255, 255, 255, 0.03)',
-                  border: '1px solid var(--surface-border)',
+                  background: 'var(--color-surface-subtle)',
+                  border: '1px solid var(--color-border)',
                 }}
               >
                 <div className="d-flex justify-content-between mb-2">
@@ -411,7 +425,7 @@ export const DashboardPage = () => {
                   className="progress"
                   style={{
                     height: '8px',
-                    background: 'rgba(255, 255, 255, 0.1)',
+                    background: 'var(--color-border)',
                     borderRadius: '4px',
                     overflow: 'hidden',
                   }}
@@ -439,6 +453,8 @@ export const DashboardPage = () => {
           </div>
         </div>
       </div>
+
+      <MonthlyWorkingHoursChart staffId={staffId} />
     </div>
   );
 };
