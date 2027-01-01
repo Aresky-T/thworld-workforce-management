@@ -12,8 +12,6 @@
   "dependencies": {
     "@tanstack/react-query": "^5.100.14",
     "axios": "^1.16.1",
-    "bootstrap": "^5.3.8",
-    "classnames": "^2.5.1",
     "clsx": "^2.1.1",
     "date-fns": "^4.4.0",
     "eventsource-client": "^1.2.0",
@@ -22,13 +20,11 @@
     "lucide-react": "^1.42.0",
     "qs": "^6.15.2",
     "react": "^19.2.6",
-    "react-bootstrap": "^2.10.10",
     "react-datepicker": "^9.1.0",
     "react-dom": "^19.2.6",
     "react-hot-toast": "^2.6.0",
     "react-i18next": "^17.0.8",
     "react-router-dom": "^7.16.0",
-    "sass": "^1.100.0",
     "zustand": "^5.0.14"
   },
   "devDependencies": {
