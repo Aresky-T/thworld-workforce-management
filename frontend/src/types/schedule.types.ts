@@ -328,6 +328,31 @@ export interface StaffSchedule {
     zones?: SolverZone[];
 }
 
+export interface MonthlyWorkingHoursItem {
+    month: number; // 1..12
+    totalHours: number | null; // null = future month in current year with no PUBLISHED shifts
+    shiftsCount: number;
+}
+
+export interface WeeklyWorkingHoursItem {
+    index: number; // 1..48 (quarterWeeks) | 1..52/53 (isoWeeks)
+    month: number;
+    weekInMonth: number; // 1..4 (quarterWeeks) | 0 (isoWeeks)
+    startDate: string; // "YYYY-MM-DD"
+    endDate: string; // "YYYY-MM-DD"
+    totalHours: number | null;
+    shiftsCount: number;
+}
+
+export interface StaffMonthlyWorkingHoursResponse {
+    staffId: string;
+    year: number;
+    availableYears: number[];
+    months: MonthlyWorkingHoursItem[];
+    quarterWeeks: WeeklyWorkingHoursItem[];
+    isoWeeks: WeeklyWorkingHoursItem[];
+}
+
 export interface SkillRequirementForm {
     skillCode: string;
     mandatory?: boolean;
