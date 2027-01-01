@@ -5,12 +5,12 @@ import events, { SCHEDULE_EVENTS, AUTH_EVENTS } from '@/events';
 import { useStaffStore } from '@/store/useStaffStore';
 
 export const useSchedulingStream = () => {
-    const { details: staffInfo } = useStaffStore();
+    const staffId = useStaffStore((s) => s.id);
     const { userInfo, accessToken } = useAuthStore();
     const username = userInfo?.username
 
     const connectSchedulingSse = useCallback(() => {
-        if (!username || !accessToken || !staffInfo) return;
+        if (!username || !accessToken || !staffId) return;
         closeSchedulingSSEConnection(username);
         connectToSchedulingSseStream(
             username,
@@ -42,7 +42,7 @@ export const useSchedulingStream = () => {
             },
             (error: any) => console.error('[Scheduling SSE] Error:', error)
         );
-    }, [username, accessToken, staffInfo]);
+    }, [username, accessToken, staffId]);
 
     useEffect(() => {
         connectSchedulingSse();
