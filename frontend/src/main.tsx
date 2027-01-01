@@ -12,6 +12,7 @@ import '@/styles/schedule.css';
 import '@/styles/loading.css';
 import '@/styles/user-dropdown.css';
 import '@/styles/segment-control.css';
+import '@/styles/charts.css';
 import '@/config/i18n';
 import App from './App.tsx';
 

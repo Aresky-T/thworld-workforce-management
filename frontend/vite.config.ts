@@ -27,6 +27,10 @@ export default defineConfig({
             if (id.includes('lucide-react')) {
               return 'vendor-icons';
             }
+            // Keep ECharts/ZRender out of vendor-libs so it only lazy-loads with /staff/dashboard.
+            if (id.includes('echarts') || id.includes('zrender')) {
+              return 'vendor-charts';
+            }
             return 'vendor-libs';
           }
         },

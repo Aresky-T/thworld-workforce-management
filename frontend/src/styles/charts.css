@@ -1,0 +1,582 @@
+/* === THWorld WFM — Dashboard Chart Styles === */
+.working-hours-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.working-hours-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+
+.working-hours-header .segmented-control {
+  overflow-x: auto;
+}
+
+.working-hours-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.working-hours-meta strong {
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-zoom-controls {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.chart-zoom-label {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  margin-right: var(--space-xs);
+}
+
+.chart-zoom-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 30px;
+  min-width: 30px;
+  padding: 0 var(--space-sm);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--duration-fast), border-color var(--duration-fast);
+}
+
+.chart-zoom-btn:hover:not(:disabled) {
+  background: var(--color-surface-hover);
+  border-color: var(--color-primary);
+}
+
+.chart-zoom-btn:focus-visible,
+.chart-zoom-input:focus-visible,
+.year-chip:focus-visible,
+.year-more-item:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
+.chart-zoom-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.chart-zoom-input {
+  width: 72px;
+  height: 30px;
+  padding: 0 var(--space-sm);
+  border: 1px solid var(--color-input-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-input-bg);
+  color: var(--color-text);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.chart-clip-warning {
+  font-size: var(--text-xs);
+  color: var(--color-warning-text);
+  background: var(--color-warning-soft);
+  border: 1px solid var(--color-warning-border);
+  border-radius: var(--radius-sm);
+  padding: 2px var(--space-sm);
+}
+
+.working-hours-figure {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.working-hours-plot {
+  width: 100%;
+  height: 360px;
+  position: relative;
+}
+
+.year-selector-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+  padding-top: var(--space-sm);
+  border-top: 1px solid var(--color-border);
+}
+
+.year-selector-label {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.year-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface-subtle);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast),
+    border-color var(--duration-fast),
+    color var(--duration-fast);
+}
+
+.year-chip.is-selected {
+  background: var(--color-surface);
+  color: var(--color-text);
+  border-color: var(--chip-color, var(--color-primary));
+  box-shadow: var(--shadow-xs);
+}
+
+.year-chip:hover:not(:disabled) {
+  background: var(--color-surface-hover);
+  color: var(--color-text);
+}
+
+.year-chip:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.year-chip-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: var(--radius-full);
+  flex-shrink: 0;
+}
+
+.year-more-wrapper {
+  position: relative;
+}
+
+.year-more-popover {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  right: 0;
+  z-index: var(--z-dropdown);
+  min-width: 148px;
+  max-height: 220px;
+  overflow-y: auto;
+  padding: var(--space-xs);
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.year-more-item {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-sm);
+  width: 100%;
+  padding: 6px var(--space-sm);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.year-more-item:hover:not(:disabled) {
+  background: var(--color-surface-hover);
+}
+
+.year-more-item:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.working-hours-caption {
+  text-align: center;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-text-muted);
+  margin-top: var(--space-xs);
+}
+
+/* ==========================================================================
+   Chart Card, KPI Strip, Filter Bar & Drill-Down Styles
+   ========================================================================== */
+.chart-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.chart-card--flat {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  box-shadow: none;
+}
+
+.chart-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+
+.chart-card-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.chart-card-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-primary);
+  flex-shrink: 0;
+}
+
+.chart-card-titles {
+  display: flex;
+  /* flex-direction: column; */
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.chart-card-title {
+  margin: 0;
+  font-weight: 700;
+  line-height: var(--leading-tight);
+  /* color: var(--color-text); */
+  /* font-size: var(--text-md); */
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.chart-card-subtitle {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.chart-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.chart-card-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.chart-card-figure {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.chart-card-footer {
+  padding-top: var(--space-sm);
+  border-top: 1px solid var(--color-border);
+}
+
+.chart-plot-sm {
+  width: 100%;
+  height: 240px;
+  position: relative;
+}
+
+.chart-plot-md {
+  width: 100%;
+  height: 340px;
+  position: relative;
+}
+
+.chart-plot-lg {
+  width: 100%;
+  height: 400px;
+  position: relative;
+}
+
+.chart-inline-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+  min-height: 220px;
+  padding: var(--space-xl);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-subtle);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.chart-inline-state.is-error {
+  color: var(--color-destructive-text);
+  background: var(--color-destructive-soft);
+  border-color: var(--color-destructive-border);
+}
+
+.chart-inline-state.is-success {
+  color: var(--color-success-text);
+  background: var(--color-success-soft);
+  border-color: var(--color-success-border);
+  border-style: solid;
+}
+
+/* ── Compact KPI Strip inside Modals / Analysis Panels ── */
+.chart-kpi-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.chart-kpi-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-kpi-pill strong {
+  color: var(--color-text);
+  font-weight: 700;
+}
+
+.chart-kpi-pill.is-success {
+  background: var(--color-success-soft);
+  border-color: var(--color-success-border);
+  color: var(--color-success-text);
+}
+
+.chart-kpi-pill.is-success strong {
+  color: var(--color-success-text);
+}
+
+.chart-kpi-pill.is-warning {
+  background: var(--color-warning-soft);
+  border-color: var(--color-warning-border);
+  color: var(--color-warning-text);
+}
+
+.chart-kpi-pill.is-warning strong {
+  color: var(--color-warning-text);
+}
+
+.chart-kpi-pill.is-danger {
+  background: var(--color-destructive-soft);
+  border-color: var(--color-destructive-border);
+  color: var(--color-destructive-text);
+}
+
+.chart-kpi-pill.is-danger strong {
+  color: var(--color-destructive-text);
+}
+
+.chart-kpi-pill.is-primary {
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary-border);
+  color: var(--color-primary-text);
+}
+
+.chart-kpi-pill.is-primary strong {
+  color: var(--color-primary-text);
+}
+
+/* ── Drill-down Filter Banner & Click Hint ── */
+.chart-drill-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  margin-bottom: var(--space-sm);
+  border-radius: var(--radius-md);
+  background: var(--color-primary-soft);
+  border: 1px solid var(--color-primary-border);
+  color: var(--color-primary-text);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.chart-click-hint {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+/* ── Schedule Statistics Modal & Analysis Panel Helpers ── */
+.stats-modal-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-md);
+}
+
+.stats-row-highlight {
+  background: var(--color-primary-soft);
+}
+
+.stats-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.stats-status-badge.is-ok {
+  color: var(--color-success-text);
+}
+
+.stats-status-badge.is-under {
+  color: var(--color-warning-text);
+}
+
+.stats-status-badge.is-over {
+  color: var(--color-destructive-text);
+}
+
+.analysis-header-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-sm);
+}
+
+.analysis-header-bar h3 {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.analysis-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.chart-toggle-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast),
+    border-color var(--duration-fast),
+    color var(--duration-fast);
+}
+
+.chart-toggle-chip:hover:not(:disabled) {
+  background: var(--color-surface-hover);
+  color: var(--color-text);
+}
+
+.chart-toggle-chip.is-active {
+  background: var(--color-success-soft);
+  border-color: var(--color-success-border);
+  color: var(--color-success-text);
+}
+
+.chart-toggle-chip:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+
+  .working-hours-plot,
+  .chart-plot-md,
+  .chart-plot-lg {
+    height: 280px;
+  }
+
+  .working-hours-header,
+  .stats-modal-toolbar,
+  .analysis-header-bar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .chart-zoom-btn,
+  .year-chip,
+  .chart-toggle-chip {
+    transition-duration: 0.01ms;
+  }
+}
