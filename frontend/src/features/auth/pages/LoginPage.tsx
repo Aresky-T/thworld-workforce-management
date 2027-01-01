@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '@/store/useAuthStore';
 import apis from '@/apis';
 import { useCompleteLogin } from '@/features/auth/hooks/useCompleteLogin';
+import { Info } from 'lucide-react';
 
 export const LoginPage = () => {
   const { t } = useTranslation();
@@ -34,7 +35,9 @@ export const LoginPage = () => {
       // Case 1: First login -> must change password
       if (data.nextAction === 'CHANGE_PASSWORD') {
         setPendingChangePassword(username);
-        toast(t('auth.login.firstLoginChangePassword'), { icon: 'ℹ️' });
+        toast(t('auth.login.firstLoginChangePassword'), {
+          icon: <Info size={18} style={{ color: 'var(--primary-text)' }} aria-hidden="true" />,
+        });
         navigate('/change-password');
         return;
       }
@@ -42,7 +45,9 @@ export const LoginPage = () => {
       // Case 2a: Multiple roles -> must select a role
       if (data.nextAction === 'SELECT_ROLE') {
         setPendingSelectRole(username, data.roles || []);
-        toast(t('auth.login.selectRolePrompt'), { icon: 'ℹ️' });
+        toast(t('auth.login.selectRolePrompt'), {
+          icon: <Info size={18} style={{ color: 'var(--primary-text)' }} aria-hidden="true" />,
+        });
         navigate('/select-role');
         return;
       }
@@ -107,7 +112,7 @@ export const LoginPage = () => {
                 }}
                 style={{
                   fontSize: '0.85rem',
-                  color: 'var(--primary-color)',
+                  color: 'var(--primary-text)',
                   textDecoration: 'none',
                 }}
               >
