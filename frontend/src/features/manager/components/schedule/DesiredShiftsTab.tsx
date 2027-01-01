@@ -7,6 +7,8 @@ import type { ScheduleDataState, WeekNavigation } from '../../types/schedule.typ
 import SegmentedControl from '@/components/common/SegmentedControl';
 import DesiredShiftDetailModal from './DesiredShiftDetailModal';
 import { useTranslation } from 'react-i18next';
+import DataGrid from '@/components/common/DataGrid';
+import ActionButton from '@/components/common/ActionButton';
 
 interface DesiredShiftsTabProps {
   week: WeekNavigation;
@@ -73,8 +75,8 @@ export const DesiredShiftsTab: React.FC<DesiredShiftsTabProps> = ({
           <span
             className="fw-bold"
             style={{
-              color: '#4f46e5',
-              fontSize: '0.9rem',
+              color: 'var(--color-primary-text)',
+              fontSize: '0.85rem',
               letterSpacing: '0.05em',
               textTransform: 'uppercase',
             }}
@@ -95,119 +97,119 @@ export const DesiredShiftsTab: React.FC<DesiredShiftsTabProps> = ({
 
       {viewMode === 'table' ? (
         /* TABLE VIEW */
-        <div className="table-container" style={{ overflowX: 'auto' }}>
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>{t('manager.schedule.desiredTab.staff')}</th>
-                <th>{t('manager.schedule.desiredTab.shift')}</th>
-                <th>{t('manager.schedule.desiredTab.date')}</th>
-                <th>{t('manager.schedule.desiredTab.reason')}</th>
-                <th>{t('manager.schedule.desiredTab.status')}</th>
-                <th>{t('manager.schedule.desiredTab.actions')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {desiredShifts.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="empty-state text-center py-4">
-                    {t('manager.schedule.desiredTab.empty')}
-                  </td>
-                </tr>
-              ) : (
-                desiredShifts.map((item: any) => {
-                  const staff = schedule.staffsCache.find(
-                    (s: any) => String(s.id) === String(item.staffId)
-                  );
-                  const shift = schedule.getShiftDetails(item.shiftId);
-                  const isPending = item.approveStatus === 'N' || item.approveStatus === 'PENDING';
+        <DataGrid
+          rows={desiredShifts}
+          emptyDataText={t('manager.schedule.desiredTab.empty')}
+          loading={isDesiredLoading}
+          loadingText={t('manager.schedule.desiredTab.loading')}
+          showActionColumn
+          columns={[
+            {
+              id: 'staff',
+              header: t('manager.schedule.desiredTab.staff'),
+              render: (item) => {
+                const staff = schedule.staffsCache.find(
+                  (s: any) => String(s.id) === String(item.staffId)
+                );
+                return (
+                  <>
+                    <strong>{staff?.fullName || `ID: ${item.staffId}`}</strong>
+                    <div className="text-muted text-xs">{staff?.code || ''}</div>
+                  </>
+                );
+              },
+            },
+            {
+              id: 'shift',
+              header: t('manager.schedule.desiredTab.shift'),
+              render: (item) => {
+                const shift = schedule.getShiftDetails(item.shiftId);
+                return shift ? (
+                  <div>
+                    <strong>{shift.name}</strong>
+                    <div className="text-muted text-xs">
+                      {shift.startTime?.slice(0, 5)} - {shift.endTime?.slice(0, 5)}
+                    </div>
+                  </div>
+                ) : (
+                  `Ca ID: ${item.shiftId}`
+                );
+              },
+            },
+            {
+              id: 'workDate',
+              header: t('manager.schedule.desiredTab.date'),
+              render: (item) => (item.workDate ? formatDate(item.workDate) : ''),
+            },
+            {
+              id: 'reason',
+              header: t('manager.schedule.desiredTab.reason'),
+              render: (item) => item.reason || '-',
+            },
+            {
+              id: 'status',
+              header: t('manager.schedule.desiredTab.status'),
+              render: (item) => {
+                const statusInfo = getApproveStatusLabelAndClass(item.approveStatus);
+                return <span className={`badge ${statusInfo.badgeClass}`}>{statusInfo.text}</span>;
+              },
+            },
+          ]}
+          actionColumnRender={(item) => {
+            const isPending = item.approveStatus === 'N' || item.approveStatus === 'PENDING';
+            const staff = schedule.staffsCache.find(
+              (s: any) => String(s.id) === String(item.staffId)
+            );
+            const handleApprove = async () => {
+              const conf = await showConfirm(
+                t('manager.schedule.desiredTab.approveConfirm', {
+                  name: staff?.fullName || `NV #${item.staffId}`,
+                }),
+                {
+                  title: t('manager.schedule.desiredTab.approveTitle'),
+                  confirmText: t('manager.schedule.desiredTab.approve'),
+                  type: 'info',
+                }
+              );
+              if (conf) approveDesired(item.id);
+            };
 
-                  const statusInfo = getApproveStatusLabelAndClass(item.approveStatus);
-
-                  const handleApprove = async () => {
-                    const conf = await showConfirm(
-                      t('manager.schedule.desiredTab.approveConfirm', {
-                        name: staff?.fullName || `NV #${item.staffId}`,
-                      }),
-                      {
-                        title: t('manager.schedule.desiredTab.approveTitle'),
-                        confirmText: t('manager.schedule.desiredTab.approve'),
-                        type: 'info',
-                      }
-                    );
-                    if (conf) approveDesired(item.id);
-                  };
-
-                  const handleReject = async () => {
-                    const conf = await showConfirm(
-                      t('manager.schedule.desiredTab.rejectConfirm', {
-                        name: staff?.fullName || `NV #${item.staffId}`,
-                      }),
-                      {
-                        title: t('manager.schedule.desiredTab.rejectTitle'),
-                        confirmText: t('manager.schedule.desiredTab.reject'),
-                        type: 'danger',
-                      }
-                    );
-                    if (conf) rejectDesired(item.id);
-                  };
-
-                  return (
-                    <tr key={item.id}>
-                      <td>
-                        <strong>{staff?.fullName || `ID: ${item.staffId}`}</strong>
-                        <div className="text-muted text-xs">{staff?.code || ''}</div>
-                      </td>
-                      <td>
-                        {shift ? (
-                          <div>
-                            <strong>{shift.name}</strong>
-                            <div className="text-muted text-xs">
-                              {shift.startTime?.slice(0, 5)} - {shift.endTime?.slice(0, 5)}
-                            </div>
-                          </div>
-                        ) : (
-                          `Ca ID: ${item.shiftId}`
-                        )}
-                      </td>
-                      <td>{item.workDate ? formatDate(item.workDate) : ''}</td>
-                      <td>{item.reason || '-'}</td>
-                      <td>
-                        <span className={`badge ${statusInfo.badgeClass}`}>{statusInfo.text}</span>
-                      </td>
-                      <td>
-                        {isPending ? (
-                          <div className="d-flex gap-1">
-                            <button
-                              onClick={handleApprove}
-                              className="btn btn-success btn-sm py-1 px-2"
-                            >
-                              {t('manager.schedule.desiredTab.approve')}
-                            </button>
-                            <button
-                              onClick={handleReject}
-                              className="btn btn-danger btn-sm py-1 px-2"
-                            >
-                              {t('manager.schedule.desiredTab.reject')}
-                            </button>
-                          </div>
-                        ) : (
-                          <button
-                            className="btn btn-sm btn-outline"
-                            title={t('common.action.view')}
-                            onClick={() => setSelectedDesired(item)}
-                          >
-                            {t('common.action.view')}
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
+            const handleReject = async () => {
+              const conf = await showConfirm(
+                t('manager.schedule.desiredTab.rejectConfirm', {
+                  name: staff?.fullName || `NV #${item.staffId}`,
+                }),
+                {
+                  title: t('manager.schedule.desiredTab.rejectTitle'),
+                  confirmText: t('manager.schedule.desiredTab.reject'),
+                  type: 'danger',
+                }
+              );
+              if (conf) rejectDesired(item.id);
+            };
+            return (
+              <div className="cell-actions">
+                <ActionButton
+                  type="view"
+                  onClick={() => setSelectedDesired(item)}
+                  visible={!isPending}
+                />
+                <ActionButton
+                  type="approve"
+                  onClick={handleApprove}
+                  disabled={!isPending}
+                  visible={isPending}
+                />
+                <ActionButton
+                  type="reject"
+                  onClick={handleReject}
+                  disabled={!isPending}
+                  visible={isPending}
+                />
+              </div>
+            );
+          }}
+        />
       ) : (
         /* GRID VIEW */
         <div className="schedule-grid-container">
@@ -283,6 +285,7 @@ export const DesiredShiftsTab: React.FC<DesiredShiftsTabProps> = ({
                       </td>
                       {week.daysOfWeek.map((day, idx) => {
                         const dateStr = formatYMD(day);
+                        const isToday = dateStr === todayStr;
 
                         // Find matching desired shifts for this staff and date
                         const dayDesired = desiredShifts.filter(
@@ -292,23 +295,18 @@ export const DesiredShiftsTab: React.FC<DesiredShiftsTabProps> = ({
                         return (
                           <td
                             key={idx}
-                            style={{
-                              border: '1px solid rgba(226, 232, 240, 0.8)',
-                              padding: '6px',
-                              verticalAlign: 'top',
-                              height: '95px',
-                              background: 'rgba(255,255,255,0.01)',
-                            }}
+                            className={`schedule-grid-cell desired-day-cell is-day-end ${isToday ? 'is-today' : ''}`}
                           >
                             <div className="cell-shifts d-flex flex-column gap-1">
                               {dayDesired.map((ds, dsIdx) => {
                                 const status = (ds.approveStatus || 'N').toUpperCase();
-                                let color = '#f59e0b';
-                                if (status === 'A' || status === 'APPROVED') {
-                                  color = '#10b981';
-                                } else if (status === 'R' || status === 'REJECTED') {
-                                  color = '#94a3b8';
-                                }
+                                const isApproved = status === 'A' || status === 'APPROVED';
+                                const isRejected = status === 'R' || status === 'REJECTED';
+                                const stateClass = isApproved
+                                  ? ''
+                                  : isRejected
+                                    ? 'desired-rejected'
+                                    : 'desired-pending';
 
                                 const shiftDetail = ds.shiftId
                                   ? schedule.getShiftDetails(ds.shiftId)
@@ -317,24 +315,17 @@ export const DesiredShiftsTab: React.FC<DesiredShiftsTabProps> = ({
                                 return (
                                   <div
                                     key={ds.id || dsIdx}
-                                    className="shift-card desired-shift-card"
-                                    style={{
-                                      borderLeft: `3px solid ${color}`,
-                                      cursor: 'pointer',
-                                      opacity: status === 'R' ? 0.65 : 1,
-                                    }}
+                                    className={`shift-card desired-shift-card ${stateClass}`}
+                                    style={{ cursor: 'pointer' }}
                                     onClick={() => setSelectedDesired(ds)}
                                   >
-                                    <span
-                                      className="shift-time"
-                                      style={{ color, fontWeight: 'bold', fontSize: '0.7rem' }}
-                                    >
+                                    <span className="shift-zone" style={{ fontSize: '0.72rem' }}>
                                       {t('manager.schedule.zoneGrid.desired')}
                                     </span>
                                     {shiftDetail && (
                                       <span
-                                        className="shift-zone"
-                                        style={{ fontSize: '0.62rem', display: 'block', color }}
+                                        className="shift-card-subtitle"
+                                        style={{ fontSize: '0.68rem', display: 'block' }}
                                       >
                                         {shiftDetail.name ||
                                           `${shiftDetail.startTime?.slice(0, 5)}-${shiftDetail.endTime?.slice(0, 5)}`}

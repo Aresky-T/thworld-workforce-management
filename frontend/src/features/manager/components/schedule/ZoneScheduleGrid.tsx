@@ -236,7 +236,7 @@ export const ZoneScheduleGrid: React.FC<ZoneScheduleGridProps> = ({
             onClick={() => onAddAssignment && onAddAssignment(zoneOrNull, dateStr, shift)}
           >
             <Plus size={11} />
-            <span>{t('common.action.add')}</span>
+            <span>{t('common.action.create')}</span>
           </button>
         )}
       </div>
@@ -258,8 +258,8 @@ export const ZoneScheduleGrid: React.FC<ZoneScheduleGridProps> = ({
           <span
             className="fw-bold"
             style={{
-              color: '#4f46e5',
-              fontSize: '0.9rem',
+              color: 'var(--color-primary-text)',
+              fontSize: '0.85rem',
               letterSpacing: '0.05em',
               textTransform: 'uppercase',
             }}

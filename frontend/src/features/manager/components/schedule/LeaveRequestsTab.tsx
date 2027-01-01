@@ -8,6 +8,8 @@ import SegmentedControl from '@/components/common/SegmentedControl';
 import LeaveRequestDetailModal from './LeaveRequestDetailModal';
 import { useTranslation } from 'react-i18next';
 import { CheckCircle, CircleX } from 'lucide-react';
+import DataGrid from '@/components/common/DataGrid';
+import ActionButton from '@/components/common/ActionButton';
 
 interface LeaveRequestsTabProps {
   week: WeekNavigation;
@@ -97,8 +99,8 @@ export const LeaveRequestsTab: React.FC<LeaveRequestsTabProps> = ({
           <span
             className="fw-bold"
             style={{
-              color: '#4f46e5',
-              fontSize: '0.9rem',
+              color: 'var(--color-primary-text)',
+              fontSize: '0.85rem',
               letterSpacing: '0.05em',
               textTransform: 'uppercase',
             }}
@@ -119,127 +121,116 @@ export const LeaveRequestsTab: React.FC<LeaveRequestsTabProps> = ({
 
       {viewMode === 'table' ? (
         /* TABLE VIEW */
-        <div className="table-container" style={{ overflowX: 'auto' }}>
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>{t('manager.schedule.leaveTab.staff')}</th>
-                <th>{t('manager.schedule.leaveTab.leaveType')}</th>
-                <th>{t('manager.schedule.leaveTab.leaveKind')}</th>
-                <th>{t('manager.schedule.leaveTab.time')}</th>
-                <th>{t('manager.schedule.leaveTab.reason')}</th>
-                <th>{t('manager.schedule.leaveTab.status')}</th>
-                <th>{t('manager.schedule.leaveTab.actions')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {leaveRequests.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="empty-state text-center py-4">
-                    {t('manager.schedule.leaveTab.empty')}
-                  </td>
-                </tr>
-              ) : (
-                leaveRequests.map((item: any) => {
-                  const staff = schedule.staffsCache.find(
-                    (s: any) => String(s.id) === String(item.staffId)
-                  );
-                  const isPending = item.status === 'N' || item.status === 'PENDING';
-                  const isDailyLeave = item.leaveKind === 'DAILY';
+        <DataGrid
+          rows={leaveRequests}
+          emptyDataText={t('manager.schedule.leaveTab.empty')}
+          loading={isLeaveLoading}
+          loadingText={t('manager.schedule.leaveTab.loading')}
+          columns={[
+            {
+              id: 'staff',
+              header: t('manager.schedule.leaveTab.staff'),
+              render: (req) => {
+                const staff = schedule.staffsCache.find(
+                  (s: any) => String(s.id) === String(req.staffId)
+                );
+                return (
+                  <>
+                    <strong>{staff?.fullName || `ID: ${req.staffId}`}</strong>
+                    <div className="text-muted text-xs">{staff?.code || ''}</div>
+                  </>
+                );
+              },
+            },
+            {
+              id: 'leaveType',
+              header: t('manager.schedule.leaveTab.leaveType'),
+              render: (req) => getLeaveTypeLabel(req.leaveType),
+            },
+            {
+              id: 'leaveKind',
+              header: t('manager.schedule.leaveTab.leaveKind'),
+              render: (req) =>
+                req.leaveKind === 'DAILY'
+                  ? t('manager.schedule.leaveTab.daily')
+                  : t('manager.schedule.leaveTab.shiftKind'),
+            },
+            {
+              id: 'time',
+              header: t('manager.schedule.leaveTab.time'),
+              render: (req) => {
+                if (req.leaveKind === 'DAILY') {
+                  const start = req.startDate ? formatDate(req.startDate) : '';
+                  const end = req.endDate ? formatDate(req.endDate) : '';
+                  return start === end ? start : `${start} - ${end}`;
+                } else {
+                  const date = req.shiftDate ? formatDate(req.shiftDate) : '';
+                  const shiftDetail = schedule.getShiftDetails(req.shiftId);
+                  return `${date} (${shiftDetail ? shiftDetail.name : `Ca ${req.shiftId}`})`;
+                }
+              },
+            },
+            {
+              id: 'reason',
+              header: t('manager.schedule.leaveTab.reason'),
+              render: (req) => req.reason || '-',
+            },
+            {
+              id: 'status',
+              header: t('manager.schedule.leaveTab.status'),
+              render: (req) => {
+                const statusInfo = getApproveStatusLabelAndClass(req.status);
+                return <span className={`badge ${statusInfo.badgeClass}`}>{statusInfo.text}</span>;
+              },
+            },
+          ]}
+          showActionColumn={true}
+          actionColumnRender={(req) => {
+            const isPending = req.status === 'N' || req.status === 'PENDING';
+            const staff = schedule.staffsCache.find(
+              (s: any) => String(s.id) === String(req.staffId)
+            );
+            const handleApprove = async () => {
+              const conf = await showConfirm(
+                t('manager.schedule.leaveTab.approveConfirm', {
+                  name: staff?.fullName || `NV #${req.staffId}`,
+                }),
+                {
+                  title: t('manager.schedule.leaveTab.approveTitle'),
+                  confirmText: t('manager.schedule.leaveTab.approve'),
+                  type: 'info',
+                }
+              );
+              if (conf) approveLeave(req.id);
+            };
 
-                  let timeDisplay;
-                  if (isDailyLeave) {
-                    const start = item.startDate ? formatDate(item.startDate) : '';
-                    const end = item.endDate ? formatDate(item.endDate) : '';
-                    timeDisplay = start === end ? start : `${start} - ${end}`;
-                  } else {
-                    const date = item.shiftDate ? formatDate(item.shiftDate) : '';
-                    const shiftDetail = schedule.getShiftDetails(item.shiftId);
-                    timeDisplay = `${date} (${
-                      shiftDetail ? shiftDetail.name : `Ca ${item.shiftId}`
-                    })`;
-                  }
+            const handleReject = async () => {
+              const conf = await showConfirm(
+                t('manager.schedule.leaveTab.rejectConfirm', {
+                  name: staff?.fullName || `NV #${req.staffId}`,
+                }),
+                {
+                  title: t('manager.schedule.leaveTab.rejectTitle'),
+                  confirmText: t('manager.schedule.leaveTab.reject'),
+                  type: 'danger',
+                }
+              );
+              if (conf) rejectLeave(req.id);
+            };
 
-                  const statusInfo = getApproveStatusLabelAndClass(item.status);
-
-                  const handleApprove = async () => {
-                    const conf = await showConfirm(
-                      t('manager.schedule.leaveTab.approveConfirm', {
-                        name: staff?.fullName || `NV #${item.staffId}`,
-                      }),
-                      {
-                        title: t('manager.schedule.leaveTab.approveTitle'),
-                        confirmText: t('manager.schedule.leaveTab.approve'),
-                        type: 'info',
-                      }
-                    );
-                    if (conf) approveLeave(item.id);
-                  };
-
-                  const handleReject = async () => {
-                    const conf = await showConfirm(
-                      t('manager.schedule.leaveTab.rejectConfirm', {
-                        name: staff?.fullName || `NV #${item.staffId}`,
-                      }),
-                      {
-                        title: t('manager.schedule.leaveTab.rejectTitle'),
-                        confirmText: t('manager.schedule.leaveTab.reject'),
-                        type: 'danger',
-                      }
-                    );
-                    if (conf) rejectLeave(item.id);
-                  };
-
-                  return (
-                    <tr key={item.id}>
-                      <td>
-                        <strong>{staff?.fullName || `ID: ${item.staffId}`}</strong>
-                        <div className="text-muted text-xs">{staff?.code || ''}</div>
-                      </td>
-                      <td>{getLeaveTypeLabel(item.leaveType)}</td>
-                      <td>
-                        {item.leaveKind === 'DAILY'
-                          ? t('manager.schedule.leaveTab.daily')
-                          : t('manager.schedule.leaveTab.shiftKind')}
-                      </td>
-                      <td>{timeDisplay}</td>
-                      <td>{item.reason || '-'}</td>
-                      <td>
-                        <span className={`badge ${statusInfo.badgeClass}`}>{statusInfo.text}</span>
-                      </td>
-                      <td>
-                        {isPending ? (
-                          <div className="cell-actions">
-                            <button
-                              onClick={handleApprove}
-                              className="btn btn-success btn-sm py-1 px-2"
-                            >
-                              {t('manager.schedule.leaveTab.approve')}
-                            </button>
-                            <button
-                              onClick={handleReject}
-                              className="btn btn-danger btn-sm py-1 px-2"
-                            >
-                              {t('manager.schedule.leaveTab.reject')}
-                            </button>
-                          </div>
-                        ) : (
-                          <button
-                            className="btn btn-sm btn-outline"
-                            title={t('common.action.view')}
-                            onClick={() => setSelectedLeave(item)}
-                          >
-                            {t('common.action.view')}
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
+            return (
+              <div className="cell-actions">
+                <ActionButton
+                  type="view"
+                  visible={!isPending}
+                  onClick={() => setSelectedLeave(req)}
+                />
+                <ActionButton type="approve" visible={isPending} onClick={handleApprove} />
+                <ActionButton type="reject" visible={isPending} onClick={handleReject} />
+              </div>
+            );
+          }}
+        />
       ) : (
         /* GRID VIEW */
         <div className="schedule-grid-container">
@@ -262,7 +253,7 @@ export const LeaveRequestsTab: React.FC<LeaveRequestsTabProps> = ({
                           style={{ fontSize: '0.75rem', fontWeight: 500 }}
                         >
                           {isToday && <span className="today-dot" title={t('common.today')} />}
-                          <span className='fw-bold'>
+                          <span className="fw-bold">
                             {t(
                               `common.days.${['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'][idx]}`
                             )}
@@ -315,6 +306,7 @@ export const LeaveRequestsTab: React.FC<LeaveRequestsTabProps> = ({
                       </td>
                       {week.daysOfWeek.map((day, idx) => {
                         const dateStr = formatYMD(day);
+                        const isToday = dateStr === todayStr;
 
                         // Find matching leaves for this staff and date
                         const dayLeaves = leaveRequests.filter((lr) => {
@@ -329,22 +321,19 @@ export const LeaveRequestsTab: React.FC<LeaveRequestsTabProps> = ({
                         return (
                           <td
                             key={idx}
-                            style={{
-                              border: '1px solid rgba(226, 232, 240, 0.8)',
-                              padding: '1rem',
-                              background: 'rgba(255,255,255,0.01)',
-                            }}
+                            className={`schedule-grid-cell leave-day-cell is-day-end ${isToday ? 'is-today' : ''}`}
                           >
-                            <div className="cell-shifts d-flex justify-content-between gap-2">
+                            <div className="cell-shifts d-flex flex-column gap-2">
                               {dayLeaves.map((lr, lIdx) => {
-                                console.log(lr);
                                 const status = (lr.status || 'N').toUpperCase();
-                                const isApproved = status === 'A';
-                                const isRejected = status === 'R';
+                                const isApproved = status === 'A' || status === 'APPROVED';
+                                const isRejected = status === 'R' || status === 'REJECTED';
 
-                                let color = '#f59e0b';
-                                if (isRejected) color = '#94a3b8';
-                                else if (isApproved) color = '#ef4444';
+                                const cardStateClass = isApproved
+                                  ? ''
+                                  : isRejected
+                                    ? 'leave-rejected'
+                                    : 'leave-pending';
 
                                 const shiftDetail = lr.shiftId
                                   ? schedule.getShiftDetails(lr.shiftId)
@@ -352,10 +341,10 @@ export const LeaveRequestsTab: React.FC<LeaveRequestsTabProps> = ({
 
                                 let statusText;
                                 let badgeClass = 'badge';
-                                if (status === 'A' || status === 'APPROVED') {
+                                if (isApproved) {
                                   statusText = t('common.approveStatus.APPROVED');
                                   badgeClass += ' badge-success';
-                                } else if (status === 'R' || status === 'REJECTED') {
+                                } else if (isRejected) {
                                   statusText = t('common.approveStatus.REJECTED');
                                   badgeClass += ' badge-danger';
                                 } else {
@@ -366,15 +355,11 @@ export const LeaveRequestsTab: React.FC<LeaveRequestsTabProps> = ({
                                 return (
                                   <div
                                     key={lr.id || lIdx}
-                                    className="shift-card leave-card gap-1"
-                                    style={{
-                                      borderLeft: `3px solid ${color} !important`,
-                                      cursor: 'pointer',
-                                      opacity: status === 'R' ? 0.65 : 1,
-                                    }}
+                                    className={`shift-card leave-card ${cardStateClass} gap-1`}
+                                    style={{ cursor: 'pointer' }}
                                     onClick={() => setSelectedLeave(lr)}
                                   >
-                                    <span className="shift-time" style={{ fontSize: '0.7rem' }}>
+                                    <span className="shift-time" style={{ fontSize: '0.72rem' }}>
                                       {t('manager.schedule.staffGrid.leavePrefix')}
                                       {lr.leaveKind === 'DAILY'
                                         ? t('manager.schedule.leaveTab.dailyShort')
@@ -384,7 +369,7 @@ export const LeaveRequestsTab: React.FC<LeaveRequestsTabProps> = ({
                                       <span
                                         className="text-muted"
                                         style={{
-                                          fontSize: '0.7rem !important',
+                                          fontSize: '0.7rem',
                                           display: 'block',
                                         }}
                                       >
@@ -394,7 +379,9 @@ export const LeaveRequestsTab: React.FC<LeaveRequestsTabProps> = ({
                                         )
                                       </span>
                                     )}
-                                    <span className={`${badgeClass} d-flex gap-2`}>
+                                    <span
+                                      className={`${badgeClass} d-inline-flex align-items-center gap-1`}
+                                    >
                                       {isApproved && <CheckCircle size={12} />}
                                       {isRejected && <CircleX size={12} />}
                                       {statusText}

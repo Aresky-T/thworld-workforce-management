@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { MapPin } from 'lucide-react';
 import { showConfirm } from '@/components/common/ConfirmModal';
 import type {
   WeekNavigation,
@@ -14,6 +15,9 @@ import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import apis from '@/apis';
 import { translateSwapStatus } from '@/utils/schedule';
+import CommonSelect from '@/components/common/CommonSelect';
+import DataGrid from '@/components/common/DataGrid';
+import ActionButton from '@/components/common/ActionButton';
 
 interface ShiftSwapsTabProps {
   schedule: ScheduleDataState;
@@ -124,142 +128,138 @@ export const ShiftSwapsTab: React.FC<ShiftSwapsTabProps> = ({ schedule, week }) 
             borderRadius: '12px',
           }}
         >
-          <span className="fw-bold text-sm text-primary">
+          <span className="fw-bold text-sm text-nowrap text-primary">
             {t('manager.schedule.swapTab.filterStatus')}
           </span>
-          <select
+          <CommonSelect
             id="shiftSwapStatusFilter"
+            clearable
             value={statusFilter || ''}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            style={{ width: '220px', borderRadius: '8px', background: 'none' }}
-          >
-            <option value="">{t('manager.schedule.swapTab.allStatuses')}</option>
-            {SHIFT_SWAP_STATUS_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {translateSwapStatus(opt.value).text}
-              </option>
-            ))}
-          </select>
+            onChange={(value) => setStatusFilter(value as string | null)}
+            options={[
+              { value: '', label: t('manager.schedule.swapTab.allStatuses') },
+              ...SHIFT_SWAP_STATUS_OPTIONS.map((opt) => ({
+                value: opt.value,
+                label: translateSwapStatus(opt.value).text,
+              })),
+            ]}
+          />
         </div>
-
-        {isSwapsLoading ? (
-          <div className="text-center py-5 text-muted">{t('manager.schedule.swapTab.loading')}</div>
-        ) : (
-          <div className="table-container" style={{ overflowX: 'auto' }}>
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>{t('manager.schedule.swapTab.requester')}</th>
-                  <th>{t('manager.schedule.swapTab.type')}</th>
-                  <th>{t('manager.schedule.swapTab.myShift')}</th>
-                  <th>{t('manager.schedule.swapTab.desiredShift')}</th>
-                  <th>{t('manager.schedule.swapTab.partner')}</th>
-                  <th>{t('manager.schedule.swapTab.acceptedAt')}</th>
-                  <th>{t('manager.schedule.swapTab.status')}</th>
-                  <th>{t('manager.schedule.swapTab.actions')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredShiftSwaps.length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className="empty-state text-center py-4">
-                      {t('manager.schedule.swapTab.empty')}
-                    </td>
-                  </tr>
-                ) : (
-                  filteredShiftSwaps.map((item) => {
-                    const status = translateSwapStatus(item.status || '');
-                    const reqShift = schedule.getShiftDetails(item.requesterShiftId);
-                    const reqZone = schedule.getZoneDetails(item.requesterZoneId);
-                    const reqDateStr = item.requesterWorkDate
-                      ? formatDate(item.requesterWorkDate)
-                      : '';
-
-                    const tarShift = schedule.getShiftDetails(
-                      item.targetShiftId || item.desiredShiftId
-                    );
-                    const tarZone = schedule.getZoneDetails(
-                      item.targetZoneId || item.requesterZoneId
-                    );
-                    const tarDateStr = item.targetWorkDate
-                      ? formatDate(String(item.targetWorkDate))
-                      : '';
-
-                    return (
-                      <tr key={item.id}>
-                        <td>
-                          <strong>{item.requesterName}</strong>
-                          <div className="text-muted text-xs">{item.requesterCode || ''}</div>
-                        </td>
-                        <td>
-                          <span
-                            className={`badge ${
-                              item.swapType === 'SWAP' ? 'badge-warning' : 'badge-outline'
-                            }`}
-                          >
-                            {item.swapType === 'SWAP'
-                              ? t('manager.schedule.swapTab.swapBadge')
-                              : t('manager.schedule.swapTab.giveBadge')}
-                          </span>
-                        </td>
-                        <td>
-                          <div>
-                            <strong>
-                              {reqShift ? reqShift.name : `Ca ID: ${item.requesterShiftId}`}
-                            </strong>
-                          </div>
-                          <div className="text-muted text-xs">{reqDateStr}</div>
-                          <div className="text-muted text-xs">
-                            📍 {reqZone ? reqZone.name : t('manager.schedule.staffGrid.general')}
-                          </div>
-                        </td>
-                        <td>
-                          {item.swapType === 'SWAP' ? (
-                            <div>
-                              <div>
-                                <strong>
-                                  {tarShift ? tarShift.name : `Ca ID: ${item.targetShiftId}`}
-                                </strong>
-                              </div>
-                              <div className="text-muted text-xs">{tarDateStr}</div>
-                              <div className="text-muted text-xs">
-                                📍{' '}
-                                {tarZone ? tarZone.name : t('manager.schedule.staffGrid.general')}
-                              </div>
-                            </div>
-                          ) : (
-                            <span>-</span>
-                          )}
-                        </td>
-                        <td>
-                          <strong>{item.targetStaffName}</strong>
-                          <br />
-                          <small className="text-muted text-xs">{item.targetStaffCode}</small>
-                        </td>
-                        <td>
-                          <span>{formatDateTime(item.acceptedAt || '')}</span>
-                        </td>
-                        <td>
-                          <span className={`badge ${status.badgeClass}`}>{status.text}</span>
-                        </td>
-                        <td>
-                          <div className="cell-actions">
-                            <button
-                              className="btn btn-outline btn-sm text-nowrap"
-                              onClick={() => setSelectedRequest(item)}
-                            >
-                              {t('manager.schedule.swapTab.detailBtn')}
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-        )}
+        <DataGrid
+          rows={filteredShiftSwaps}
+          emptyDataText={t('manager.schedule.swapTab.empty')}
+          loading={isSwapsLoading}
+          loadingText={t('manager.schedule.swapTab.loading')}
+          showActionColumn={true}
+          columns={[
+            {
+              id: 'requester',
+              header: t('manager.schedule.swapTab.requester'),
+              render: (item) => (
+                <>
+                  <strong>{item.requesterName}</strong>
+                  <div className="text-muted text-xs">{item.requesterCode || ''}</div>
+                </>
+              ),
+            },
+            {
+              id: 'type',
+              header: t('manager.schedule.swapTab.type'),
+              render: (item) => (
+                <span
+                  className={`badge ${
+                    item.swapType === 'SWAP' ? 'badge-warning' : 'badge-outline'
+                  }`}
+                >
+                  {item.swapType === 'SWAP'
+                    ? t('manager.schedule.swapTab.swapBadge')
+                    : t('manager.schedule.swapTab.giveBadge')}
+                </span>
+              ),
+            },
+            {
+              id: 'myShift',
+              header: t('manager.schedule.swapTab.myShift'),
+              render: (item) => {
+                const reqShift = schedule.getShiftDetails(item.requesterShiftId);
+                const reqZone = schedule.getZoneDetails(item.requesterZoneId);
+                const reqDateStr = item.requesterWorkDate ? formatDate(item.requesterWorkDate) : '';
+                return (
+                  <>
+                    <div>
+                      <strong>
+                        {reqShift ? reqShift.name : `Ca ID: ${item.requesterShiftId}`}
+                      </strong>
+                    </div>
+                    <div className="text-muted text-xs">{reqDateStr}</div>
+                    <div className="text-muted text-xs d-inline-flex align-items-center gap-1">
+                      <MapPin size={12} aria-hidden="true" style={{ flexShrink: 0 }} />
+                      <span>
+                        {reqZone ? reqZone.name : t('manager.schedule.staffGrid.general')}
+                      </span>
+                    </div>
+                  </>
+                );
+              },
+            },
+            {
+              id: 'desiredShift',
+              header: t('manager.schedule.swapTab.desiredShift'),
+              render: (item) => {
+                const tarShift = schedule.getShiftDetails(
+                  item.targetShiftId || item.desiredShiftId
+                );
+                const tarZone = schedule.getZoneDetails(item.targetZoneId || item.requesterZoneId);
+                const tarDateStr = item.targetWorkDate
+                  ? formatDate(String(item.targetWorkDate))
+                  : '';
+                return (
+                  <div>
+                    <div>
+                      <strong>{tarShift ? tarShift.name : `Ca ID: ${item.targetShiftId}`}</strong>
+                    </div>
+                    <div className="text-muted text-xs">{tarDateStr}</div>
+                    <div className="text-muted text-xs d-inline-flex align-items-center gap-1">
+                      <MapPin size={12} aria-hidden="true" style={{ flexShrink: 0 }} />
+                      <span>
+                        {tarZone ? tarZone.name : t('manager.schedule.staffGrid.general')}
+                      </span>
+                    </div>
+                  </div>
+                );
+              },
+            },
+            {
+              id: 'partner',
+              header: t('manager.schedule.swapTab.partner'),
+              render: (item) => (
+                <>
+                  <strong>{item.targetStaffName}</strong>
+                  <br />
+                  <small className="text-muted text-xs">{item.targetStaffCode}</small>
+                </>
+              ),
+            },
+            {
+              id: 'acceptedAt',
+              header: t('manager.schedule.swapTab.acceptedAt'),
+              render: (item) => <span>{formatDateTime(item.acceptedAt || '')}</span>,
+            },
+            {
+              id: 'status',
+              header: t('manager.schedule.swapTab.status'),
+              render: (item) => {
+                const status = translateSwapStatus(item.status || '');
+                return <span className={`badge ${status.badgeClass}`}>{status.text}</span>;
+              },
+            },
+          ]}
+          actionColumnRender={(item) => (
+            <div className="cell-actions">
+              <ActionButton type="view" onClick={() => setSelectedRequest(item)} />
+            </div>
+          )}
+        />
       </div>
       <ShiftSwapDetailModal
         request={selectedRequest}

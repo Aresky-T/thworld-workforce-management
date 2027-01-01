@@ -275,8 +275,8 @@ export const StaffScheduleGrid: React.FC<StaffScheduleGridProps> = ({
           <span
             className="fw-bold"
             style={{
-              color: '#4f46e5',
-              fontSize: '0.9rem',
+              color: 'var(--color-primary-text)',
+              fontSize: '0.85rem',
               letterSpacing: '0.05em',
               textTransform: 'uppercase',
             }}
@@ -510,7 +510,7 @@ export const StaffScheduleGrid: React.FC<StaffScheduleGridProps> = ({
                                   }
                                 >
                                   <Plus size={11} />
-                                  <span>{t('common.action.add')}</span>
+                                  <span>{t('common.action.create')}</span>
                                 </button>
                               )}
                             </div>
