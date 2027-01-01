@@ -441,9 +441,7 @@ export const CommonMultiSelect: React.FC<CommonMultiSelectProps> = ({
           <div
             ref={menuRef}
             style={dropdownStyle}
-            className={`common-select-portal-menu placement-${placement} ${
-              document.body.classList.contains('light-theme') ? 'light-theme' : ''
-            }`.trim()}
+            className={`common-select-portal-menu placement-${placement}`}
             onKeyDown={handleKeyDown}
           >
             {showSearch && (

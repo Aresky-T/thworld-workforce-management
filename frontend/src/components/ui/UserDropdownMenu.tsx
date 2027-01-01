@@ -19,14 +19,26 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Link } from 'react-router-dom';
+import {
+  applyThemeToDocument,
+  getStoredTheme,
+  THEME_CHANGE_EVENT,
+  type ThemeMode,
+} from '@/utils/theme';
 
 interface UserDropdownMenuProps {
+  isOpen?: boolean;
   onClose: () => void;
+  containerRef?: React.RefObject<HTMLDivElement | null>;
 }
 
 type SubmenuType = 'main' | 'status' | 'theme' | 'language' | 'settings';
 
-export const UserDropdownMenu: React.FC<UserDropdownMenuProps> = ({ onClose }) => {
+export const UserDropdownMenu: React.FC<UserDropdownMenuProps> = ({
+  isOpen = false,
+  onClose,
+  containerRef,
+}) => {
   const { t, i18n } = useTranslation();
   const { userInfo } = useAuthStore();
   const { details: staff } = useStaffStore();
@@ -37,12 +49,16 @@ export const UserDropdownMenu: React.FC<UserDropdownMenuProps> = ({ onClose }) =
   const [activeSubmenu, setActiveSubmenu] = useState<SubmenuType>('main');
 
   // Local settings states
-  const [theme, setTheme] = useState<'light' | 'dark' | 'system'>('light');
+  const [theme, setTheme] = useState<ThemeMode>(() => getStoredTheme());
   const [isOnline, setIsOnline] = useState(false);
 
   // Status state
-  const [currentStatusPreset, setCurrentStatusPreset] = useState<string>('');
-  const [selectedStatusPreset, setSelectedStatusPreset] = useState<string>('');
+  const [currentStatusPreset, setCurrentStatusPreset] = useState<string>(
+    () => localStorage.getItem('user-custom-status') || ''
+  );
+  const [selectedStatusPreset, setSelectedStatusPreset] = useState<string>(
+    () => localStorage.getItem('user-custom-status') || ''
+  );
 
   const userRoles = userInfo?.roles.map((r) => r.toUpperCase()) || [];
   const isAdmin = userRoles.includes('ADMIN') || userRoles.includes('SUPER_ADMIN');
@@ -55,22 +71,18 @@ export const UserDropdownMenu: React.FC<UserDropdownMenuProps> = ({ onClose }) =
     : staff?.code || userInfo?.username || 'N/A';
   const displayPosition = isAdmin ? 'System Administrator' : staff?.position?.name || 'Staff';
 
-  // Initialize states
+  // Keep DOM theme & cross-component theme events synced
   useEffect(() => {
-    (() => {
-      // Theme
-      let storedTheme = localStorage.getItem('app-theme') as 'light' | 'dark' | 'system' | null;
-      if (!storedTheme) {
-        storedTheme = 'light';
-        localStorage.setItem('app-theme', 'light');
-      }
-      setTheme(storedTheme);
+    applyThemeToDocument(getStoredTheme(), false);
 
-      // Custom Status
-      const storedStatus = localStorage.getItem('user-custom-status') || '';
-      setCurrentStatusPreset(storedStatus);
-      setSelectedStatusPreset(storedStatus);
-    })();
+    const handleThemeEvent = (e: Event) => {
+      const detail = (e as CustomEvent<{ mode: ThemeMode }>).detail;
+      if (detail?.mode) {
+        setTheme(detail.mode);
+      }
+    };
+    window.addEventListener(THEME_CHANGE_EVENT, handleThemeEvent);
+    return () => window.removeEventListener(THEME_CHANGE_EVENT, handleThemeEvent);
   }, []);
 
   // Monitor SSE Connection
@@ -88,16 +100,18 @@ export const UserDropdownMenu: React.FC<UserDropdownMenuProps> = ({ onClose }) =
     return () => clearInterval(interval);
   }, [userInfo?.username]);
 
-  // Click outside listener
+  // Click outside listener (ignore clicks on header trigger container so toggle works cleanly)
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      const boundary = containerRef?.current || dropdownRef.current;
+      if (boundary && !boundary.contains(target)) {
         onClose();
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [onClose]);
+  }, [onClose, containerRef]);
 
   // Keyboard Escape listener
   useEffect(() => {
@@ -111,24 +125,9 @@ export const UserDropdownMenu: React.FC<UserDropdownMenuProps> = ({ onClose }) =
   }, [onClose]);
 
   // Apply Theme Function
-  const applyTheme = (newTheme: 'light' | 'dark' | 'system') => {
-    localStorage.setItem('app-theme', newTheme);
+  const applyTheme = (newTheme: ThemeMode) => {
     setTheme(newTheme);
-
-    const root = document.body;
-    if (newTheme === 'light') {
-      root.classList.add('light-theme');
-    } else if (newTheme === 'dark') {
-      root.classList.remove('light-theme');
-    } else {
-      // system theme
-      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-      if (prefersDark) {
-        root.classList.remove('light-theme');
-      } else {
-        root.classList.add('light-theme');
-      }
-    }
+    applyThemeToDocument(newTheme, true);
   };
 
   // Change Language
@@ -166,7 +165,11 @@ export const UserDropdownMenu: React.FC<UserDropdownMenuProps> = ({ onClose }) =
   };
 
   return (
-    <div className="user-dropdown-wrapper" ref={dropdownRef} onClick={(e) => e.stopPropagation()}>
+    <div
+      className={`user-dropdown-wrapper ${isOpen ? 'active' : ''}`}
+      ref={dropdownRef}
+      onClick={(e) => e.stopPropagation()}
+    >
       <div className="user-dropdown-slider">
         <div className={`user-dropdown-slides ${activeSubmenu !== 'main' ? 'slid' : ''}`}>
           {/* ── Slide 1: Main Menu ── */}
@@ -336,6 +339,7 @@ export const UserDropdownMenu: React.FC<UserDropdownMenuProps> = ({ onClose }) =
             {activeSubmenu === 'theme' && (
               <div style={{ display: 'flex', flexDirection: 'column' }}>
                 <button
+                  type="button"
                   className={`user-dropdown-item ${theme === 'light' ? 'active' : ''}`}
                   onClick={() => applyTheme('light')}
                 >
@@ -347,6 +351,7 @@ export const UserDropdownMenu: React.FC<UserDropdownMenuProps> = ({ onClose }) =
                 </button>
 
                 <button
+                  type="button"
                   className={`user-dropdown-item ${theme === 'dark' ? 'active' : ''}`}
                   onClick={() => applyTheme('dark')}
                 >
@@ -358,6 +363,7 @@ export const UserDropdownMenu: React.FC<UserDropdownMenuProps> = ({ onClose }) =
                 </button>
 
                 <button
+                  type="button"
                   className={`user-dropdown-item ${theme === 'system' ? 'active' : ''}`}
                   onClick={() => applyTheme('system')}
                 >

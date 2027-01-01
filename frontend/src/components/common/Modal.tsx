@@ -170,6 +170,8 @@ const Modal: React.FC<PropsWithChildren<ModalProps>> = ({
       // Set readOnly for all input, textarea
       const inputs = containerRef.current!.querySelectorAll('input, textarea, select');
       inputs.forEach((input) => {
+        if (input.closest('[data-ignore-readonly="true"]')) return;
+
         const castReadOnly = input as HTMLInputElement | HTMLTextAreaElement;
         if (!castReadOnly.readOnly) {
           castReadOnly.readOnly = readOnly;
@@ -374,7 +376,7 @@ const Modal: React.FC<PropsWithChildren<ModalProps>> = ({
                                 border: '0.15em solid currentColor',
                                 borderRightColor: 'transparent',
                                 borderRadius: '50%',
-                                animation: 'spin 0.75s linear infinite',
+                                animation: 'wfm-spin 0.75s linear infinite',
                               }}
                             />
                           )}

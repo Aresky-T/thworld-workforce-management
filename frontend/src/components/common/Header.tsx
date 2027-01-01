@@ -1,7 +1,7 @@
 import { useAuthStore } from '@/store/useAuthStore';
 import { useStaffStore } from '@/store/useStaffStore';
 import { useLayoutStore } from '@/store/useLayoutStore';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -14,6 +14,7 @@ export const Header = () => {
   const { details: staff, branchCode } = useStaffStore();
   const { isMobileMenuOpen, toggleMobileMenu } = useLayoutStore();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const userMenuContainerRef = useRef<HTMLDivElement>(null);
   const isAdmin = activeRole?.includes('ADMIN') || activeRole === 'SUPER_ADMIN';
 
   const location = useLocation();
@@ -71,10 +72,13 @@ export const Header = () => {
       {userInfo && (
         <div className="user-profile-header">
           <NotificationDropdown />
-          <div className="user-profile-header-container">
+          <div className="user-profile-header-container" ref={userMenuContainerRef}>
             <button
+              type="button"
               className={`user-profile-header-trigger ${isDropdownOpen ? 'active' : ''}`}
-              onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+              onClick={() => setIsDropdownOpen((prev) => !prev)}
+              aria-expanded={isDropdownOpen}
+              aria-haspopup="menu"
               aria-label="Toggle user menu"
             >
               <div className="user-info">
@@ -89,7 +93,11 @@ export const Header = () => {
                 {isAdmin ? 'A' : (userInfo.fullName || userInfo.username).slice(0, 1).toUpperCase()}
               </div>
             </button>
-            {isDropdownOpen && <UserDropdownMenu onClose={() => setIsDropdownOpen(false)} />}
+            <UserDropdownMenu
+              isOpen={isDropdownOpen}
+              onClose={() => setIsDropdownOpen(false)}
+              containerRef={userMenuContainerRef}
+            />
           </div>
         </div>
       )}

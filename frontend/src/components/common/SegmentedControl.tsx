@@ -10,6 +10,7 @@ interface SegmentedControlProps {
   options: Option[];
   value: string;
   onChange: (value: string) => void;
+  className?: string;
 }
 
 export const SegmentedControl: React.FC<SegmentedControlProps> = ({
@@ -17,53 +18,24 @@ export const SegmentedControl: React.FC<SegmentedControlProps> = ({
   options,
   value,
   onChange,
+  className = '',
 }) => {
   return (
     <div
-      className="segmented-control"
-      style={{
-        display: 'flex',
-        background: '#f1f5f9',
-        padding: '4px',
-        borderRadius: '10px',
-        border: '1px solid #e2e8f0',
-      }}
+      role="radiogroup"
+      className={`segmented-control ${className}`.trim()}
+      data-ignore-readonly="true"
     >
       {options.map((option) => (
-        <label
-          key={option.value}
-          className="segment-item"
-          style={{
-            cursor: 'pointer',
-            position: 'relative',
-            marginBottom: 0,
-          }}
-        >
+        <label key={option.value} className="segment-item">
           <input
             type="radio"
             name={name}
             value={option.value}
             checked={value === option.value}
             onChange={() => onChange(option.value)}
-            style={{
-              position: 'absolute',
-              opacity: 0,
-              width: 0,
-              height: 0,
-            }}
           />
-          <span
-            className="segment-label"
-            style={{
-              display: 'inline-block',
-              padding: '6px 16px',
-              fontSize: '0.85rem',
-              fontWeight: 600,
-              borderRadius: '8px',
-              transition: 'all 0.2s ease-in-out',
-              color: value === option.value ? '#4f46e5' : '#475569',
-            }}
-          >
+          <span className="segment-label" title={option.label}>
             {option.label}
           </span>
         </label>
@@ -71,4 +43,5 @@ export const SegmentedControl: React.FC<SegmentedControlProps> = ({
     </div>
   );
 };
+
 export default SegmentedControl;
