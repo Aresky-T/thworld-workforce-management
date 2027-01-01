@@ -156,6 +156,7 @@ const UserDetailsModal: React.FC<{
       size="lg"
       activeTab={activeTab}
       onTabChange={setActiveTab}
+      closeOnOverlayClick={false}
       isSubmitDisabled={updateMutation.isPending}
       isSubmitLoading={updateMutation.isPending}
       multipleTabs={!!user}

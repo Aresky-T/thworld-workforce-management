@@ -12,7 +12,7 @@ import api from '@/apis';
 import type { ActiveStatus } from '@/types/enumerate.types.ts';
 import { useAuthStore } from '@/store/useAuthStore';
 import Modal from '@/components/common/Modal';
-import CommonForm, { type FormFieldConfig } from '@/components/common/CommonForm';
+import CommonForm, { type FormItemConfig } from '@/components/common/CommonForm';
 import useForm, { useFormModalGuard } from '@/hooks/useForm';
 import { CODE_PATTERN } from '@/utils/validate';
 import GroupDetailsMembersTab from './GroupDetailsMembersTab';
@@ -177,9 +177,7 @@ const GroupDetailsModal: React.FC<GroupDetailsModalProps> = ({
       enableStaffQueries: Boolean(v.enableStaffQueries),
     }),
     onSubmit: (values) => {
-      const userIds = groupMembers
-        .map((u) => u.id)
-        .filter((id): id is string => Boolean(id));
+      const userIds = groupMembers.map((u) => u.id).filter((id): id is string => Boolean(id));
 
       onSubmit({
         ...values,
@@ -215,7 +213,7 @@ const GroupDetailsModal: React.FC<GroupDetailsModalProps> = ({
     }
   }, [open]);
 
-  const fields = useMemo<FormFieldConfig<GroupForm>[]>(
+  const fields = useMemo<FormItemConfig<GroupForm>[]>(
     () => [
       {
         name: 'code',
@@ -259,25 +257,31 @@ const GroupDetailsModal: React.FC<GroupDetailsModalProps> = ({
         hidden: !isEditMode,
       },
       {
-        type: 'checkbox',
-        name: 'fullAccessApi',
-        label: t('admin.group.fullAccessApiLabel'),
-        defaultValue: false,
-        className: 'mb-2',
-      },
-      {
-        type: 'checkbox',
-        name: 'fullAccessView',
-        label: t('admin.group.fullAccessViewLabel'),
-        defaultValue: false,
-        className: 'mb-2',
-      },
-      {
-        type: 'checkbox',
-        name: 'enableStaffQueries',
-        label: t('admin.group.enableStaffQueriesLabel'),
-        defaultValue: false,
-        className: 'mb-0',
+        kind: 'group',
+        label: t('admin.group.permissionFieldsGroupLabel'),
+        fields: [
+          {
+            type: 'checkbox',
+            name: 'fullAccessApi',
+            label: t('admin.group.fullAccessApiLabel'),
+            defaultValue: false,
+            className: 'mb-2',
+          },
+          {
+            type: 'checkbox',
+            name: 'fullAccessView',
+            label: t('admin.group.fullAccessViewLabel'),
+            defaultValue: false,
+            className: 'mb-2',
+          },
+          {
+            type: 'checkbox',
+            name: 'enableStaffQueries',
+            label: t('admin.group.enableStaffQueriesLabel'),
+            defaultValue: false,
+            className: 'mb-0',
+          },
+        ],
       },
     ],
     [isEditMode, t]

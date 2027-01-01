@@ -186,7 +186,7 @@ const StaffAccountTab: React.FC<{
               <div
                 className="info-box-styled mb-4"
                 style={{
-                  background: 'var(--bg-panel)',
+                  background: 'var(--surface)',
                   padding: '1.25rem',
                   borderRadius: '8px',
                   border: '1px solid var(--border-color)',
@@ -197,7 +197,7 @@ const StaffAccountTab: React.FC<{
                     fontSize: '1rem',
                     fontWeight: 600,
                     marginBottom: '1rem',
-                    color: 'var(--text-primary)',
+                    color: 'var(--text-main)',
                   }}
                 >
                   {t('admin.staff.account.infoTitle')}
@@ -211,12 +211,12 @@ const StaffAccountTab: React.FC<{
                   }}
                 >
                   <div className="text-muted">{t('admin.staff.account.usernameInfo')}</div>
-                  <div className="fw-semibold" style={{ color: 'var(--text-primary)' }}>
+                  <div className="fw-semibold" style={{ color: 'var(--text-main)' }}>
                     {staffAccount.username}
                   </div>
 
                   <div className="text-muted">{t('admin.staff.account.emailInfo')}</div>
-                  <div style={{ color: 'var(--text-primary)' }}>{staffAccount.email}</div>
+                  <div style={{ color: 'var(--text-main)' }}>{staffAccount.email}</div>
 
                   <div className="text-muted">{t('admin.staff.account.statusInfo')}</div>
                   <div>
